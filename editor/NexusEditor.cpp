@@ -4,6 +4,13 @@
 
 #include "NexusEditor.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+#endif
+
+#include <filesystem>
 #include <sstream>
 
 #include "nexus/Engine.h"
@@ -18,6 +25,71 @@
 DEFINE_LOG(NexusEditor);
 
 static nxs::Identifier selectedNode = NXS_INVALID_ID;
+
+#ifdef _WIN32
+namespace
+{
+    DWORD FindProcessIdByName(const wchar_t* processName)
+    {
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) return 0;
+
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        if (Process32FirstW(snapshot, &entry))
+        {
+            do
+            {
+                if (_wcsicmp(entry.szExeFile, processName) == 0)
+                {
+                    CloseHandle(snapshot);
+                    return entry.th32ProcessID;
+                }
+            } while (Process32NextW(snapshot, &entry));
+        }
+
+        CloseHandle(snapshot);
+        return 0;
+    }
+
+    void BringProcessWindowToFront(DWORD processId)
+    {
+        struct WindowSearchContext
+        {
+            DWORD processId;
+            HWND window;
+        } context { processId, nullptr };
+
+        EnumWindows(
+            [](HWND window, LPARAM data) -> BOOL
+            {
+                auto& context = *R_CAST<WindowSearchContext*>(data);
+                if (!IsWindowVisible(window)) return TRUE;
+
+                DWORD windowProcessId = 0;
+                GetWindowThreadProcessId(window, &windowProcessId);
+                if (windowProcessId != context.processId) return TRUE;
+
+                if (GetWindow(window, GW_OWNER) == nullptr)
+                {
+                    context.window = window;
+                    return FALSE;
+                }
+                return TRUE;
+            },
+            R_CAST<LPARAM>(&context));
+
+        if (context.window)
+        {
+            if (IsIconic(context.window))
+            {
+                ShowWindow(context.window, SW_RESTORE);
+            }
+            SetForegroundWindow(context.window);
+        }
+    }
+}
+#endif
 
 static void InitLight(nxs::Scene& scene)
 {
@@ -122,20 +194,17 @@ void NexusEditor::InitModel()
 
 bool NexusEditor::Init_Internal()
 {
-    Application::Init_Internal();
+    Base::Init_Internal();
 
     auto& engine = nxs::Engine::Instance();
 
     auto& renderSystem = GetRenderSystem();
     renderSystem.GetRenderInterface()->SetClearColor(0x303030ff);
 
-    auto renderer = std::make_unique<nxs::ForwardSceneRenderer>(GetRenderSystem());
-    renderer->Init(nxs::GetGpuResourceFactory(), renderSystem);
     auto sceneManager = engine.GetSceneManager();
     auto scene = sceneManager->EmplaceAndChange<nxs::Scene>("Editor Scene");
-    scene->SetRenderer(std::make_unique<nxs::ForwardSceneRenderer>(GetRenderSystem()));
     scene->SetPartition(std::make_shared<nxs::Quadtree>(
-        2, 100,
+        10, 50,
         nxs::Box {
             glm::vec3(0), glm::vec3(2000.f)
         }
@@ -170,6 +239,49 @@ bool NexusEditor::Init_Internal()
             "",
             m_propertyWindow,
             CAST<nxs::IWidgetOwner&>(*m_editor.get())
+        )
+    );
+
+    const std::string toolsMenuName = "Tools";
+    menu.AddMenuItem(toolsMenuName,
+        nxs::NewRef<nxs::TriggerMenuItem> (
+            1,
+            "Tracy Profiler",
+            "Open Tracy profiler tool to capture the profile data.",
+            "",
+            []() {
+                const std::filesystem::path profilerPath(NXS_TRACY_PROFILER);
+                if (!std::filesystem::exists(profilerPath))
+                {
+                    LOG_ERROR(LogNexusEditor, std::format(
+                        "Tracy Profiler executable not found: {}",
+                        profilerPath.string()));
+                    return;
+                }
+#ifdef _WIN32
+                if (const DWORD processId = FindProcessIdByName(L"tracy-profiler.exe"))
+                {
+                    BringProcessWindowToFront(processId);
+                    return;
+                }
+
+                const HINSTANCE result = ShellExecuteW(
+                    nullptr,
+                    L"open",
+                    profilerPath.c_str(),
+                    nullptr,
+                    profilerPath.parent_path().c_str(),
+                    SW_SHOWNORMAL);
+                if (R_CAST<intptr_t>(result) <= 32)
+                {
+                    LOG_ERROR(LogNexusEditor, std::format(
+                        "Failed to open Tracy Profiler: {}",
+                        profilerPath.string()));
+                }
+#else
+                LOG_WARNING(LogNexusEditor, "Opening the Tracy Profiler is currently supported only on Windows.");
+#endif
+            }
         )
     );
 

@@ -42,7 +42,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
     const auto& application = CAST<Editor*>(&widgetOwner)->GetParentApp();
     const auto& engine = Engine::Instance();
 
-    auto newSceneMenu = std::make_shared<TriggerMenuItem> (
+    auto newSceneMenu = NewRef<TriggerMenuItem> (
         FILE_MENU_OPEN_SAVE,
         "New Scene",
         "",
@@ -53,13 +53,13 @@ Menu::Menu(IWidgetOwner& widgetOwner)
             sceneManager.EmplaceAndChange<Scene>("New Scene");
         }
     );
-    auto importSceneMenu = std::make_shared<SceneImportMenuItem>(
+    auto importSceneMenu = NewRef<SceneImportMenuItem>(
         FILE_MENU_OPEN_SAVE,
         application.GetWindowContext()
     );
-    auto openSceneMenu = std::make_shared<SceneFileMenuItem>(
+    auto openSceneMenu = NewRef<SceneFileMenuItem>(
         application.GetSceneManager(),
-        std::make_shared<JsonSerializer>(),
+        NewRef<JsonSerializer>(),
         FILE_MENU_OPEN_SAVE,
         "Open Scene",
         "Open an existing scene.",
@@ -71,9 +71,9 @@ Menu::Menu(IWidgetOwner& widgetOwner)
             .dialogMode = FileDialogContext::Mode::Open,
         }
     );
-    auto saveSceneMenu = std::make_shared<SceneFileMenuItem>(
+    auto saveSceneMenu = NewRef<SceneFileMenuItem>(
         application.GetSceneManager(),
-        std::make_shared<JsonSerializer>(),
+        NewRef<JsonSerializer>(),
         FILE_MENU_OPEN_SAVE,
         "Save Scene",
         "Save the currently active scene.",
@@ -85,7 +85,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
             .dialogMode = FileDialogContext::Mode::Save,
         }
     );
-    auto quitMenu = std::make_shared<TriggerMenuItem> (
+    auto quitMenu = NewRef<TriggerMenuItem> (
         FILE_MENU_QUIT_APP,
         "Quit",
         "",
@@ -118,7 +118,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
     MenuItemList editMenu = {
         "Edit",
         {
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 EDIT_UNDO_REDO,
                 "Undo",
                 "",
@@ -127,7 +127,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                     LOG_INFO(LogMenu, "TODO: Undo");
                 }
             ),
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 EDIT_UNDO_REDO,
                 "Redo",
                 "",
@@ -136,7 +136,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                     LOG_INFO(LogMenu, "TODO: Redo");
                 }
             ),
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 EDIT_COPY_PASTE,
                 "Cut",
                 "",
@@ -145,7 +145,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                     LOG_INFO(LogMenu, "TODO: Cut");
                 }
             ),
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 EDIT_COPY_PASTE,
                 "Copy",
                 "",
@@ -154,7 +154,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                     LOG_INFO(LogMenu, "TODO: Copy");
                 }
             ),
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 EDIT_COPY_PASTE,
                 "Paste",
                 "",
@@ -169,21 +169,21 @@ Menu::Menu(IWidgetOwner& widgetOwner)
     MenuItemList windowMenuItems = {
         "Window",
         {
-            std::make_shared<ConsoleMenuItem> (
+            NewRef<ConsoleMenuItem> (
                 DEVELOPER_TOOLS,
                 "Console",
                 "",
                 "",
-                std::make_shared<Console>(),
+                NewRef<Console>(),
                 widgetOwner,
                 LogDispatcher::Instance()
             ),
-            std::make_shared<WidgetMenuItem> (
+            NewRef<WidgetMenuItem> (
                 DEVELOPER_TOOLS,
                 "Profiler",
                 "",
                 "",
-                std::make_shared<ProfilerWidget>(),
+                NewRef<ProfilerWidget>(),
                 widgetOwner
             ),
         }
@@ -192,17 +192,17 @@ Menu::Menu(IWidgetOwner& widgetOwner)
     MenuItemList toolsMenuItems = {
         "Tools",
         {
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 PROFILER_TOOLS,
                 "GPU Capture",
                 "Capture the next frame for GPU profiling.",
                 "",
                 []() {
-                    auto profileEnableTask = std::make_shared<OneshotTask>([&]() {
+                    auto profileEnableTask = NewRef<OneshotTask>([&]() {
                         GraphicsProfiler::Enable(true);
 
                         Engine::Instance().GetTaskScheduler()->ScheduleTask(
-                            std::make_shared<OneshotTask>([&]() {
+                            NewRef<OneshotTask>([&]() {
                                 GraphicsProfiler::Enable(false);
                             }),
                             TaskScheduler::UpdatePhase::PostUpdate,
@@ -218,7 +218,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                     );
                 }
             ),
-            std::make_shared<TriggerMenuItem> (
+            NewRef<TriggerMenuItem> (
                 PROFILER_TOOLS,
                 "Capture Frame (RenderDoc)",
                 "Capture the next frame for GPU profiling using RenderDoc.",

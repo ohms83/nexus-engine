@@ -8,6 +8,7 @@
 
 class NexusEditor final : public nxs::Application
 {
+    NXS_INHERIT(nxs::Application)
 public:
     ~NexusEditor() override;
 
