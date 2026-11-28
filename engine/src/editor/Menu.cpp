@@ -8,7 +8,7 @@
 #include "editor/menu/SceneFileMenuItem.h"
 #include "editor/utils/ModelImporter.h"
 #include "editor/widget/EditorWidget.h"
-#include "editor/widget/ProfilerWidget.h"
+#include "editor/widget/FrameStatsWidget.h"
 #include "editor/widget/PropertyWindow.h"
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/serialize/JsonSerializer.h"
@@ -180,10 +180,10 @@ Menu::Menu(IWidgetOwner& widgetOwner)
             ),
             NewRef<WidgetMenuItem> (
                 DEVELOPER_TOOLS,
-                "Profiler",
+                "Frame Statistics",
                 "",
                 "",
-                NewRef<ProfilerWidget>(),
+                NewRef<FrameStatsWidget>(),
                 widgetOwner
             ),
         }

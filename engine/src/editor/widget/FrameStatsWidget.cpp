@@ -2,7 +2,7 @@
 // Created by nutta on 7/17/2025.
 //
 
-#include "editor/widget/ProfilerWidget.h"
+#include "editor/widget/FrameStatsWidget.h"
 
 #include "imgui.h"
 #include "implot.h"
@@ -14,14 +14,14 @@
 
 USING_NAMESPACE_NXS;
 
-ProfilerWidget::ProfilerWidget()
-    : EditorWidget("ProfilerWidget")
+FrameStatsWidget::FrameStatsWidget()
+    : EditorWidget("Frame Statistics")
 {
     m_frameTimes.reserve(MAX_PROFILED_FRAMES);
     m_frameCounters.reserve(MAX_PROFILED_FRAMES);
 }
 
-void ProfilerWidget::Draw_Internal(RenderSystem& renderSystem)
+void FrameStatsWidget::Draw_Internal(RenderSystem& renderSystem)
 {
     const ImGuiIO& io = ImGui::GetIO(); (void)io;
 

@@ -51,7 +51,7 @@
 #include "editor/menu/WidgetMenuItem.h"
 #include "editor/widget/Console.h"
 #include "editor/widget/EditorWidget.h"
-#include "editor/widget/ProfilerWidget.h"
+#include "editor/widget/FrameStatsWidget.h"
 #include "editor/widget/PropertyWindow.h"
 #include "editor/widget/SceneGraphWidget.h"
 #include "nexus/geom/Box.h"

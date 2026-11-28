@@ -11,10 +11,10 @@
 
 NXS_NAMESPACE
 {
-    class ProfilerWidget final : public EditorWidget
+    class FrameStatsWidget final : public EditorWidget
     {
     public:
-        ProfilerWidget();
+        FrameStatsWidget();
 
     protected:
         void Draw_Internal(RenderSystem& renderSystem) override;
