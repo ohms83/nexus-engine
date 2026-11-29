@@ -4,15 +4,33 @@
 namespace nxs
 {
     static Array<ISceneView*> s_viewRegistry;
+    static ISceneView* s_mainView = nullptr;
 
     ISceneView::ISceneView()
     {
         s_viewRegistry.push_back(this);
+        if (!s_mainView) s_mainView = this;
     }
 
     ISceneView::~ISceneView()
     {
         std::erase(s_viewRegistry, this);
+        if (s_mainView == this) s_mainView = nullptr;
+    }
+
+    void ISceneView::SetAsMainView()
+    {
+        s_mainView = this;
+    }
+
+    bool ISceneView::IsMainView() const
+    {
+        return s_mainView == this;
+    }
+
+    ISceneView* ISceneView::GetMainView()
+    {
+        return s_mainView;
     }
 
     const Array<ISceneView*>& ISceneView::GetViewRegistry()

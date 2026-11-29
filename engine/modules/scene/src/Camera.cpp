@@ -78,7 +78,8 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
         GetGlobalPosition(),
         GetViewMatrix(),
         GetProjectionMatrix(),
-        GetViewProjectionMatrix()
+        GetViewProjectionMatrix(),
+        GetExposure()
     };
     Array<SceneNode*>& visibleNodes = context.visibleNodes;
     visibleNodes.clear();

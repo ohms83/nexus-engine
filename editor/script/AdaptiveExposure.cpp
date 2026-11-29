@@ -58,7 +58,7 @@ void AdaptiveExposure::OnEnable()
     });
     m_sampleLuminanceTask = taskScheduler->ScheduleTask(
         updateLuminanceTask,
-        TaskScheduler::UpdatePhase::PostUpdate);
+        TaskScheduler::UpdatePhase::PostRender);
 }
 
 void AdaptiveExposure::OnDisable()
@@ -112,6 +112,7 @@ void AdaptiveExposure::SampleLuminance()
     }
 
     hdrTexture->Bind();
+    hdrTexture->GenerateMipmaps();
 
     glm::vec4 color {0};
     const auto& desc = hdrTexture->GetDescription();

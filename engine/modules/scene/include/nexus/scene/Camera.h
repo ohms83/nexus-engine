@@ -12,6 +12,8 @@
 #include "component/CameraComponent.h"
 #include "component/TransformComponent.h"
 
+#include <algorithm>
+
 NXS_NAMESPACE
 {
     struct Sphere;
@@ -49,6 +51,12 @@ NXS_NAMESPACE
 
         NODISCARD Ref<RenderTarget> GetRenderTarget() const override;
         void SetRenderTarget(Ref<RenderTarget> renderTarget) override;
+
+        NODISCARD float GetExposure() const override { return GetComponent<CameraComponent>()->exposure; }
+        void SetExposure(float exposure)
+        {
+            GetComponent<CameraComponent>()->exposure = std::max(exposure, 0.001f);
+        }
 
         NODISCARD ViewContext CreateViewContext(const Scene& scene) const override;
 

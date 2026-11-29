@@ -21,9 +21,6 @@
 #include "nexus/graphics/IndexBuffer.h"
 #include "nexus/memory/BorrowBuffer.h"
 #include "nexus/scene/Scene.h"
-#include "nexus/task/RepeatTask.h"
-#include "nexus/task/IntervalTask.h"
-#include "nexus/time/Timer.h"
 #include "nexus/math/Math.h"
 
 #include "tracy/Tracy.hpp"
@@ -35,13 +32,10 @@ DEFINE_LOG(SceneRenderer);
 
 SceneRenderer::SceneRenderer()
 {
-    m_timer = NewRef<Timer>(NewRef<StandardTimeSource>());
-    m_timer->Start();
 }
 
 SceneRenderer::~SceneRenderer()
 {
-    m_timer.reset();
     m_viewportResizeConnection.disconnect();
 }
 
@@ -120,32 +114,12 @@ bool SceneRenderer::Init(const IGpuResourceFactory* factory, RenderSystem& rs)
         if (!pass->Init(*factory)) return false;
     }
 
-    m_timer->ScheduleAction([&]() {
-        m_sampleLuminance = true;
-    }, 1);
-    m_sampleLuminance = false;
-
     m_viewportResizeConnection = rs.onViewportResize.connect(&SceneRenderer::OnViewportResize, this);
     m_gpuResourceFactory = factory;
     m_initialized = true;
     const auto& config = rs.GetGraphicsConfig();
     CreateOffscreenBuffer(config.screenWidth, config.screenHeight);
     return true;
-}
-
-void SceneRenderer::SetTaskScheduler(Ref<TaskScheduler> scheduler)
-{
-    // if (m_taskScheduler)
-    // {
-    //     if (m_luminanceSamplingTask != NXS_INVALID_ID) m_taskScheduler->StopTask(m_luminanceSamplingTask);
-    //     if (m_autoExposureEnabled != NXS_INVALID_ID) m_taskScheduler->StopTask(m_autoExposureEnabled);
-    // }
-    // m_taskScheduler = scheduler;
-
-    // auto task = NewRef<RepeatTask>(-1, [&]() {
-    //     return UpdateAutoExposure();
-    // });
-    // m_luminanceSamplingTask = m_taskScheduler->ScheduleTask(task);
 }
 
 void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
@@ -282,7 +256,8 @@ void SceneRenderer::RenderToScreen(RenderSystem& rs)
         "_ScreenTexture",
         m_screenBuffer->GetColorTextureProxy(),
         0);
-    m_screenShader->SetUniformFloat("_Exposure", m_exposure);
+    auto mainView = ISceneView::GetMainView();
+    m_screenShader->SetUniformFloat("_Exposure", mainView ? mainView->GetExposure() : 1.0f);
 
     m_screenVertexBuffer->Bind();
     rs.DrawIndexed(m_screenIndexBuffer);
@@ -315,58 +290,6 @@ void SceneRenderer::CreateOffscreenBuffer(int32_t width, int32_t height)
         m_screenBuffer.reset();
         return;
     }
-}
-
-bool SceneRenderer::UpdateAutoExposure()
-{
-    // ZoneScopedN("SceneRenderer_UpdateAutoExposure");
-    // if (!m_autoExposureEnabled || !m_screenBuffer) return false;
-
-    // m_timer->Tick();
-    // const float dt = std::max(0.0f, m_timer->GetDeltaTime());
-
-    // const auto hdrTexture = m_screenBuffer->GetColorTextureProxy();
-    // if (!hdrTexture)
-    // {
-    //     LOG_ERROR(LogSceneRenderer, "The offscreen buffer doesn't have a color target!!");
-    //     return false;
-    // }
-
-    // hdrTexture->Bind();
-
-    // if (m_sampleLuminance)
-    // {
-    //     hdrTexture->GenerateMipmaps();
-    //     m_sampleLuminance = false;
-    //     m_timer->ScheduleAction([&]() {
-    //         m_sampleLuminance = true;
-    //     }, 1);
-    // }
-
-    // glm::vec4 color {0};
-    // const auto& desc = hdrTexture->GetDescription();
-    // hdrTexture->ReadTexel(desc.numMips - 1, &color, sizeof(glm::vec4));
-
-    // hdrTexture->Unbind();
-
-    // const float averageLuminance = 
-    //         0.2126f * std::max(0.0f, color.r) +
-    //         0.7152f * std::max(0.0f, color.g) +
-    //         0.0722f * std::max(0.0f, color.b);
-
-    // if (!std::isfinite(averageLuminance) || averageLuminance <= 0.0f) return true;
-
-    // const float targetExposure = m_autoExposureTarget / averageLuminance;
-    // if (!Math::Approx(targetExposure, m_exposure))
-    // {
-    //     const float clampedTargetExposure = std::clamp(targetExposure, 0.05f, 20.0f);
-    //     const float blend = m_autoExposureSpeed <= 0.0f
-    //         ? 1.0f
-    //         : 1.0f - std::exp(-dt * m_autoExposureSpeed);
-
-    //     m_exposure += (clampedTargetExposure - m_exposure) * blend;
-    // }
-    return true;
 }
 
 void SceneRenderer::OnViewportResize(uint32_t w, uint32_t h)

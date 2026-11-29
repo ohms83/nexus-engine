@@ -25,6 +25,6 @@ uniform samplerCube _Skybox;
 
 void main()
 {
-    FragColor = texture(skybox, TexCoords);
+    FragColor = texture(_Skybox, TexCoord0);
 }
 @endprogram fragment

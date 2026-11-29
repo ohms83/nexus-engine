@@ -5,7 +5,6 @@
 #include "nexus/scene/Scene.h"
 #include "nexus/scene/SceneView.h"
 #include "nexus/scene/component/SceneNodeComponent.h"
-#include "nexus/scene/component/CameraComponent.h"
 
 USING_NAMESPACE_NXS;
 
@@ -80,14 +79,7 @@ void EnvironmentPass::Render(RenderSystem & rs, const ViewContext & viewCtx, con
     auto cubemap = scene.Skybox();
     if (!cubemap) return;
 
-    const ISceneView* viewPoint = nullptr;
-    const auto& registry = *scene.GetRegistry();
-    for (const auto view = registry.view<const SceneNodeComponent, const CameraComponent>();
-         const auto& [entity, nodeComp, cameraComp] : view.each())
-    {
-        viewPoint = D_CAST<const ISceneView*>(SceneNode::FindNode(nodeComp.id));
-        if (viewPoint) break;
-    }
+    const ISceneView* viewPoint = viewCtx.view;
     if (!viewPoint) return;
 
     auto vertexBuffer = m_skybox->GetVertexBuffer();
