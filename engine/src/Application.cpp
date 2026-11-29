@@ -223,6 +223,7 @@ int Application::BeginMainLoop()
 
             // Render the scene
             Render(*m_renderSystem);
+            taskScheduler->PostRender();
 
             BeginDrawUI();
 
