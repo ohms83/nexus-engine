@@ -17,9 +17,14 @@ NXS_NAMESPACE
         void AcceptReflector(IReflector& reflector) override
         {
             reflector.SetMarker("Camera");
-            // TODO: Reflect enum types.
-            // reflector.VisitInt("Projection", INT_CAST(projectionType));
-            reflector.Visit<float>("FOV", fov);
+            reflector.VisitEnum("Projection", R_CAST<int&>(projectionType), {
+                "Perspective",
+                "Orthographic"
+            });
+
+            if (projectionType == ProjectionType::Perspective) {
+                reflector.Visit<float>("FOV", fov);
+            }
             reflector.Visit<float>("Near", nearZ);
             reflector.Visit<float>("Far", farZ);
             reflector.Visit<float>("Width", width);
@@ -57,10 +62,6 @@ NXS_NAMESPACE
 
         void Validate() override
         {
-            // Clamp values
-            if (projectionType == ProjectionType::Orthographic) {
-                fov = 90.0f;
-            }
             // Prevent invalid values
             nearZ = std::max(nearZ, 0.01f);
             farZ = std::max(farZ, 0.01f);
@@ -82,6 +83,8 @@ NXS_NAMESPACE
         float nearZ = 0.1f;
         //! Fustrum's far clipping plane.
         float farZ = 1000.0f;
+        //! Camera's exposure
+        float exposure = 1.0f;
         //! nullptr means swapchain
         Ref<RenderTarget> target;
         RenderProfile profile;

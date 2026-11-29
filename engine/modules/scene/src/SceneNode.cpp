@@ -119,6 +119,11 @@ void SceneNode::AcceptReflector(IReflector& reflector)
             componentPtr->AcceptReflector(reflector);
         }
     }
+
+    for (auto script : m_scripts)
+    {
+        script->AcceptReflector(reflector);
+    }
 }
 
 VariantData SceneNode::Serialize() const

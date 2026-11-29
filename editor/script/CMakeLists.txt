@@ -1,4 +1,3 @@
-set(EDITOR_SCRIPT_SOURCES
-    script/CameraController.cpp
-    script/CameraController.h
+file(GLOB_RECURSE EDITOR_SCRIPT_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
 )

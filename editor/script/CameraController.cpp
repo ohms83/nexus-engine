@@ -1,4 +1,5 @@
 #include "CameraController.h"
+#include "nexus/scene/component/TransformComponent.h"
 
 using namespace nxs::editor;
 using namespace nxs;
@@ -6,15 +7,37 @@ using namespace nxs;
 static const std::string s_MovementAxis = "movement";
 static const std::string s_CameraTurnAxis = "camera_turn";
 
+void CameraController::AcceptReflector(IReflector& reflector)
+{
+    reflector.SetMarker("Camera Controller");
+    reflector.VisitFloat("Move Speed", moveSpeed);
+    reflector.VisitFloat("Turn Speed", turnSpeed);
+
+    reflector.SetReadOnlyFlag(true);
+    reflector.VisitVec3("Move Vec", m_moveVec);
+    reflector.VisitVec3("Turn Vec", m_turnVec);
+    reflector.SetReadOnlyFlag(false);
+}
+
+
+MAYBE_UNUSED VariantData CameraController::Serialize() const
+{
+    VariantData data;
+    data["move_speed"] = moveSpeed;
+    data["turn_speed"] = turnSpeed;
+    return data;
+}
+MAYBE_UNUSED bool CameraController::Deserialize(const VariantData& data)
+{
+    moveSpeed = data["move_speed"].GetFloat();
+    turnSpeed = data["turn_speed"].GetFloat();
+    return true;
+}
+
 void CameraController::Begin()
 {
     auto camera = PTR_CAST<Camera>(GetOwner());
     NXS_ASSERT(camera);
-
-    auto moveComp = camera->AddComponent<nxs::MoveComponent>();
-    moveComp->speed = moveSpeed;
-    auto turninComp = camera->AddComponent<nxs::TurningComponent>();
-    turninComp->degree = turnSpeed;
 
     auto& inputManager = nxs::InputManager::Instance();
     nxs::KeyInputMap cameraMovementKeyInput = {
@@ -45,26 +68,17 @@ void CameraController::Begin()
     inputManager.RegisterMouseAxisInputMap(s_CameraTurnAxis, cameraTurnMouseInput);
 }
 
-void CameraController::Update(float dt)
+void CameraController::OnUpdate(float dt)
 {
-    Super::Update(dt);
-
     auto camera = PTR_CAST<Camera>(GetOwner());
     const auto& inputManager = nxs::InputManager::Instance();
 
-    glm::vec3 moveVec = inputManager.GetAxisValue(s_MovementAxis);
+    m_turnVec = nxs::Vector::SafeNormalize(inputManager.GetAxisValue(s_CameraTurnAxis));
+    
+    auto& transform = *camera->GetComponent<nxs::TransformComponent>();
+    transform.Rotate(m_turnVec.x * turnSpeed * dt, glm::vec3 {0, 1, 0});
+    transform.Rotate(m_turnVec.y * turnSpeed * dt, camera->Right());
 
-    // Transform the translation vector into the camera's local coordinate.
-    glm::vec2 euler = inputManager.GetMouseAxisValue(s_CameraTurnAxis) * dt;
-    auto cameraOrientation = camera->GetOrientation();
-    cameraOrientation *= glm::quat(glm::radians(glm::vec3(euler.y, euler.x, 0)));
-    camera->SetOrientation(cameraOrientation);
-
-    camera->GetComponent<nxs::MoveComponent>()->direction =
-        nxs::Vector::SafeNormalize(cameraOrientation * moveVec);
-
-    const auto turninAxis = nxs::Vector::SafeNormalize(inputManager.GetAxisValue(s_CameraTurnAxis));
-    auto& compAxis = camera->GetComponent<nxs::TurningComponent>()->axis;
-    compAxis.x = turninAxis.y;
-    compAxis.y = turninAxis.x;
+    m_moveVec = nxs::Vector::SafeNormalize(camera->GetOrientation() * inputManager.GetAxisValue(s_MovementAxis));
+    transform.Translate(m_moveVec * moveSpeed * dt);
 }

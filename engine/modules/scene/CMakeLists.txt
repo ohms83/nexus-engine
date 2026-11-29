@@ -14,6 +14,7 @@ target_link_libraries(${TARGET_NAME}
     PRIVATE nexus-config
     PRIVATE nexus-core
     PRIVATE nexus-debug
+    PRIVATE nexus-time
     PUBLIC nexus-3rdparty
 
     PUBLIC nexus-container

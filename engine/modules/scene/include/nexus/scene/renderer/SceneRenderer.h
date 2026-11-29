@@ -77,6 +77,9 @@ NXS_NAMESPACE
             m_renderTargets[name] = target;
         }
 
+        // TODO: Move to RenderSystem.
+        Ref<const RenderTarget> GetOffscreenBuffer() const { return m_screenBuffer; }
+
         void SetAutoExposureEnabled(bool enabled) { m_autoExposureEnabled = enabled; }
         NODISCARD bool IsAutoExposureEnabled() const { return m_autoExposureEnabled; }
         void SetAutoExposureTarget(float targetLuminance) { m_autoExposureTarget = std::max(0.001f, targetLuminance); }
@@ -123,7 +126,6 @@ NXS_NAMESPACE
         Ref<TaskScheduler> m_taskScheduler;
         TaskID m_luminanceSamplingTask = NXS_INVALID_ID;
         TaskID m_updateExposureTask = NXS_INVALID_ID;
-        Ref<CopyBuffer> m_screenTexels;
         Ref<Timer> m_timer;
     };
 }

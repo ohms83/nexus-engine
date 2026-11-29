@@ -135,17 +135,17 @@ bool SceneRenderer::Init(const IGpuResourceFactory* factory, RenderSystem& rs)
 
 void SceneRenderer::SetTaskScheduler(Ref<TaskScheduler> scheduler)
 {
-    if (m_taskScheduler)
-    {
-        if (m_luminanceSamplingTask != NXS_INVALID_ID) m_taskScheduler->StopTask(m_luminanceSamplingTask);
-        if (m_autoExposureEnabled != NXS_INVALID_ID) m_taskScheduler->StopTask(m_autoExposureEnabled);
-    }
-    m_taskScheduler = scheduler;
+    // if (m_taskScheduler)
+    // {
+    //     if (m_luminanceSamplingTask != NXS_INVALID_ID) m_taskScheduler->StopTask(m_luminanceSamplingTask);
+    //     if (m_autoExposureEnabled != NXS_INVALID_ID) m_taskScheduler->StopTask(m_autoExposureEnabled);
+    // }
+    // m_taskScheduler = scheduler;
 
-    auto task = NewRef<RepeatTask>(-1, [&]() {
-        return UpdateAutoExposure();
-    });
-    m_luminanceSamplingTask = m_taskScheduler->ScheduleTask(task);
+    // auto task = NewRef<RepeatTask>(-1, [&]() {
+    //     return UpdateAutoExposure();
+    // });
+    // m_luminanceSamplingTask = m_taskScheduler->ScheduleTask(task);
 }
 
 void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
@@ -315,60 +315,57 @@ void SceneRenderer::CreateOffscreenBuffer(int32_t width, int32_t height)
         m_screenBuffer.reset();
         return;
     }
-
-    m_screenTexels.reset();
-    m_screenTexels = NewRef<CopyBuffer>(desc.GetBufferSize());
 }
 
 bool SceneRenderer::UpdateAutoExposure()
 {
-    ZoneScopedN("SceneRenderer_UpdateAutoExposure");
-    if (!m_autoExposureEnabled || !m_screenBuffer) return false;
+    // ZoneScopedN("SceneRenderer_UpdateAutoExposure");
+    // if (!m_autoExposureEnabled || !m_screenBuffer) return false;
 
-    m_timer->Tick();
-    const float dt = std::max(0.0f, m_timer->GetDeltaTime());
+    // m_timer->Tick();
+    // const float dt = std::max(0.0f, m_timer->GetDeltaTime());
 
-    const auto hdrTexture = m_screenBuffer->GetColorTextureProxy();
-    if (!hdrTexture)
-    {
-        LOG_ERROR(LogSceneRenderer, "The offscreen buffer doesn't have a color target!!");
-        return false;
-    }
+    // const auto hdrTexture = m_screenBuffer->GetColorTextureProxy();
+    // if (!hdrTexture)
+    // {
+    //     LOG_ERROR(LogSceneRenderer, "The offscreen buffer doesn't have a color target!!");
+    //     return false;
+    // }
 
-    hdrTexture->Bind();
+    // hdrTexture->Bind();
 
-    if (m_sampleLuminance)
-    {
-        hdrTexture->GenerateMipmaps();
-        m_sampleLuminance = false;
-        m_timer->ScheduleAction([&]() {
-            m_sampleLuminance = true;
-        }, 1);
-    }
+    // if (m_sampleLuminance)
+    // {
+    //     hdrTexture->GenerateMipmaps();
+    //     m_sampleLuminance = false;
+    //     m_timer->ScheduleAction([&]() {
+    //         m_sampleLuminance = true;
+    //     }, 1);
+    // }
 
-    glm::vec4 color {0};
-    const auto& desc = hdrTexture->GetDescription();
-    hdrTexture->ReadTexel(desc.numMips - 1, &color, sizeof(glm::vec4));
+    // glm::vec4 color {0};
+    // const auto& desc = hdrTexture->GetDescription();
+    // hdrTexture->ReadTexel(desc.numMips - 1, &color, sizeof(glm::vec4));
 
-    hdrTexture->Unbind();
+    // hdrTexture->Unbind();
 
-    const float averageLuminance = 
-            0.2126f * std::max(0.0f, color.r) +
-            0.7152f * std::max(0.0f, color.g) +
-            0.0722f * std::max(0.0f, color.b);
+    // const float averageLuminance = 
+    //         0.2126f * std::max(0.0f, color.r) +
+    //         0.7152f * std::max(0.0f, color.g) +
+    //         0.0722f * std::max(0.0f, color.b);
 
-    if (!std::isfinite(averageLuminance) || averageLuminance <= 0.0f) return true;
+    // if (!std::isfinite(averageLuminance) || averageLuminance <= 0.0f) return true;
 
-    const float targetExposure = m_autoExposureTarget / averageLuminance;
-    if (!Math::Approx(targetExposure, m_exposure))
-    {
-        const float clampedTargetExposure = std::clamp(targetExposure, 0.05f, 20.0f);
-        const float blend = m_autoExposureSpeed <= 0.0f
-            ? 1.0f
-            : 1.0f - std::exp(-dt * m_autoExposureSpeed);
+    // const float targetExposure = m_autoExposureTarget / averageLuminance;
+    // if (!Math::Approx(targetExposure, m_exposure))
+    // {
+    //     const float clampedTargetExposure = std::clamp(targetExposure, 0.05f, 20.0f);
+    //     const float blend = m_autoExposureSpeed <= 0.0f
+    //         ? 1.0f
+    //         : 1.0f - std::exp(-dt * m_autoExposureSpeed);
 
-        m_exposure += (clampedTargetExposure - m_exposure) * blend;
-    }
+    //     m_exposure += (clampedTargetExposure - m_exposure) * blend;
+    // }
     return true;
 }
 

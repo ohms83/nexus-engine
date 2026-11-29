@@ -33,7 +33,6 @@ void Camera::SetProjection(const float fov, const float width, const float heigh
 void Camera::SetOrthographic(const float width, const float height, const float nearZ, const float farZ)
 {
     auto& properties = Properties();
-    properties.fov = 90;
     properties.width = width;
     properties.height = height;
     properties.nearZ = nearZ,
@@ -133,8 +132,6 @@ Frustum Camera::GetViewFrustum() const
 void Camera::AcceptReflector(IReflector& reflector)
 {
     bool valueChanged = false;
-
-    // reflector.SetMarker("View Fustrum");
     auto connection = reflector.onValueChangedEvent.connect([&valueChanged](const std::string& name) {
         valueChanged = true;
     });
@@ -153,6 +150,5 @@ void Camera::AcceptReflector(IReflector& reflector)
             SetOrthographic(properties.width, properties.height, properties.nearZ, properties.farZ);
         }
     }
-
     reflector.onValueChangedEvent.disconnect(connection);
 }

@@ -35,6 +35,8 @@ NXS_NAMESPACE
         virtual void Render(RenderSystem& renderSystem) const;
 
         void SetRenderer(Ref<SceneRenderer> renderer);
+        Ref<const SceneRenderer> GetRenderer() const { return m_renderer; };
+
         void SetPartition(Ref<IScenePartition> partition);
         void RefreshPartition();
         Ref<IScenePartition> GetPartition() const { return m_partition; }
