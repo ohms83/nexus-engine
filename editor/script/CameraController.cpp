@@ -16,6 +16,7 @@ void CameraController::AcceptReflector(IReflector& reflector)
     reflector.SetReadOnlyFlag(true);
     reflector.VisitVec3("Move Vec", m_moveVec);
     reflector.VisitVec3("Turn Vec", m_turnVec);
+    reflector.VisitFloat("Pitch Angle", m_pitchAngle);
     reflector.SetReadOnlyFlag(false);
 }
 
@@ -52,8 +53,8 @@ void CameraController::Begin()
     };
     nxs::KeyInputMap cameraTurnKeyInput = {
         {
-            {SDLK_LEFT, nxs::KeyInputMap::AxisPlusX},
             {SDLK_RIGHT, nxs::KeyInputMap::AxisMinusX},
+            {SDLK_LEFT, nxs::KeyInputMap::AxisPlusX},
             {SDLK_UP, nxs::KeyInputMap::AxisPlusY},
             {SDLK_DOWN, nxs::KeyInputMap::AxisMinusY},
         }
@@ -61,11 +62,13 @@ void CameraController::Begin()
     nxs::MouseAxisMapping cameraTurnMouseInput = {
         true,
         SDL_BUTTON_RIGHT,
-        {5, 5}
+        {0.25f, 0.25f}
     };
     inputManager.RegisterAxisInputMap(s_MovementAxis, cameraMovementKeyInput);
     inputManager.RegisterAxisInputMap(s_CameraTurnAxis, cameraTurnKeyInput);
     inputManager.RegisterMouseAxisInputMap(s_CameraTurnAxis, cameraTurnMouseInput);
+
+    m_pitchAngle = glm::degrees(glm::asin(glm::clamp(camera->Forward().y, -1.0f, 1.0f)));
 }
 
 void CameraController::OnUpdate(float dt)
@@ -73,11 +76,26 @@ void CameraController::OnUpdate(float dt)
     auto camera = PTR_CAST<Camera>(GetOwner());
     const auto& inputManager = nxs::InputManager::Instance();
 
-    m_turnVec = nxs::Vector::SafeNormalize(inputManager.GetAxisValue(s_CameraTurnAxis));
+    glm::vec3 turnVec = inputManager.GetAxisValue(s_CameraTurnAxis);
+    const glm::vec2 mouseTurnVec = inputManager.GetMouseAxisValue(s_CameraTurnAxis);
+    m_turnVec = nxs::Vector::SafeNormalize(turnVec);
     
     auto& transform = *camera->GetComponent<nxs::TransformComponent>();
-    transform.Rotate(m_turnVec.x * turnSpeed * dt, glm::vec3 {0, 1, 0});
-    transform.Rotate(m_turnVec.y * turnSpeed * dt, camera->Right());
+    const float yawDelta = (m_turnVec.x * turnSpeed * dt) + mouseTurnVec.x;
+
+    const float desiredPitch = glm::clamp(
+        m_pitchAngle + (m_turnVec.y * turnSpeed * dt) + mouseTurnVec.y,
+        -89.0f,
+        89.0f);
+    const float pitchDelta = desiredPitch - m_pitchAngle;
+    m_pitchAngle = desiredPitch;
+
+    if (yawDelta != 0.0f || pitchDelta != 0.0f)
+    {
+        const glm::quat yaw = glm::angleAxis(glm::radians(yawDelta), glm::vec3 {0.0f, 1.0f, 0.0f});
+        const glm::quat pitch = glm::angleAxis(glm::radians(pitchDelta), glm::vec3 {1.0f, 0.0f, 0.0f});
+        transform.SetQuaternion(yaw * transform.GetQuaternion() * pitch);
+    }
 
     m_moveVec = nxs::Vector::SafeNormalize(camera->GetOrientation() * inputManager.GetAxisValue(s_MovementAxis));
     transform.Translate(m_moveVec * moveSpeed * dt);

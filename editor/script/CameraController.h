@@ -28,6 +28,7 @@ NXS_NAMESPACE
 
             glm::vec3 m_moveVec {0};
             glm::vec3 m_turnVec {0};
+            float m_pitchAngle = 0.0f;
         };
     }
 }
