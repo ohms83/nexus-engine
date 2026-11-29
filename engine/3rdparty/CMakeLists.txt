@@ -6,6 +6,8 @@ add_subdirectory(glad EXCLUDE_FROM_ALL)
 add_subdirectory(entt EXCLUDE_FROM_ALL)
 add_subdirectory(mimalloc EXCLUDE_FROM_ALL)
 
+set(TRACY_STATIC OFF CACHE BOOL "Build TracyClient as a shared library" FORCE)
+
 FetchContent_Declare(
   tracy
   GIT_REPOSITORY https://github.com/wolfpld/tracy.git
@@ -15,6 +17,11 @@ FetchContent_Declare(
 
 set(TRACY_ON_DEMAND ON)
 FetchContent_MakeAvailable(tracy)
+set_target_properties(TracyClient PROPERTIES
+    OUTPUT_NAME nexus-profiler
+    DEBUG_POSTFIX ""
+)
+add_library(nexus-profiler ALIAS TracyClient)
 
 set(RAPIDJSON_BUILD_EXAMPLES OFF CACHE BOOL "Do not build rapidjson examples" FORCE)
 set(RAPIDJSON_BUILD_CXX20 ON CACHE BOOL "Build rapidjson with C++20" FORCE)
@@ -84,7 +91,7 @@ target_include_directories(nexus-3rdparty
 
 target_link_libraries(nexus-3rdparty
     PUBLIC mimalloc-static
-    PUBLIC TracyClient
+    PUBLIC nexus-profiler
 )
 
 target_compile_definitions(nexus-3rdparty
