@@ -94,6 +94,8 @@ void SceneNode::AcceptReflector(IReflector& reflector)
 {
     reflector.SetMarker("Properties");
 
+    // It makes more sense to display the node's ID and name 
+    // earlier than anything else.
     auto sceneNodeComp = GetComponent<SceneNodeComponent>();
     sceneNodeComp->AcceptReflector(reflector);
 
