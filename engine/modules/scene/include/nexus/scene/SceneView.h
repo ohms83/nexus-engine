@@ -36,11 +36,33 @@ NXS_NAMESPACE
         NODISCARD virtual glm::mat4 GetProjectionMatrix() const = 0;
         NODISCARD virtual glm::mat4 GetViewProjectionMatrix() const = 0;
         NODISCARD virtual Ref<RenderTarget> GetRenderTarget() const = 0;
+        NODISCARD virtual float GetExposure() const = 0;
         virtual void SetRenderTarget(Ref<RenderTarget> renderTarget) = 0;
 
         NODISCARD virtual ViewContext CreateViewContext(const Scene& scene) const = 0;
 
-        static const Array<ISceneView*>& GetViewRegistry();
+        /**
+         * @brief Set this view as the main view.
+         * @note Only one view can be main at a time.
+         */
+        void SetAsMainView();
+        /**
+         * @brief Check if this view is the main view.
+         * @return True if this is the main view.
+         */
+        bool IsMainView() const;
+
+        /**
+         * @brief Get the main view.
+         * @return Pointer to the main view, or nullptr if none.
+         */
+        NODISCARD static ISceneView* GetMainView();
+        /**
+         * @brief Get the View Registry object
+         * 
+         * @return Array of all views.
+         */
+        NODISCARD static const Array<ISceneView*>& GetViewRegistry();
     };
 
     /**
@@ -68,6 +90,8 @@ NXS_NAMESPACE
         glm::mat4 projectionMatrix;
         //! World-to-clip transformation (projectionMatrix * viewMatrix).
         glm::mat4 viewProjectionMatrix;
+        //! Exposure for tone mapping.
+        float exposure = 1.0f;
 
         //! Candidate visible nodes; individual passes may filter them further.
         Array<SceneNode*> visibleNodes;

@@ -30,7 +30,6 @@ NXS_NAMESPACE
     class VertexBuffer;
     class IndexBuffer;
     class RenderTarget;
-    class TaskScheduler;
     class Timer;
     struct LightProperties;
     struct PointLightComponent;
@@ -44,8 +43,6 @@ NXS_NAMESPACE
 
         virtual bool Init(const IGpuResourceFactory* factory, RenderSystem& rs);
         bool IsInit() const { return m_initialized; }
-
-        void SetTaskScheduler(Ref<TaskScheduler> scheduler);
 
         virtual void Render(RenderSystem& rs, const Scene& scene);
 
@@ -80,14 +77,6 @@ NXS_NAMESPACE
         // TODO: Move to RenderSystem.
         Ref<const RenderTarget> GetOffscreenBuffer() const { return m_screenBuffer; }
 
-        void SetAutoExposureEnabled(bool enabled) { m_autoExposureEnabled = enabled; }
-        NODISCARD bool IsAutoExposureEnabled() const { return m_autoExposureEnabled; }
-        void SetAutoExposureTarget(float targetLuminance) { m_autoExposureTarget = std::max(0.001f, targetLuminance); }
-        NODISCARD float GetAutoExposureTarget() const { return m_autoExposureTarget; }
-        void SetAutoExposureSpeed(float speed) { m_autoExposureSpeed = std::max(0.0f, speed); }
-        NODISCARD float GetAutoExposureSpeed() const { return m_autoExposureSpeed; }
-        NODISCARD float GetExposure() const { return m_exposure; }
-
     protected:
         /**
          * @brief Render the offscreen buffer to screen.
@@ -107,25 +96,13 @@ NXS_NAMESPACE
         Ref<IndexBuffer> m_screenIndexBuffer;
         const IGpuResourceFactory* m_gpuResourceFactory = nullptr;
         bool m_initialized = false;
-        bool m_autoExposureEnabled = true;
-        float m_autoExposureTarget = 0.18f;
-        float m_autoExposureSpeed = 1.0f;
-        float m_exposure = 1.0f;
-        bool m_sampleLuminance = false;
 
     private:
         bool InitResources(const IGpuResourceFactory& factory, const GraphicsConfig& config);
         void CreateOffscreenBuffer(int32_t width, int32_t height);
 
-        bool UpdateAutoExposure();
-
         //! A list of render passes sorted by their priority.
         Dict<RenderPassQueue, Ref<RenderPass>> m_passesByQueue;
         Dict<RenderPassQueue, Ref<RenderPass>> m_perFramePasses;
-
-        Ref<TaskScheduler> m_taskScheduler;
-        TaskID m_luminanceSamplingTask = NXS_INVALID_ID;
-        TaskID m_updateExposureTask = NXS_INVALID_ID;
-        Ref<Timer> m_timer;
     };
 }

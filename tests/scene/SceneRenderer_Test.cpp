@@ -18,6 +18,7 @@ public:
     NODISCARD glm::mat4 GetProjectionMatrix() const override { return glm::mat4(1.0f); }
     NODISCARD glm::mat4 GetViewProjectionMatrix() const override { return glm::mat4(1.0f); }
     NODISCARD Ref<RenderTarget> GetRenderTarget() const override { return nullptr; }
+    NODISCARD float GetExposure() const override { return exposure; }
     void SetRenderTarget(Ref<RenderTarget>) override {}
 
     NODISCARD ViewContext CreateViewContext(const Scene&) const override
@@ -28,6 +29,7 @@ public:
         context.profile = profile;
         context.profile.clearFlags = ClearFlags::Color | ClearFlags::Depth;
         context.viewMatrix = context.projectionMatrix = context.viewProjectionMatrix = glm::mat4(1.0f);
+        context.exposure = exposure;
         context.visibleNodes = visibleNodes;
         return context;
     }
@@ -35,6 +37,7 @@ public:
     mutable uint32_t visibilityCalls = 0;
     RenderProfile profile;
     Array<SceneNode*> visibleNodes;
+    float exposure = 1.0f;
 };
 
 namespace
@@ -371,6 +374,21 @@ TEST(SceneRendererTest, RendersVisibleMeshThroughSceneCamera)
 
     EXPECT_EQ(rendering->clears, 1);
     EXPECT_EQ(rendering->drawMasks.size(), 1u);
+}
+
+TEST(SceneRendererTest, CameraExposureFlowsIntoViewContext)
+{
+    auto scene = NewRef<Scene>("scene");
+    auto camera = scene->EmplaceChild<Camera>("camera");
+    camera->SetExposure(1.75f);
+
+    const ViewContext context = camera->CreateViewContext(*scene);
+
+    EXPECT_FLOAT_EQ(context.exposure, 1.75f);
+    EXPECT_FLOAT_EQ(camera->GetExposure(), 1.75f);
+
+    camera->SetExposure(-1.0f);
+    EXPECT_FLOAT_EQ(camera->GetExposure(), 0.001f);
 }
 
 TEST(SceneRendererTest, ViewportResizeConnectionFollowsRendererLifetime)

@@ -29,6 +29,7 @@ NXS_NAMESPACE
             reflector.Visit<float>("Far", farZ);
             reflector.Visit<float>("Width", width);
             reflector.Visit<float>("Height", height);
+            reflector.Visit<float>("Exposure", exposure);
             reflector.VisitObject("Render Profile", CAST<IReflection&>(profile));
             Validate();
         }
@@ -42,6 +43,7 @@ NXS_NAMESPACE
             data["far"] = farZ;
             data["width"] = width;
             data["height"] = height;
+            data["exposure"] = exposure;
             data["profile"] = profile.Serialize();
             return data;
         }
@@ -55,6 +57,7 @@ NXS_NAMESPACE
             farZ = data["far"].GetFloat();
             width = data["width"].GetFloat();
             height = data["height"].GetFloat();
+            exposure = data["exposure"].GetFloat();
             profile.Deserialize(data["profile"]);
             Validate();
             return true;
@@ -67,6 +70,7 @@ NXS_NAMESPACE
             farZ = std::max(farZ, 0.01f);
             width = std::max(width, 0.01f);
             height = std::max(height, 0.01f);
+            exposure = std::max(exposure, 0.001f);
         }
 
         ProjectionType projectionType = ProjectionType::Perspective;
