@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include <array>
 #include "nexus/graphics/GPUBuffer.h"
 #include "NxsGL.h"
 
