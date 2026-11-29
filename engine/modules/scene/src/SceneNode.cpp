@@ -94,6 +94,9 @@ void SceneNode::AcceptReflector(IReflector& reflector)
 {
     reflector.SetMarker("Properties");
 
+    auto sceneNodeComp = GetComponent<SceneNodeComponent>();
+    sceneNodeComp->AcceptReflector(reflector);
+
     auto active = m_active;
     if (reflector.VisitBool("Active", active))
     {
@@ -109,6 +112,8 @@ void SceneNode::AcceptReflector(IReflector& reflector)
         if (storage && storage->contains(m_entity))
         {
             auto componentPtr = R_CAST<IReflection*>(storage->value(m_entity));
+            if (componentPtr->ClassName() == SceneNodeComponent::StaticClassName()) continue;
+
             componentPtr->AcceptReflector(reflector);
         }
     }
