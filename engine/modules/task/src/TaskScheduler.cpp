@@ -69,6 +69,12 @@ void TaskScheduler::PostUpdate()
     UpdateTaskGroup(UpdatePhase::PostUpdate);
 }
 
+void TaskScheduler::PostRender()
+{
+    ZoneScopedN("TaskScheduler_PostRender");
+    UpdateTaskGroup(UpdatePhase::PostRender);
+}
+
 void TaskScheduler::TransferPendingTasks()
 {
     // Lock both mutexes simultaneously without deadlock risk

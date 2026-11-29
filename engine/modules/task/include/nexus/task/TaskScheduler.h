@@ -55,7 +55,8 @@ NXS_NAMESPACE
         {
             PreUpdate,  ///< The task is executed at the beginning of the update loop.
             Update,     ///< The task is executed during the main update phase.
-            PostUpdate,  ///< The task is executed at the end of the update loop.
+            PostUpdate, ///< The task is executed at the end of the update loop.
+            PostRender, ///< The task is executed after rendering and before buffers swapping.
             Num
         };
 
@@ -105,6 +106,11 @@ NXS_NAMESPACE
          * @brief Executes all tasks scheduled for the PostUpdate phase.
          */
         void PostUpdate();
+
+        /**
+         * @brief Executes all tasks scheduled for the PostRender phase.
+         */
+        void PostRender();
 
         void TransferPendingTasks();
 
