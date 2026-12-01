@@ -56,6 +56,7 @@ target_compile_definitions(nexus-config INTERFACE
     $<$<CONFIG:RelWithDebInfo>:NXS_BUILD_RELWITHDEBINFO>
     $<$<CONFIG:Release>:NXS_BUILD_RELEASE>
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_ENABLE>
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_DELAYED_INIT>
     $<$<BOOL:${NXS_ENABLE_TRACY_GPU_PROFILING}>:NXS_TRACY_GPU_PROFILING>
 )
 target_include_directories(nexus-config INTERFACE

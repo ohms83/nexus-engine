@@ -554,7 +554,7 @@ TEST(SceneRendererShadowTest, NonCastingReceiverContributesBoundsButIsNotDrawn)
 
     EXPECT_EQ(rendering->draws, 1);
     ASSERT_EQ(context.shadowMaps.size(), 1u);
-    const auto& lightSpaceMatrix = context.shadowMaps.front().lightSpaceMatrix;
+    const auto& lightSpaceMatrix = context.shadowMaps.front().lightSpaceMatrices.front();
     const auto receiverClip = lightSpaceMatrix * glm::vec4(100.0f, 0.0f, 0.0f, 1.0f);
     EXPECT_LE(std::abs(receiverClip.x / receiverClip.w), 1.0f);
     EXPECT_LE(std::abs(receiverClip.y / receiverClip.w), 1.0f);

@@ -40,7 +40,7 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
         enabled = false;
         return false;
     }
-    auto shader = std::make_shared<Shader>("_DirectionalShadowMap", 0);
+    auto shader = NewRef<Shader>("_DirectionalShadowMap", 0);
     constexpr auto vertexSource = R"(
         #version 330 core
         layout (location = 0) in vec3 aPos;
@@ -213,7 +213,8 @@ void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
     if (m_shadowMapRendered)
     {
         sceneCtx.shadowMaps.emplace_back(ShadowMap {
-            .lightSpaceMatrix = m_lightSpaceMatrix,
+            .mapType = TextureKind::Texture2D,
+            .lightSpaceMatrices = {m_lightSpaceMatrix},
             .depthMap = offscreenTarget.renderTarget->GetDepthTextureProxy(),
             .lightId = m_shadowLightId
         });

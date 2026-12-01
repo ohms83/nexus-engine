@@ -7,16 +7,20 @@ add_subdirectory(entt EXCLUDE_FROM_ALL)
 add_subdirectory(mimalloc EXCLUDE_FROM_ALL)
 
 set(TRACY_STATIC OFF CACHE BOOL "Build TracyClient as a shared library" FORCE)
+set(TRACY_NO_SYSTEM_TRACING ON CACHE BOOL "Disable Tracy system tracing for SDK compatibility" FORCE)
 
 FetchContent_Declare(
   tracy
   GIT_REPOSITORY https://github.com/wolfpld/tracy.git
   GIT_TAG        v0.15.0
-  GIT_SHALLOW    TRUE
 )
 
 set(TRACY_ON_DEMAND ON)
 FetchContent_MakeAvailable(tracy)
+target_compile_definitions(TracyClient PRIVATE
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_ENABLE>
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_DELAYED_INIT>
+)
 set_target_properties(TracyClient PROPERTIES
     OUTPUT_NAME nexus-profiler
     DEBUG_POSTFIX ""
