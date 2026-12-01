@@ -3,6 +3,7 @@
 #include "nexus/scene/component/SceneNodeComponent.h"
 #include "nexus/scene/component/MeshComponent.h"
 #include "nexus/scene/Scene.h"
+#include "nexus/scene/Light.h"
 
 #include "nexus/math/Matrix.h"
 #include "nexus/graphics/RenderSystem.h"
@@ -10,6 +11,8 @@
 USING_NAMESPACE_NXS;
 
 DEFINE_LOG(ShadowPass);
+
+#define LIGHT_SHADOW 1
 
 ShadowPass::ShadowPass()
 {
@@ -65,9 +68,22 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
     return true;
 }
 
-void ShadowPass::Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx)
+void ShadowPass::Render(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
-    if (!enabled || !offscreenTarget.renderTarget || !pipelineState.globalShader)
+    RenderDirectLight(rs, sceneCtx);
+}
+
+void ShadowPass::Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+{
+}
+
+void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+{
+}
+
+void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+{
+    if (!enabled)
     {
         return;
     }
@@ -75,12 +91,11 @@ void ShadowPass::Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx)
     ZoneScopedN("ShadowPass_RenderDirectionalShadowMap");
     const auto& registry = *sceneCtx.scene->GetRegistry();
 
-    SceneNode* lightNode = nullptr;
-    const DirectLightComponent* shadowLight = nullptr;
+    Array<SceneNode*> lights;
     for (const auto view = registry.view<const SceneNodeComponent, const DirectLightComponent>();
          const auto& [entity, nodeComponent, light] : view.each())
     {
-        lightNode = SceneNode::FindNode(nodeComponent.id);
+        auto lightNode = SceneNode::FindNode(nodeComponent.id);
         if (!lightNode)
         {
             LOG_ERROR(LogShadowPass, std::format(
@@ -89,37 +104,19 @@ void ShadowPass::Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx)
         }
         if (!lightNode->IsActive()) continue;
         if (!light.properties.canCastShadows) continue;
-
-        shadowLight = &light;
-        break;
+        lights.push_back(lightNode);
     }
 
-    if (!shadowLight || !lightNode)
+    if (!lights.size())
     {
         return;
     }
 
-    const glm::vec3 unnormalizedDirection =
-        lightNode->GetGlobalOrientation() * shadowLight->direction;
-    const float directionLength = glm::length(unnormalizedDirection);
-    if (!std::isfinite(directionLength) || directionLength < 0.000001f)
-    {
-        LOG_WARNING(LogShadowPass, "Directional shadow map is disabled because the light direction is invalid.");
-        return;
-    }
-    const glm::vec3 lightDirection = unnormalizedDirection / directionLength;
-    m_shadowLightId = lightNode->GetId();
-
-    struct ShadowMesh
-    {
-        Ref<Mesh> mesh;
-        glm::mat4 modelMatrix;
-    };
     Array<ShadowMesh> shadowMeshes;
+    glm::vec3 boundsMin(std::numeric_limits<float>::max());
+    glm::vec3 boundsMax(std::numeric_limits<float>::lowest());
     {
         ZoneScopedN("ShadowPass_CalculateLightBounds");
-        glm::vec3 boundsMin(std::numeric_limits<float>::max());
-        glm::vec3 boundsMax(std::numeric_limits<float>::lowest());
         bool hasBounds = false;
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
@@ -148,6 +145,26 @@ void ShadowPass::Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx)
         {
             return;
         }
+    }
+
+    auto shadowProgram = pipelineState.globalShader;
+    shadowProgram->Bind();
+
+    for (auto* light : lights)
+    {
+        DirectionalLight* shadowLight = CAST<DirectionalLight*>(light);
+        if (!shadowLight) continue;
+
+        const glm::vec3 unnormalizedDirection =
+            shadowLight->GetGlobalOrientation() * shadowLight->Direction();
+        const float directionLength = glm::length(unnormalizedDirection);
+        if (!std::isfinite(directionLength) || directionLength < 0.000001f)
+        {
+            LOG_WARNING(LogShadowPass, std::format("Light: {}. ", light->GetName()) +
+                "Directional shadow map is disabled because the light direction is invalid.");
+            continue;
+        }
+        const glm::vec3 lightDirection = unnormalizedDirection / directionLength;
 
         const glm::vec3 center = (boundsMin + boundsMax) * 0.5f;
         const float radius = std::max(glm::length(boundsMax - boundsMin) * 0.5f, 1.0f);
@@ -167,56 +184,40 @@ void ShadowPass::Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx)
             0.1f,
             lightDistance + radius * 2.0f);
         m_lightSpaceMatrix = lightProjection * lightView;
-    }
+        m_shadowLightId = shadowLight->GetId();
 
-    auto shadowProgram = pipelineState.globalShader;
-    shadowProgram->Bind();
-    shadowProgram->SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
+        auto& shadowMap = shadowLight->BindShadowMap(rs);
+        shadowMap.lightSpaceMatrices.clear();
+        shadowMap.lightSpaceMatrices.emplace_back(m_lightSpaceMatrix);
+        shadowProgram->SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
     
-    {
-        ZoneScopedN("ShadowPass_RenderShadowMap");
-        for (const auto& shadowMesh : shadowMeshes)
         {
-            ZoneScopedN("ShadowPass_RenderShadowMesh");
-            const auto& mesh = shadowMesh.mesh;
-            if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
+            ZoneScopedN("ShadowPass_RenderShadowMap");
+            rs.GetRenderInterface()->ClearDepth(1.0);
+            for (const auto& shadowMesh : shadowMeshes)
+            {
+                ZoneScopedN("ShadowPass_RenderShadowMesh");
+                const auto& mesh = shadowMesh.mesh;
+                if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
 
-            const auto indexBuffer = mesh->GetIndexBuffer();
-            shadowProgram->SetUniformMatrix(
-                "_Model",
-                shadowMesh.modelMatrix,
-                false);
-            mesh->GetVertexBuffer()->Bind();
-            rs.DrawIndexed(indexBuffer);
-            m_shadowMapRendered = true;
+                const auto indexBuffer = mesh->GetIndexBuffer();
+                shadowProgram->SetUniformMatrix(
+                    "_Model",
+                    shadowMesh.modelMatrix,
+                    false);
+                mesh->GetVertexBuffer()->Bind();
+                rs.DrawIndexed(indexBuffer);
+            }
         }
+        shadowLight->UnbindShadowMap(rs);
+
+        sceneCtx.shadowMaps.emplace_back(shadowMap);
     }
 
     shadowProgram->Unbind();
 }
 
-void ShadowPass::Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
-    m_shadowMapRendered = false;
-    m_shadowLightId = NXS_INVALID_ID;
-    if (!offscreenTarget.renderTarget) return;
-    offscreenTarget.renderTarget->Bind(rs);
 
-    rs.GetRenderInterface()->ClearDepth(1.0f);
-}
-
-void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
-{
-    if (!offscreenTarget.renderTarget) return;
-    offscreenTarget.renderTarget->Unbind(rs);
-
-    if (m_shadowMapRendered)
-    {
-        sceneCtx.shadowMaps.emplace_back(ShadowMap {
-            .mapType = TextureKind::Texture2D,
-            .lightSpaceMatrices = {m_lightSpaceMatrix},
-            .shadowBuffer = offscreenTarget.renderTarget,
-            .lightId = m_shadowLightId
-        });
-    }
 }

@@ -142,7 +142,7 @@ NXS_NAMESPACE
         void End(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
         virtual void Render(RenderSystem& rs, const ViewContext& viewCtx, const SceneRenderingContext& sceneCtx);
-        virtual void Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx) {}
+        virtual void Render(RenderSystem& rs, SceneRenderingContext& sceneCtx) {}
 
         const Array<AttachmentDesc>& GetSampleTargets() const { return m_sampleTargets; }
 

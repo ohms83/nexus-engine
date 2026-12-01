@@ -21,7 +21,8 @@ NXS_NAMESPACE
         NODISCARD virtual LightProperties& Properties() = 0;
         NODISCARD virtual const LightProperties& Properties() const = 0;
 
-        virtual void BindShadowMap(RenderSystem& rs) = 0;
+        virtual ShadowMap& BindShadowMap(RenderSystem& rs) = 0;
+        virtual void UnbindShadowMap(RenderSystem& rs) = 0;
 
         NODISCARD const ShadowMap& GetShadowMap() const { return m_shadowMap; }
         NODISCARD ShadowMap& GetShadowMap() { return m_shadowMap; }
@@ -58,7 +59,8 @@ NXS_NAMESPACE
             return GetComponent<DirectLightComponent>()->direction;
         }
 
-        void BindShadowMap(RenderSystem& rs) override;
+        ShadowMap& BindShadowMap(RenderSystem& rs) override;
+        void UnbindShadowMap(RenderSystem& rs) override;
     };
 
     class PointLight final : public ILight, public SceneNode
@@ -89,6 +91,7 @@ NXS_NAMESPACE
             return *GetComponent<PointLightComponent>();
         }
 
-        void BindShadowMap(RenderSystem& rs) override;
+        ShadowMap& BindShadowMap(RenderSystem& rs) override;
+        void UnbindShadowMap(RenderSystem& rs) override;
     };
 }

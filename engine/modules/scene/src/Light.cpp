@@ -24,21 +24,32 @@ DirectionalLight::DirectionalLight(Ref<entt::registry>  registry, std::string na
     AddComponent<DirectLightComponent>();
 }
 
-void DirectionalLight::BindShadowMap(RenderSystem& rs)
+ShadowMap& DirectionalLight::BindShadowMap(RenderSystem& rs)
 {
     if (!m_shadowMapCreated)
     {
         const auto& factory = rs.GetGpuResourceFactory();
+        m_shadowMap.lightId = GetId();
+        m_shadowMap.mapType = TextureKind::Texture2D;
         m_shadowMap.shadowBuffer = factory.CreateRenderTarget(
             TextureDescription::DepthTextureDesc(2048, 2048));
         m_shadowMapCreated = true;
         if (!m_shadowMap.shadowBuffer)
         {
             LOG_ERROR(LogLight, "Failed to create shadow buffer!!");
-            return;
+            return m_shadowMap;
         }
     }
     m_shadowMap.shadowBuffer->Bind(rs);
+    return m_shadowMap;
+}
+
+void DirectionalLight::UnbindShadowMap(RenderSystem& rs)
+{
+    if (m_shadowMapCreated)
+    {
+        m_shadowMap.shadowBuffer->Unbind(rs);
+    }
 }
 
 PointLight::PointLight(Ref<entt::registry>  registry, std::string name)
@@ -54,19 +65,29 @@ PointLight::PointLight(Ref<entt::registry>  registry, std::string name)
     lightComp->properties.cutoffRange = DEFAULT_CUTOFF;
 }
 
-void PointLight::BindShadowMap(RenderSystem& rs)
+ShadowMap& PointLight::BindShadowMap(RenderSystem& rs)
 {
     if (!m_shadowMapCreated)
     {
         const auto& factory = rs.GetGpuResourceFactory();
+        m_shadowMap.lightId = GetId();
+        m_shadowMap.mapType = TextureKind::TextureCube;
         m_shadowMap.shadowBuffer = factory.CreateRenderTarget(
             TextureDescription::DepthCubeTextureDesc(2048, 2048));
         m_shadowMapCreated = true;
         if (!m_shadowMap.shadowBuffer)
         {
             LOG_ERROR(LogLight, "Failed to create shadow buffer!!");
-            return;
+            return m_shadowMap;
         }
     }
     m_shadowMap.shadowBuffer->Bind(rs);
+    return m_shadowMap;
+}
+void PointLight::UnbindShadowMap(RenderSystem& rs)
+{
+    if (m_shadowMapCreated)
+    {
+        m_shadowMap.shadowBuffer->Unbind(rs);
+    }
 }

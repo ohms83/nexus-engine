@@ -11,11 +11,20 @@ NXS_NAMESPACE
         virtual ~ShadowPass() = default;
 
         bool Init(const IGpuResourceFactory& factory) override;
-        void Render(RenderSystem& rs, const SceneRenderingContext& sceneCtx) override;
+        void Render(RenderSystem& rs, SceneRenderingContext& sceneCtx) override;
 
     private:
         void Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) override;
         void End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) override;
+
+        /**
+         * Renders shadows for direct lights.
+         */
+        void RenderDirectLight(RenderSystem& rs, SceneRenderingContext& sceneCtx);
+        /**
+         * Renders shadows for point lights.
+         */
+        void RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
         glm::mat4 m_lightSpaceMatrix{1.0f};
         Identifier m_shadowLightId = NXS_INVALID_ID;
