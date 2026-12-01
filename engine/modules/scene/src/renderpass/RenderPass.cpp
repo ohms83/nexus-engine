@@ -384,7 +384,18 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
     for (const auto& shadowMap : sceneCtx.shadowMaps)
     {
         // TODO: Support multiple light sources
-        gpuProgram.SetUniformMatrix("_LightSpaceMatrix", shadowMap.lightSpaceMatrix, false);
+        if (shadowMap.mapType != TextureKind::Texture2D)
+        {
+            gpuProgram.SetUniformMatrix("_LightSpaceMatrix", shadowMap.lightSpaceMatrices[0], false);
+        }
+        else if (shadowMap.mapType != TextureKind::TextureCube)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                const auto uniformLocation = std::format("_LightSpaceMatrices[{}]", i);
+                gpuProgram.SetUniformMatrix(uniformLocation, shadowMap.lightSpaceMatrices[i], false);
+            }
+        }
         gpuProgram.SetUniformTexture2D(
             "_ShadowMap",
             shadowMap.depthMap,

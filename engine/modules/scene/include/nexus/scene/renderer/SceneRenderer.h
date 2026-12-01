@@ -30,10 +30,6 @@ NXS_NAMESPACE
     class VertexBuffer;
     class IndexBuffer;
     class RenderTarget;
-    class Timer;
-    struct LightProperties;
-    struct PointLightComponent;
-    struct DirectLightComponent;
 
     class SceneRenderer
     {

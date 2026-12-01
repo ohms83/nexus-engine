@@ -11,6 +11,7 @@
 #include "nexus/serialize/Serializeable.h"
 
 #include "nexus/scene/SceneView.h"
+#include "nexus/scene/ShadowMap.h"
 
 #include <functional>
 #include <string>
@@ -60,13 +61,6 @@ NXS_NAMESPACE
         }
 
         static std::string shadowMap;
-    };
-
-    struct ShadowMap
-    {
-        glm::mat4 lightSpaceMatrix;
-        Ref<TextureProxy> depthMap;
-        Identifier lightId;
     };
 
     struct SceneRenderingContext
