@@ -183,9 +183,7 @@ void main()
     for (int i = 0; i < _NumDirectLight; ++i)
     {
         vec3 lightDir = normalize(-_DirectLights[i].direction);
-        float shadow = _Material.receiveShadows > 0.0 && 1 == _DirectLights[i].properties.castShadow
-            ? CalcShadow(FragPosLightSpace, normal, lightDir)
-            : 0.0;
+        float shadow = _Material.receiveShadows * _DirectLights[i].properties.castShadow * CalcShadow(FragPosLightSpace, normal, lightDir);
         vec3 diffuseRadiance = _DirectLights[i].properties.color *
             _DirectLights[i].properties.diffuseIntensity;
         vec3 specularRadiance = _DirectLights[i].properties.color *
@@ -210,9 +208,7 @@ void main()
             _PointLights[i].properties.diffuseIntensity;
         vec3 specularRadiance = _PointLights[i].properties.color * attenuation *
             _PointLights[i].properties.specularIntensity;
-        float shadow = _Material.receiveShadows > 0.0 && i == _PointShadowIndex
-            ? CalcPointShadow(FragPos, normal, lightDir)
-            : 0.0;
+        float shadow = _Material.receiveShadows * _PointLights[i].properties.castShadow * CalcPointShadow(FragPos, normal, lightDir);
         color += EvaluateLight(diffuseRadiance, specularRadiance, normal, viewDir, lightDir,
             baseColor.rgb, metalness, roughness, specularColor, _HasSpecularMap != 0) *
             (1.0 - shadow);
