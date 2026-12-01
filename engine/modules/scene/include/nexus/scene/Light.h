@@ -6,6 +6,7 @@
 #include "nexus/math/Math.h"
 
 #include "SceneNode.h"
+#include "ShadowMap.h"
 #include "component/TransformComponent.h"
 #include "component/LightComponent.h"
 
@@ -17,6 +18,11 @@ NXS_NAMESPACE
         virtual ~ILight() = default;
         NODISCARD virtual LightProperties& Properties() = 0;
         NODISCARD virtual const LightProperties& Properties() const = 0;
+
+        NODISCARD const ShadowMap& GetShadowMap() const { return m_shadowMap; }
+        NODISCARD ShadowMap& GetShadowMap() { return m_shadowMap; }
+    protected:
+        ShadowMap m_shadowMap;
     };
 
     class DirectionalLight final : public ILight, public SceneNode
