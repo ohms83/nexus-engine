@@ -59,10 +59,9 @@ void GLRenderTarget::Bind(RenderSystem& rs)
         }
         if (m_depthTexture->GetDescription().kind == TextureKind::TextureCube)
         {
-            CALL_GL_FUNC(glFramebufferTexture2D(
+            CALL_GL_FUNC(glFramebufferTexture(
                 GL_FRAMEBUFFER,
                 GL_DEPTH_ATTACHMENT,
-                GL_TEXTURE_CUBE_MAP_POSITIVE_X,
                 m_depthTexture->GetHandle(),
                 0));
         }

@@ -491,7 +491,7 @@ TEST(SceneRendererShadowTest, SelectsEnabledLightAndUpdatesPassParameters)
 
     EXPECT_EQ(rendering->draws, 1);
     ASSERT_EQ(context.shadowMaps.size(), 1u);
-    EXPECT_NE(context.shadowMaps.front().depthMap, nullptr);
+    EXPECT_NE(context.shadowMaps.front().shadowBuffer, nullptr);
     ASSERT_NE(factory.program, nullptr);
     EXPECT_TRUE(factory.program->matrices.contains("_LightSpaceMatrix"));
     EXPECT_TRUE(factory.program->matrices.contains("_Model"));

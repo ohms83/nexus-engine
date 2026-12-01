@@ -43,6 +43,12 @@ NXS_NAMESPACE
             return m_rhi;
         }
 
+        NODISCARD const IGpuResourceFactory& GetGpuResourceFactory() const
+        {
+            NXS_ASSERT(m_gpuFactory);
+            return *m_gpuFactory;
+        }
+
         NODISCARD RenderContext GetRenderContext() const
         {
             NXS_ASSERT_MSG(m_rhi, "Rendering interface is not initialized");

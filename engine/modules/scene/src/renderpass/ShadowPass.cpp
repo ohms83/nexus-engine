@@ -215,7 +215,7 @@ void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
         sceneCtx.shadowMaps.emplace_back(ShadowMap {
             .mapType = TextureKind::Texture2D,
             .lightSpaceMatrices = {m_lightSpaceMatrix},
-            .depthMap = offscreenTarget.renderTarget->GetDepthTextureProxy(),
+            .shadowBuffer = offscreenTarget.renderTarget,
             .lightId = m_shadowLightId
         });
     }

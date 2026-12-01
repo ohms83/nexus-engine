@@ -398,7 +398,7 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
         }
         gpuProgram.SetUniformTexture2D(
             "_ShadowMap",
-            shadowMap.depthMap,
+            shadowMap.shadowBuffer->GetDepthTextureProxy(),
             15);
     }
 }

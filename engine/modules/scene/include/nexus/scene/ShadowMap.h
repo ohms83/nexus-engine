@@ -1,7 +1,7 @@
 #pragma once
 
 #include "nexus/NxsCommon.h"
-#include "nexus/graphics/TextureProxy.h"
+#include "nexus/graphics/RenderTarget.h"
 #include "nexus/container/Array.h"
 
 NXS_NAMESPACE
@@ -12,8 +12,8 @@ NXS_NAMESPACE
         TextureKind mapType;
         //! Light space matrices. For the cube texture there are 6 matrices.
         Array<glm::mat4> lightSpaceMatrices;
-        //! Depth map texture.
-        Ref<TextureProxy> depthMap;
+        //! Offscreen shadow buffer for this map.
+        Ref<RenderTarget> shadowBuffer;
         //! Light that casts this shadow.
         Identifier lightId;
     };
