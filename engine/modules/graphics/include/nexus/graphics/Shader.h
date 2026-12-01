@@ -73,7 +73,7 @@ NXS_NAMESPACE
             const std::string& fragmentShaderPath,
             const std::string& geometryShaderPath);
 
-        NODISCARD bool HasShader(GpuProgram::Type shaderType) const
+        NODISCARD bool HasGpuProgram(GpuProgram::Type shaderType) const
         {
             return !GetSource(shaderType).empty();
         }

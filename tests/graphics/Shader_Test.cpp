@@ -19,9 +19,9 @@ TEST(ShaderTest, SerializeDeserialize)
 
     EXPECT_EQ(s.GetSource(GpuProgram::Type::Vertex), "void main() {}");
     EXPECT_EQ(s.GetSource(GpuProgram::Type::Fragment), "void main() {}");
-    EXPECT_TRUE(s.HasShader(GpuProgram::Type::Vertex));
-    EXPECT_TRUE(s.HasShader(GpuProgram::Type::Fragment));
-    EXPECT_FALSE(s.HasShader(GpuProgram::Type::Geometry));
+    EXPECT_TRUE(s.HasGpuProgram(GpuProgram::Type::Vertex));
+    EXPECT_TRUE(s.HasGpuProgram(GpuProgram::Type::Fragment));
+    EXPECT_FALSE(s.HasGpuProgram(GpuProgram::Type::Geometry));
 
     auto serialized = s.Serialize();
     EXPECT_EQ(serialized["vertex"].GetString(), "void main() {}");
