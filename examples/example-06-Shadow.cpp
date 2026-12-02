@@ -68,6 +68,7 @@ public:
                         m_selectedModel = n;
                         m_displayedModel = std::numeric_limits<size_t>::max();
                         m_modelNode->RemoveAllChildren(true);
+                        m_scene->RefreshPartition();
                         m_modelError.clear();
                     }
 
@@ -257,6 +258,7 @@ private:
                 auto child = m_modelNode->EmplaceChild<nxs::SceneNode>(mesh->GetName());
                 child->AddComponent<nxs::MeshComponent>()->SetMesh(mesh);
             }
+            m_scene->RefreshPartition();
             m_displayedModel = m_selectedModel;
         }
 
@@ -277,6 +279,7 @@ private:
                 material->receiveShadows = m_receiveShadows;
             }
         }
+
     }
 
 protected:

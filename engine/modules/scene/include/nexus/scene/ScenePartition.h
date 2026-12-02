@@ -43,6 +43,10 @@ NXS_NAMESPACE
         virtual void Query(const Frustum& frustum, Array<SceneNode*>& results) const = 0;
         virtual void Query(const Box& bound, Array<SceneNode*>& results) const = 0;
         virtual void Query(const Sphere& sphere, Array<SceneNode*>& results) const = 0;
+        virtual void GetAllSceneNodes(Array<SceneNode*>& results) const = 0;
+
+        virtual void SetBound(const Box& bound) = 0;
+        virtual void ComputeBound() = 0;
 
         NODISCARD virtual uint32_t GetDepth() const = 0;
         NODISCARD virtual uint32_t GetMaxDepth() const = 0;
@@ -54,7 +58,7 @@ NXS_NAMESPACE
     class DefaultScenePartition : public IScenePartition
     {
     public:
-        DefaultScenePartition();
+        DefaultScenePartition() = default;
         void AddNode(Ref<SceneNode> node, const Box& bound) override;
         void UpdateNode(Identifier id, const Box& bound) override;
         void RemoveNode(Identifier id) override;
@@ -62,13 +66,18 @@ NXS_NAMESPACE
         void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
         void Query(const Box& bound, Array<SceneNode*>& results) const override;
         void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
+        void GetAllSceneNodes(Array<SceneNode*>& results) const override;
         uint32_t GetDepth() const override { return 1; }
         uint32_t GetMaxDepth() const override { return 1; }
         uint32_t GetPartitionSize() const override { return 1; }
-        const Box& GetBound() const override { static Box b; return b; }
-        size_t GetNodeCount() const override { return 0; }
+        const Box& GetBound() const override { return m_bound; }
+        size_t GetNodeCount() const override { return m_nodes.size(); }
+
+        void SetBound(const Box& bound) override { m_bound = bound; }
+        void ComputeBound() override;
 
     private:
+        void UpdateBound(Ref<SceneNode> node);
         Box m_bound;
         Array<PartitionEntry> m_nodes;
     };

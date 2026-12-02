@@ -1,18 +1,64 @@
 #include "nexus/scene/ScenePartition.h"
+#include "nexus/scene/component/MeshComponent.h"
+#include "nexus/math/Matrix.h"
+#include "nexus/geom/Intersect.h"
 
+#include <algorithm>
 #include <limits>
 
 USING_NAMESPACE_NXS;
 
-DefaultScenePartition::DefaultScenePartition()
+void DefaultScenePartition::UpdateBound(Ref<SceneNode>)
 {
-    const float halfMax = std::numeric_limits<float>::max() * 0.5f;
-    m_bound = Box( {0,0,0}, {halfMax, halfMax, halfMax} );
+    ComputeBound();
+}
+
+void DefaultScenePartition::ComputeBound()
+{
+    glm::vec3 boundsMin(std::numeric_limits<float>::max());
+    glm::vec3 boundsMax(std::numeric_limits<float>::lowest());
+    m_bound = Box();
+    bool hasBound = false;
+    for (auto& entry : m_nodes)
+    {
+        auto node = entry.node.lock();
+        if (!node) continue;
+        auto meshComp = node->GetComponent<MeshComponent>();
+        if (!meshComp) continue;
+        auto mesh = meshComp->GetMesh();
+        if (!mesh) continue;
+
+        const glm::mat4 modelMatrix = Matrix::ExpandAffine(node->GetGlobalAffineTransform());
+        const glm::vec3 center = glm::vec3(modelMatrix * glm::vec4(mesh->GetSphere().center, 1.0f));
+        const float maxScale = std::max({
+            glm::length(glm::vec3(modelMatrix[0])),
+            glm::length(glm::vec3(modelMatrix[1])),
+            glm::length(glm::vec3(modelMatrix[2]))});
+        const float radius = std::max(mesh->GetSphere().radius * maxScale, 0.0f);
+        boundsMin = glm::min(boundsMin, center - radius);
+        boundsMax = glm::max(boundsMax, center + radius);
+        hasBound = true;
+    }
+    if (!hasBound) {
+        m_bound = Box();
+        return;
+    }
+    m_bound.center = (boundsMin + boundsMax) * 0.5f;
+    m_bound.extent = (boundsMax - boundsMin) * 0.5f;
 }
 
 void DefaultScenePartition::AddNode(Ref<SceneNode> node, const Box& bound)
 {
+    if (!node) return;
+    for (auto& entry : m_nodes) {
+        if (entry.Id() == node->GetId()) {
+            entry.bound = bound;
+            UpdateBound(node);
+            return;
+        }
+    }
     m_nodes.push_back({node, bound});
+    UpdateBound(node);
 }
 
 void DefaultScenePartition::UpdateNode(Identifier id, const Box& bound)
@@ -21,6 +67,8 @@ void DefaultScenePartition::UpdateNode(Identifier id, const Box& bound)
     {
         if (entry.Id() == id) {
             entry.bound = bound;
+            UpdateBound(entry.node.lock());
+            return;
         }
     }
 }
@@ -28,18 +76,23 @@ void DefaultScenePartition::UpdateNode(Identifier id, const Box& bound)
 void DefaultScenePartition::RemoveNode(Identifier id)
 {
     m_nodes.erase(std::remove_if(m_nodes.begin(), m_nodes.end(), [id](const PartitionEntry& e){ return e.Id() == id; }), m_nodes.end());
+    ComputeBound();
 }
 
 void DefaultScenePartition::RemoveAllNodes()
 {
     m_nodes.clear();
+    m_bound = Box();
 }
 
 void DefaultScenePartition::Query(const Frustum& frustum, Array<SceneNode*>& results) const
 {
     for (auto& entry : m_nodes)
     {
-        results.push_back(entry.node.lock().get());
+        if (auto node = entry.node.lock()) {
+            if (!Geom::IsIntersect(node->GetBound(), frustum)) continue;
+            results.push_back(node.get());
+        }
     }
 }
 
@@ -47,7 +100,10 @@ void DefaultScenePartition::Query(const Sphere& sphere, Array<SceneNode*>& resul
 {
     for (auto& entry : m_nodes)
     {
-        results.push_back(entry.node.lock().get());
+        if (auto node = entry.node.lock()) {
+            if (!Geom::IsIntersect(node->GetBound(), sphere)) continue;
+            results.push_back(node.get());
+        }
     }
 }
 
@@ -55,6 +111,19 @@ void DefaultScenePartition::Query(const Box& box, Array<SceneNode*>& results) co
 {
     for (auto& entry : m_nodes)
     {
-        results.push_back(entry.node.lock().get());
+        if (auto node = entry.node.lock()) {
+            if (!Geom::IsIntersect(node->GetBound(), box)) continue;
+            results.push_back(node.get());
+        }
+    }
+}
+
+void DefaultScenePartition::GetAllSceneNodes(Array<SceneNode*>& results) const
+{
+    for (auto& entry : m_nodes)
+    {
+        if (auto n = entry.node.lock()) {
+            results.push_back(n.get());
+        }
     }
 }
