@@ -1,21 +1,40 @@
 uniform sampler2D _ShadowMap;
 uniform int _HasShadowMap;
 uniform int _ShadowLightIndex;
-uniform samplerCube _PointShadowMap;
-uniform int _HasPointShadowMap;
-uniform int _PointShadowIndex;
-uniform vec3 _PointShadowPosition;
-uniform float _PointShadowFarPlane;
+const int _MaxPointShadowMaps = 4;
+uniform samplerCube _PointShadowMaps[_MaxPointShadowMaps];
+uniform int _NumPointShadowMaps;
+uniform int _PointShadowIndices[_MaxPointShadowMaps];
+uniform vec3 _PointShadowPositions[_MaxPointShadowMaps];
+uniform float _PointShadowFarPlanes[_MaxPointShadowMaps];
 
-float CalcPointShadow(vec3 fragPos, vec3 normal, vec3 lightDir)
+float CalcPointShadow(
+    int lightIndex,
+    vec3 fragPos,
+    vec3 normal,
+    vec3 lightDir)
 {
-    if (_HasPointShadowMap == 0)
+    int shadowIndex = -1;
+    for (int i = 0; i < _NumPointShadowMaps; ++i)
+    {
+        if (_PointShadowIndices[i] == lightIndex)
+        {
+            shadowIndex = i;
+            break;
+        }
+    }
+    if (shadowIndex < 0 || shadowIndex >= _NumPointShadowMaps)
     {
         return 0.0;
     }
 
-    vec3 offset = fragPos - _PointShadowPosition;
+    vec3 offset = fragPos - _PointShadowPositions[shadowIndex];
+    float farPlane = _PointShadowFarPlanes[shadowIndex];
     float currentDepth = length(offset);
+    if (currentDepth >= farPlane)
+    {
+        return 0.0;
+    }
     float bias = max(0.05 * (1.0 - dot(normal, lightDir)), 0.005);
     float shadow = 0.0;
     vec3 direction = normalize(offset);
@@ -37,7 +56,8 @@ float CalcPointShadow(vec3 fragPos, vec3 normal, vec3 lightDir)
     {
         vec3 sampleDir = normalize(direction + diskRadius * (
             tangent * offsets[i].x + bitangent * offsets[i].y + direction * offsets[i].z));
-        float closestDepth = texture(_PointShadowMap, sampleDir).r * _PointShadowFarPlane;
+        float closestDepth =
+            texture(_PointShadowMaps[shadowIndex], sampleDir).r * farPlane;
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
     }
     return shadow / 8.0;

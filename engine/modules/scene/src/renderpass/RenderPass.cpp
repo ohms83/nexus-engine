@@ -376,13 +376,19 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
     ZoneScopedN("RenderPass_SetShadowMapParams");
     const bool hasShadowMap = !sceneCtx.shadowMaps.empty() ;
     gpuProgram.SetUniformInt("_HasShadowMap", hasShadowMap ? 1 : 0);
-    gpuProgram.SetUniformInt("_HasPointShadowMap", 0);
-    gpuProgram.SetUniformInt("_PointShadowIndex", -1);
+    gpuProgram.SetUniformInt("_NumPointShadowMaps", 0);
+    for (int i = 0; i < 4; ++i)
+    {
+        gpuProgram.SetUniformInt(
+            std::format("_PointShadowIndices[{}]", i),
+            -1);
+    }
     if (!hasShadowMap) 
     {
         return;
     }
 
+    int32_t pointShadowCount = 0;
     for (const auto& shadowMap : sceneCtx.shadowMaps)
     {
         if (shadowMap.mapType == TextureKind::Texture2D)
@@ -395,11 +401,13 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
         }
         else if (shadowMap.mapType == TextureKind::TextureCube)
         {
+            if (pointShadowCount >= 4) continue;
+
+            const int32_t shadowIndex = pointShadowCount++;
             gpuProgram.SetUniformTextureCube(
-                "_PointShadowMap",
+                std::format("_PointShadowMaps[{}]", shadowIndex),
                 shadowMap.shadowBuffer->GetDepthTextureProxy(),
-                14);
-            gpuProgram.SetUniformInt("_HasPointShadowMap", 1);
+                14 + shadowIndex);
 
             int32_t pointLightIndex = -1;
             float farPlane = 0.0f;
@@ -431,9 +439,16 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
                     ++index;
                 }
             }
-            gpuProgram.SetUniformInt("_PointShadowIndex", pointLightIndex);
-            gpuProgram.SetUniformVector("_PointShadowPosition", pointPosition);
-            gpuProgram.SetUniformFloat("_PointShadowFarPlane", farPlane);
+            gpuProgram.SetUniformInt(
+                std::format("_PointShadowIndices[{}]", shadowIndex),
+                pointLightIndex);
+            gpuProgram.SetUniformVector(
+                std::format("_PointShadowPositions[{}]", shadowIndex),
+                pointPosition);
+            gpuProgram.SetUniformFloat(
+                std::format("_PointShadowFarPlanes[{}]", shadowIndex),
+                farPlane);
         }
     }
+    gpuProgram.SetUniformInt("_NumPointShadowMaps", pointShadowCount);
 }

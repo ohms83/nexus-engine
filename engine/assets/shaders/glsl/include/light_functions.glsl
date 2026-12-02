@@ -138,8 +138,8 @@ vec3 AccumulateLighting(
     {
         vec3 pointLightContribution = CalcPointLight(material, _PointLights[i], fragPos, normal, viewDir);
         vec3 toLight = _PointLights[i].position - fragPos;
-        float shadow = material.receiveShadows > 0.0 && i == _PointShadowIndex
-            ? CalcPointShadow(fragPos, normal, normalize(toLight))
+        float shadow = material.receiveShadows > 0.0
+            ? CalcPointShadow(i, fragPos, normal, normalize(toLight))
             : 0.0;
         result += pointLightContribution * (1.0 - shadow);
     }
