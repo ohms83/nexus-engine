@@ -4,6 +4,7 @@
 #include "nexus/container/Array.h"
 #include "nexus/geom/Box.h"
 #include "nexus/geom/Frustum.h"
+#include "nexus/geom/Sphere.h"
 
 #include "SceneNode.h"
 
@@ -40,7 +41,8 @@ NXS_NAMESPACE
         virtual void RemoveNode(Identifier id) = 0;
         virtual void RemoveAllNodes() = 0;
         virtual void Query(const Frustum& frustum, Array<SceneNode*>& results) const = 0;
-        
+        virtual void Query(const Box& bound, Array<SceneNode*>& results) const = 0;
+        virtual void Query(const Sphere& sphere, Array<SceneNode*>& results) const = 0;
 
         NODISCARD virtual uint32_t GetDepth() const = 0;
         NODISCARD virtual uint32_t GetMaxDepth() const = 0;

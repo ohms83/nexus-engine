@@ -234,11 +234,22 @@ void Quadtree::RemoveAllNodes()
     }
 }
 
-void Quadtree::QueryInternal(const Frustum& frustum, Array<SceneNode*>& results) const
+
+/**
+ * @brief Internal iterative query traversal without deduplication.
+ * @tparam T Bound type (Frustum or Box).
+ * @param bound Bounding volume to test.
+ * @param tree Tree to traverse.
+ * @param results Output collection of intersecting scene nodes.
+ */
+template<typename T>
+void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array<SceneNode*>& results)
 {
     ZoneScopedN("Quadtree_QueryInternal");
-    if (m_tree.empty() || !m_tree[0].create) return;
-    if (!Geom::IsIntersect(m_tree[0].bound, frustum)) return;
+    if (tree.empty() || !tree[0].create) return;
+    if (!Geom::IsIntersect(tree[0].bound, bound)) return;
+    
+    const size_t startIndex = results.size();
 
     std::array<uint32_t, 128> stack;
     int top = 0;
@@ -247,12 +258,12 @@ void Quadtree::QueryInternal(const Frustum& frustum, Array<SceneNode*>& results)
     while (top > 0)
     {
         uint32_t currIndex = stack[--top];
-        const auto& node = m_tree[currIndex];
+        const auto& node = tree[currIndex];
 
         for (const auto& item : node.nodeList)
         {
             // Cull on the bound first; locking the weak_ptr is an atomic op.
-            if (!Geom::IsIntersect(item.bound, frustum)) continue;
+            if (!Geom::IsIntersect(item.bound, bound)) continue;
             if (auto itemNode = item.node.lock())
             {
                 if (itemNode->IsActive())
@@ -268,9 +279,9 @@ void Quadtree::QueryInternal(const Frustum& frustum, Array<SceneNode*>& results)
             for (uint32_t q = 0; q < 4; ++q)
             {
                 uint32_t childIndex = firstChild + q;
-                if (childIndex < m_tree.size() && m_tree[childIndex].create)
+                if (childIndex < tree.size() && tree[childIndex].create)
                 {
-                    if (Geom::IsIntersect(m_tree[childIndex].bound, frustum))
+                    if (Geom::IsIntersect(tree[childIndex].bound, bound))
                     {
                         stack[top++] = childIndex;
                     }
@@ -278,13 +289,6 @@ void Quadtree::QueryInternal(const Frustum& frustum, Array<SceneNode*>& results)
             }
         }
     }
-}
-
-void Quadtree::Query(const Frustum& frustum, Array<SceneNode*>& results) const
-{
-    ZoneScopedN("Quadtree_Query");
-    const size_t startIndex = results.size();
-    QueryInternal(frustum, results);
 
     if (results.size() > startIndex)
     {
@@ -294,6 +298,24 @@ void Quadtree::Query(const Frustum& frustum, Array<SceneNode*>& results) const
         const auto newSize = startIndex + std::distance(range.begin(), first);
         results.resize(newSize);
     }
+}
+
+void Quadtree::Query(const Frustum& frustum, Array<SceneNode*>& results) const
+{
+    ZoneScopedN("Quadtree_QueryFrustum");
+    Query_Internal(frustum, m_tree, results);
+}
+
+void Quadtree::Query(const Box& bound, Array<SceneNode*>& results) const
+{
+    ZoneScopedN("Quadtree_QueryBox");
+    Query_Internal(bound, m_tree, results);
+}
+
+void Quadtree::Query(const Sphere& sphere, Array<SceneNode*>& results) const
+{
+    ZoneScopedN("Quadtree_QuerySphere");
+    Query_Internal(sphere, m_tree, results);
 }
 
 bool Quadtree::IsOverlap(const Box& bound) const

@@ -137,6 +137,8 @@ NXS_NAMESPACE
          * @param results Output array populated with pointers to intersecting scene nodes.
          */
         void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
+        void Query(const Box& bound, Array<SceneNode*>& results) const override;
+        void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
 
         /**
          * @brief Checks if a bounding box overlaps the root world boundary of the Quadtree.
@@ -214,13 +216,6 @@ NXS_NAMESPACE
          * @param quadrant Spatial quadrant of the target node.
          */
         void Subdivide(int32_t depth, Quadrant quadrant);
-
-        /**
-         * @brief Internal iterative query traversal without deduplication.
-         * @param frustum Camera frustum to test.
-         * @param results Output collection of intersecting scene nodes.
-         */
-        void QueryInternal(const Frustum& frustum, Array<SceneNode*>& results) const;
 
         /**
          * @brief Computes a flat tree index for a given depth and quadrant.
