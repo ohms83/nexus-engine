@@ -43,7 +43,16 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
         enabled = false;
         return false;
     }
-    auto shader = NewRef<Shader>("_DirectionalShadowMap", 0);
+
+    bool ok = CreateDirectShadowShader(factory);
+    ok &= CreatePointShadowShader(factory);
+    if (!ok) enabled = false;
+    return ok;
+}
+
+bool ShadowPass::CreateDirectShadowShader(const IGpuResourceFactory& factory)
+{
+    m_directShadowProgram = factory.CreateGpuProgram();
     constexpr auto vertexSource = R"(
         #version 330 core
         layout (location = 0) in vec3 aPos;
@@ -58,13 +67,87 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
         #version 330 core
         void main() {}
     )";
-    if (!shader->CompileFromSource(factory, vertexSource, fragmentSource, ""))
+    m_directShadowProgram->BeginCompile()
+        .AddSource(vertexSource, GpuProgram::Type::Vertex)
+        .AddSource(fragmentSource, GpuProgram::Type::Fragment)
+        .Compile();
+
+    if (m_directShadowProgram->GetHandle() == 0)
     {
         LOG_ERROR(LogShadowPass, "Failed to compile the directional shadow map shader.");
         enabled = false;
         return false;
     }
-    pipelineState.globalShader = shader->GetGpuProgram();
+    return true;
+}
+
+bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
+{
+    m_pointShadowProgram = factory.CreateGpuProgram();
+    constexpr auto vertexSource = R"(
+        #version 330 core
+        layout (location = 0) in vec3 aPos;
+        uniform mat4 _Model;
+        void main()
+        {
+            gl_Position = _Model * vec4(aPos, 1.0);
+        }
+    )";
+    constexpr auto geometrySource = R"(
+        #version 330 core
+        layout (triangles) in;
+        layout (triangle_strip, max_vertices=18) out;
+
+        uniform mat4 _ShadowMatrices[6];
+
+        out vec4 FragPos; // FragPos from GS (output per emitvertex)
+
+        void main()
+        {
+            for(int face = 0; face < 6; ++face)
+            {
+                gl_Layer = face; // built-in variable that specifies to which face we render.
+                for(int i = 0; i < 3; ++i) // for each triangle vertex
+                {
+                    FragPos = gl_in[i].gl_Position;
+                    gl_Position = _ShadowMatrices[face] * FragPos;
+                    EmitVertex();
+                }    
+                EndPrimitive();
+            }
+        }
+    )";
+    constexpr auto fragmentSource = R"(
+        #version 330 core
+        in vec4 FragPos;
+
+        uniform vec3 _LightPos;
+        uniform float _FarPlane;
+
+        void main()
+        {
+            // get distance between fragment and light source
+            float lightDistance = length(FragPos.xyz - _LightPos);
+            
+            // map to [0;1] range by dividing by far_plane
+            lightDistance = lightDistance / _FarPlane;
+            
+            // write this as modified depth
+            gl_FragDepth = lightDistance;
+        }  
+    )";
+
+    m_pointShadowProgram->BeginCompile()
+        .AddSource(vertexSource, GpuProgram::Type::Vertex)
+        .AddSource(fragmentSource, GpuProgram::Type::Fragment)
+        .AddSource(geometrySource, GpuProgram::Type::Geometry)
+        .Compile();
+    if (m_pointShadowProgram->GetHandle() == 0)
+    {
+        LOG_ERROR(LogShadowPass, "Failed to compile the point shadow map shader.");
+        enabled = false;
+        return false;
+    }
     return true;
 }
 
@@ -83,6 +166,8 @@ void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 
 void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
+    if (!m_directShadowProgram) return;
+
     ZoneScopedN("ShadowPass_RenderDirectionalShadowMap");
     const auto& registry = *sceneCtx.scene->GetRegistry();
 
@@ -142,7 +227,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         }
     }
 
-    auto shadowProgram = pipelineState.globalShader;
+    auto shadowProgram = m_directShadowProgram;
     shadowProgram->Bind();
 
     for (auto* light : lights)
@@ -219,6 +304,9 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
     const auto& registry = *scene.GetRegistry();
     const auto partition = scene.GetPartition();
 
+    auto shadowProgram = m_pointShadowProgram;
+    shadowProgram->Bind();
+
     Array<SceneNode*> lights;
     for (const auto view = registry.view<const SceneNodeComponent, const PointLightComponent>();
          const auto& [entity, nodeComponent, light] : view.each())
@@ -236,6 +324,31 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
 
         Array<ShadowMesh> shadowMeshes;
         Array<SceneNode*> nodes;
-        Sphere lightBound(lightNode->GetGlobalPosition(), light.properties.cutoffRange);
+        // Limit the farplane to a reasonable value.
+        const float farPlane = std::min(10000.0f, light.properties.cutoffRange);
+        glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, farPlane);
+        Sphere lightBound(lightNode->GetGlobalPosition(), farPlane);
+        
+        partition->Query(lightBound, nodes);
+        
+        std::array<glm::mat4, 6> shadowTransforms;
+        const auto lightPos = lightNode->GetGlobalPosition();
+        shadowTransforms[0] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        shadowTransforms[1] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        shadowTransforms[2] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
+        shadowTransforms[3] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        shadowTransforms[4] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        shadowTransforms[5] = shadowProj *
+            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
+        
+        for (int i = 0; i < 6; i++)
+        {
+            shadowProgram->SetUniformMatrix(std::format("_ShadowMatrices[{}]", i), shadowTransforms[i]);
+        }
     }
 }
