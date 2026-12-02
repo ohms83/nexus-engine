@@ -12,12 +12,14 @@ USING_NAMESPACE_NXS;
 DEFINE_LOG(Scene);
 
 Scene::Scene(const std::string& name)
-    : SceneNode(std::make_shared<entt::registry>(), name)
+    : SceneNode(NewRef<entt::registry>(), name)
 {
     AddSimulation(MoveNode);
     AddSimulation(RotateNode);
 
     AddComponent<AmbientLightComponent>();
+
+    m_partition = NewRef<DefaultScenePartition>();
 }
 
 Scene::~Scene()

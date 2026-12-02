@@ -50,4 +50,26 @@ NXS_NAMESPACE
         NODISCARD virtual const Box& GetBound() const = 0;
         NODISCARD virtual size_t GetNodeCount() const = 0;
     };
+
+    class DefaultScenePartition : public IScenePartition
+    {
+    public:
+        DefaultScenePartition();
+        void AddNode(Ref<SceneNode> node, const Box& bound) override;
+        void UpdateNode(Identifier id, const Box& bound) override;
+        void RemoveNode(Identifier id) override;
+        void RemoveAllNodes() override;
+        void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
+        void Query(const Box& bound, Array<SceneNode*>& results) const override;
+        void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
+        uint32_t GetDepth() const override { return 1; }
+        uint32_t GetMaxDepth() const override { return 1; }
+        uint32_t GetPartitionSize() const override { return 1; }
+        const Box& GetBound() const override { static Box b; return b; }
+        size_t GetNodeCount() const override { return 0; }
+
+    private:
+        Box m_bound;
+        Array<PartitionEntry> m_nodes;
+    };
 }
