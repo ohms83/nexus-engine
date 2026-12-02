@@ -79,7 +79,9 @@ NXS_NAMESPACE
         NODISCARD Ref<RenderTarget> CreateRenderTarget(const TextureDescription& desc) const override
         {
             const bool depthOnly = !IsColorPixel(desc.format);
-            TextureDescription depthDesc = TextureDescription::DepthTextureDesc(desc.width, desc.height);
+            TextureDescription depthDesc = depthOnly
+                ? desc
+                : TextureDescription::DepthTextureDesc(desc.width, desc.height);
 
             auto colorTexture = depthOnly ? nullptr : CreateTextureProxy(desc);
             auto depthTexture = CreateTextureProxy(depthDesc);

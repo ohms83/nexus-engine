@@ -376,6 +376,8 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
     ZoneScopedN("RenderPass_SetShadowMapParams");
     const bool hasShadowMap = !sceneCtx.shadowMaps.empty() ;
     gpuProgram.SetUniformInt("_HasShadowMap", hasShadowMap ? 1 : 0);
+    gpuProgram.SetUniformInt("_HasPointShadowMap", 0);
+    gpuProgram.SetUniformInt("_PointShadowIndex", -1);
     if (!hasShadowMap) 
     {
         return;
@@ -383,22 +385,55 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
 
     for (const auto& shadowMap : sceneCtx.shadowMaps)
     {
-        // TODO: Support multiple light sources
         if (shadowMap.mapType == TextureKind::Texture2D)
         {
             gpuProgram.SetUniformMatrix("_LightSpaceMatrix", shadowMap.lightSpaceMatrices[0], false);
+            gpuProgram.SetUniformTexture2D(
+                "_ShadowMap",
+                shadowMap.shadowBuffer->GetDepthTextureProxy(),
+                15);
         }
         else if (shadowMap.mapType == TextureKind::TextureCube)
         {
-            for (int i = 0; i < shadowMap.lightSpaceMatrices.size(); i++)
+            gpuProgram.SetUniformTextureCube(
+                "_PointShadowMap",
+                shadowMap.shadowBuffer->GetDepthTextureProxy(),
+                14);
+            gpuProgram.SetUniformInt("_HasPointShadowMap", 1);
+
+            int32_t pointLightIndex = -1;
+            float farPlane = 0.0f;
+            glm::vec3 pointPosition(0.0f);
+            if (sceneCtx.scene)
             {
-                const auto uniformLocation = std::format("_LightSpaceMatrices[{}]", i);
-                gpuProgram.SetUniformMatrix(uniformLocation, shadowMap.lightSpaceMatrices[i], false);
+                const auto registry = sceneCtx.scene->GetRegistry();
+                int32_t index = 0;
+                for (const auto view =
+                        registry->view<const SceneNodeComponent, const PointLightComponent>();
+                    const auto& [entity, node, light] : view.each())
+                {
+                    if (!IsNodeActive(node)) continue;
+                    if (node.id == shadowMap.lightId)
+                    {
+                        pointLightIndex = index;
+                        farPlane = std::clamp(
+                            std::isfinite(light.properties.cutoffRange)
+                                ? light.properties.cutoffRange
+                                : 10000.0f,
+                            0.1f,
+                            10000.0f);
+                        if (auto* lightNode = SceneNode::FindNode(node.id))
+                        {
+                            pointPosition = lightNode->GetGlobalPosition();
+                        }
+                        break;
+                    }
+                    ++index;
+                }
             }
+            gpuProgram.SetUniformInt("_PointShadowIndex", pointLightIndex);
+            gpuProgram.SetUniformVector("_PointShadowPosition", pointPosition);
+            gpuProgram.SetUniformFloat("_PointShadowFarPlane", farPlane);
         }
-        gpuProgram.SetUniformTexture2D(
-            "_ShadowMap",
-            shadowMap.shadowBuffer->GetDepthTextureProxy(),
-            15);
     }
 }
