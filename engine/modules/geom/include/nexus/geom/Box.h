@@ -6,7 +6,10 @@ NXS_NAMESPACE
 {
     struct Box
     {
-        Box() = default;
+        Box()
+            : center(0.0f)
+            , extent(0.0f)
+        {}
         explicit Box(const glm::vec3& pos, const glm::vec3& ext)
             : center(pos)
             , extent(ext)
