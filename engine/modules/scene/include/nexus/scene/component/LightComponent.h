@@ -80,7 +80,7 @@ NXS_NAMESPACE
         Color3F color {};
         float diffuseIntensity = 1.f;
         float specularIntensity = 1.f;
-        float cutoffRange = FLT_MAX;
+        float cutoffRange = 500.0f;
         //! Enables shadow casting for supported directional and point lights.
         bool canCastShadows = true;
 
@@ -103,9 +103,11 @@ NXS_NAMESPACE
 
         void AcceptReflector(IReflector& reflector) override
         {
-            properties.AcceptReflector(reflector);
-
             reflector.SetMarker("Light");
+            reflector.VisitBool("Can Cast Shadows", properties.canCastShadows);
+            reflector.VisitColor3("Color",  properties.color);
+            reflector.VisitFloat("Diffuse Intensity", properties.diffuseIntensity);
+            reflector.VisitFloat("Specular Intensity", properties.specularIntensity);
             reflector.VisitVec3("Direction", direction);
         }
 
