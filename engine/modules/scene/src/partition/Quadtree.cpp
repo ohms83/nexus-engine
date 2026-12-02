@@ -318,6 +318,52 @@ void Quadtree::Query(const Sphere& sphere, Array<SceneNode*>& results) const
     Query_Internal(sphere, m_tree, results);
 }
 
+void Quadtree::GetAllSceneNodes(Array<SceneNode*>& results) const
+{
+    ZoneScopedN("Quadtree_GetAllSceneNodes");
+    for (const auto& node : m_tree)
+    {
+        for (const auto& item : node.nodeList)
+        {
+            if (auto n = item.node.lock()) {
+                results.push_back(n.get());
+            }
+        }
+    }
+}
+
+void Quadtree::SetBound(const Box& bound)
+{
+    ZoneScopedN("Quadtree_SetBound");
+    m_bound = bound;
+    auto copyTree = m_tree;
+    RemoveAllNodes();
+    // Rebuild tree from copy
+    for (const auto& node : copyTree)
+    {
+        for (const auto& item : node.nodeList)
+        {
+            if (auto n = item.node.lock()) {
+                AddNode(n, item.bound);
+            }
+        }
+    }
+}
+
+void Quadtree::ComputeBound()
+{
+    ZoneScopedN("Quadtree_ComputeBound");
+    for (const auto& node : m_tree)
+    {
+        for (const auto& item : node.nodeList)
+        {
+            if (auto n = item.node.lock()) {
+                m_bound.Union(item.bound);
+            }
+        }
+    }
+}
+
 bool Quadtree::IsOverlap(const Box& bound) const
 {
     ZoneScopedN("Quadtree_IsOverlap");

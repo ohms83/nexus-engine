@@ -83,11 +83,6 @@ void ShadowPass::End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 
 void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
-    if (!enabled)
-    {
-        return;
-    }
-
     ZoneScopedN("ShadowPass_RenderDirectionalShadowMap");
     const auto& registry = *sceneCtx.scene->GetRegistry();
 
@@ -219,5 +214,28 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
 
 void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
+    ZoneScopedN("ShadowPass_RenderPointLightShadowMap");
+    const auto& scene = *sceneCtx.scene;
+    const auto& registry = *scene.GetRegistry();
+    const auto partition = scene.GetPartition();
 
+    Array<SceneNode*> lights;
+    for (const auto view = registry.view<const SceneNodeComponent, const PointLightComponent>();
+         const auto& [entity, nodeComponent, light] : view.each())
+    {
+        auto lightNode = SceneNode::FindNode(nodeComponent.id);
+        if (!lightNode)
+        {
+            LOG_ERROR(LogShadowPass, std::format(
+                "Directional shadow map light node {} was not found.", nodeComponent.id));
+            continue;
+        }
+        if (!lightNode->IsActive()) continue;
+        if (!light.properties.canCastShadows) continue;
+        lights.push_back(lightNode);
+
+        Array<ShadowMesh> shadowMeshes;
+        Array<SceneNode*> nodes;
+        Sphere lightBound(lightNode->GetGlobalPosition(), light.properties.cutoffRange);
+    }
 }

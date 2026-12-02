@@ -139,6 +139,10 @@ NXS_NAMESPACE
         void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
         void Query(const Box& bound, Array<SceneNode*>& results) const override;
         void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
+        void GetAllSceneNodes(Array<SceneNode*>& results) const override;
+
+        void SetBound(const Box& bound) override;
+        void ComputeBound() override;
 
         /**
          * @brief Checks if a bounding box overlaps the root world boundary of the Quadtree.
