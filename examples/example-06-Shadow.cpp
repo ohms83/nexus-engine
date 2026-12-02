@@ -196,32 +196,34 @@ private:
     {
         m_scene->Ambient() = {0.05f, 0.05f, 0.05f};
         m_light = m_scene->EmplaceChild<nxs::DirectionalLight>("Direct Light");
-        m_light->Properties().color = {1, 1, 1};
-        m_light->Direction() = {0.7f, -1.0f, 0.3f};
-        m_light->Activate(false);
+        m_light->Properties().color = {0.25f, 0.25f, 0.25f};
+        m_light->Direction() = {2.0f, -1.0f, 2.0f};
 
         m_lightRoot = m_scene->EmplaceChild<nxs::SceneNode>("Light Root");
 
+        float angle = 0;
         nxs::Array<glm::vec3> lightPositions = {
-            {5, 5, 5},
-            {-5, 5, 5},
-            {5, 5, -5},
-            {-5, 5, -5},
+            {0, 0, 0},
+            {0, 0, 0},
+            {0, 0, 0},
         };
         nxs::Array<nxs::Color3F> lightColors = {
-            {0.5f, 0, 0},
-            {0, 0.5f, 0},
-            {0, 0, 0.5f},
-            {0.5f, 0.5f, 0},
+            {0.2f, 0, 0},
+            {0, 0.2f, 0},
+            {0, 0, 0.2f},
         };
 
         for (size_t i = 0; i < lightPositions.size(); i++)
         {
+            lightPositions[i].x = glm::cos(glm::radians(angle)) * 5;
+            lightPositions[i].y = 5.0f;
+            lightPositions[i].z = glm::sin(glm::radians(angle)) * 5;
+            angle += 120.f;
+
             auto light = m_lightRoot->EmplaceChild<nxs::PointLight>(std::format("Point Light {}", i));
             light->Properties().color = lightColors[i];
             light->SetPosition(lightPositions[i]);
             light->Properties().diffuseIntensity = 400.0f;
-            light->Activate(i == 0);
         }
     }
 
