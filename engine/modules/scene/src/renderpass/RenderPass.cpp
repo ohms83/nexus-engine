@@ -407,7 +407,7 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
             gpuProgram.SetUniformTextureCube(
                 std::format("_PointShadowMaps[{}]", shadowIndex),
                 shadowMap.shadowBuffer->GetDepthTextureProxy(),
-                14 + shadowIndex);
+                16 + shadowIndex);
 
             int32_t pointLightIndex = -1;
             float farPlane = 0.0f;

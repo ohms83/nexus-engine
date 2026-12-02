@@ -70,8 +70,16 @@ namespace
             ints[name] = value;
             return true;
         }
-        bool SetUniformFloat(const std::string&, float) override { return true; }
-        bool SetUniformVector(const std::string&, const glm::vec3&) override { return true; }
+        bool SetUniformFloat(const std::string& name, float value) override
+        {
+            floats[name] = value;
+            return true;
+        }
+        bool SetUniformVector(const std::string& name, const glm::vec3& value) override
+        {
+            vectors[name] = value;
+            return true;
+        }
         bool SetUniformMatrix(const std::string& name, const glm::mat4& value, bool) override
         {
             matrices[name] = value;
@@ -82,10 +90,17 @@ namespace
             textureUnits[name] = unit;
             return true;
         }
+        bool SetUniformTextureCube(const std::string& name, Ref<const TextureProxy>, int32_t unit) override
+        {
+            textureUnits[name] = unit;
+            return true;
+        }
 
         std::unordered_map<std::string, int32_t> ints;
         std::unordered_map<std::string, glm::mat4> matrices;
         std::unordered_map<std::string, int32_t> textureUnits;
+        std::unordered_map<std::string, float> floats;
+        std::unordered_map<std::string, glm::vec3> vectors;
     };
 
     class ShadowTestFactory final : public FakeGpuResourceFactory
@@ -517,6 +532,49 @@ TEST(SceneRendererShadowTest, SelectsEnabledLightAndUpdatesPassParameters)
         factory.program->ints["_DirectLights[1].castShadow"],
         1);
     EXPECT_EQ(factory.program->ints["_HasShadowMap"], 1);
+}
+
+TEST(SceneRendererShadowTest, PointShadowCubemapTextureUnitsDoNotOverlapDirectionalMap)
+{
+    auto scene = NewRef<Scene>("shadow");
+    auto light0 = scene->EmplaceChild<PointLight>("point0");
+    auto light1 = scene->EmplaceChild<PointLight>("point1");
+
+    SceneRenderingContext context{ .scene = scene.get() };
+    context.shadowMaps.push_back({
+        TextureKind::TextureCube,
+        {},
+        NewRef<FakeRenderTarget>(),
+        light0->GetId()});
+    context.shadowMaps.push_back({
+        TextureKind::TextureCube,
+        {},
+        NewRef<FakeRenderTarget>(),
+        light1->GetId()});
+
+    auto program = NewRef<ShadowTestProgram>();
+    LightParamsTestPass lightParamsPass;
+    lightParamsPass.SetShadowMapParams(*program, context);
+
+    EXPECT_EQ(program->textureUnits["_PointShadowMaps[0]"], 16);
+    EXPECT_EQ(program->textureUnits["_PointShadowMaps[1]"], 17);
+    EXPECT_NE(program->textureUnits["_PointShadowMaps[0]"], 15);
+    EXPECT_NE(program->textureUnits["_PointShadowMaps[1]"], 15);
+
+    int32_t index0 = -1;
+    int32_t index1 = -1;
+    int32_t index = 0;
+    for (const auto view =
+            scene->GetRegistry()->view<const SceneNodeComponent, const PointLightComponent>();
+        const auto& [entity, node, light] : view.each())
+    {
+        if (!node.id) continue;
+        if (node.id == light0->GetId()) index0 = index;
+        if (node.id == light1->GetId()) index1 = index;
+        ++index;
+    }
+    EXPECT_EQ(program->ints["_PointShadowIndices[0]"], index0);
+    EXPECT_EQ(program->ints["_PointShadowIndices[1]"], index1);
 }
 
 TEST(SceneRendererShadowTest, NonCastingReceiverContributesBoundsButIsNotDrawn)
