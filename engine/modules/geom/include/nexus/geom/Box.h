@@ -22,6 +22,41 @@ NXS_NAMESPACE
             return center + extent;
         }
 
+        /**
+         * @brief Expand box to include another box
+         */
+        void Union(const Box& b)
+        {
+            auto min = glm::min(GetMin(), b.GetMin());
+            auto max = glm::max(GetMax(), b.GetMax());
+            center = (min + max) * 0.5f;
+            extent = (max - min) * 0.5f;
+        }
+
+        /** 
+         * @brief Expand box to include point
+         */
+        void Expand(const glm::vec3& v)
+        {
+            auto min = GetMin();
+            auto max = GetMax();
+            min = glm::min(min, v);
+            max = glm::max(max, v);
+            center = (min + max) * 0.5f;
+            extent = (max - min) * 0.5f;
+        }
+
+        /**
+         * @brief Intersect with another box
+         */
+        void Intersect(const Box& b)
+        {
+            auto min = glm::max(GetMin(), b.GetMin());
+            auto max = glm::min(GetMax(), b.GetMax());
+            center = (min + max) * 0.5f;
+            extent = (max - min) * 0.5f;
+        }
+
         glm::vec3 center;
         glm::vec3 extent;
     };
