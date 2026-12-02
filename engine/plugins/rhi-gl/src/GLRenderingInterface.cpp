@@ -201,12 +201,22 @@ void GLRenderingInterface::DrawIndexed(const Ref<IndexBuffer> indexBuffer)
 #ifdef NXS_TRACY_GPU_PROFILING
         TracyGpuZone("glDrawElements");
 #endif
-        CALL_GL_FUNC(glDrawElements(
+        // CALL_GL_FUNC(glDrawElements(
+        //     gl_drawMode,      // mode
+        //     CAST<GLsizei>(indexBuffer->GetNumIndexDraw()),    // count
+        //     GL_UNSIGNED_INT,   // type
+        //     R_CAST<void*>(0)           // element array buffer offset
+        // ));
+        glDrawElements(
             gl_drawMode,      // mode
             CAST<GLsizei>(indexBuffer->GetNumIndexDraw()),    // count
             GL_UNSIGNED_INT,   // type
             R_CAST<void*>(0)           // element array buffer offset
-        ));
+        );
+        GLenum error = glGetError();
+        if (error != GL_NO_ERROR) {
+            NXS_ASSERT_MSG(false, std::format("GL Error Code={0:X}", error));
+        }
     }
     // Record draw call for composition analysis
     GraphicsProfiler::RecordDrawCall(indexBuffer->GetNumIndexDraw(), 1);

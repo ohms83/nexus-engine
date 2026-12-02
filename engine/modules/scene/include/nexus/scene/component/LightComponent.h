@@ -47,16 +47,12 @@ NXS_NAMESPACE
 
         void AcceptReflector(IReflector& reflector) override
         {
-            AcceptCommonReflector(reflector);
-            reflector.VisitBool("Can Cast Shadows", canCastShadows);
-        }
-
-        void AcceptCommonReflector(IReflector& reflector)
-        {
             reflector.SetMarker("Light");
+            reflector.VisitBool("Can Cast Shadows", canCastShadows);
             reflector.VisitColor3("Color",  color);
             reflector.VisitFloat("Diffuse Intensity", diffuseIntensity);
             reflector.VisitFloat("Specular Intensity", specularIntensity);
+            reflector.VisitFloat("Cutoff", cutoffRange);
         }
 
         VariantData Serialize() const override
@@ -141,7 +137,7 @@ NXS_NAMESPACE
 
         void AcceptReflector(IReflector& reflector) override
         {
-            properties.AcceptCommonReflector(reflector);
+            properties.AcceptReflector(reflector);
 
             reflector.SetMarker("Light");
             reflector.VisitFloat("Constant", constant);
