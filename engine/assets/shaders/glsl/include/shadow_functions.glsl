@@ -42,7 +42,7 @@ float CalcPointShadow(
         ? cross(direction, vec3(0.0, 0.0, 1.0))
         : cross(direction, vec3(0.0, 1.0, 0.0)));
     vec3 bitangent = cross(direction, tangent);
-    const float diskRadius = 0.012;
+    const float diskRadius = 0.0012;
     const vec3 offsets[8] = vec3[8](
         vec3(1.0, 1.0, 1.0),
         vec3(-1.0, 1.0, 1.0),
@@ -56,8 +56,15 @@ float CalcPointShadow(
     {
         vec3 sampleDir = normalize(direction + diskRadius * (
             tangent * offsets[i].x + bitangent * offsets[i].y + direction * offsets[i].z));
-        float closestDepth =
-            texture(_PointShadowMaps[shadowIndex], sampleDir).r * farPlane;
+        float closestDepth = 0.0;
+        if (shadowIndex == 0)
+            closestDepth = texture(_PointShadowMaps[0], sampleDir).r * farPlane;
+        else if (shadowIndex == 1)
+            closestDepth = texture(_PointShadowMaps[1], sampleDir).r * farPlane;
+        else if (shadowIndex == 2)
+            closestDepth = texture(_PointShadowMaps[2], sampleDir).r * farPlane;
+        else if (shadowIndex == 3)
+            closestDepth = texture(_PointShadowMaps[3], sampleDir).r * farPlane;
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
     }
     return shadow / 8.0;

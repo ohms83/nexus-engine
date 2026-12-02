@@ -577,6 +577,26 @@ TEST(SceneRendererShadowTest, PointShadowCubemapTextureUnitsDoNotOverlapDirectio
     EXPECT_EQ(program->ints["_PointShadowIndices[1]"], index1);
 }
 
+TEST(SceneRendererShadowTest, PointOnlyShadowsDisableDirectionalShadowMap)
+{
+    auto scene = NewRef<Scene>("shadow");
+    auto light = scene->EmplaceChild<PointLight>("point");
+
+    SceneRenderingContext context{ .scene = scene.get() };
+    context.shadowMaps.push_back({
+        TextureKind::TextureCube,
+        {},
+        NewRef<FakeRenderTarget>(),
+        light->GetId()});
+
+    auto program = NewRef<ShadowTestProgram>();
+    LightParamsTestPass lightParamsPass;
+    lightParamsPass.SetShadowMapParams(*program, context);
+
+    EXPECT_EQ(program->ints["_HasShadowMap"], 0);
+    EXPECT_EQ(program->ints["_NumPointShadowMaps"], 1);
+}
+
 TEST(SceneRendererShadowTest, NonCastingReceiverContributesBoundsButIsNotDrawn)
 {
     auto scene = NewRef<Scene>("shadow");

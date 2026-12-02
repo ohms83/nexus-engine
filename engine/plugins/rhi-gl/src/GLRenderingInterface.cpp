@@ -87,6 +87,7 @@ GLRenderingInterface::GLRenderingInterface(WindowContext window, const GraphicsC
     SetFrontFace(FrontFace::CounterClockWise);
 
     CALL_GL_FUNC(glEnable(GL_PROGRAM_POINT_SIZE));
+    CALL_GL_FUNC(glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS));
 
 #ifdef NXS_TRACY_GPU_PROFILING
     TracyGpuContext;

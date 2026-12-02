@@ -374,8 +374,19 @@ void RenderPass::SetCameraUniforms(GpuProgram& gpuProgram, const glm::vec3& came
 void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRenderingContext& sceneCtx)
 {
     ZoneScopedN("RenderPass_SetShadowMapParams");
-    const bool hasShadowMap = !sceneCtx.shadowMaps.empty() ;
-    gpuProgram.SetUniformInt("_HasShadowMap", hasShadowMap ? 1 : 0);
+    bool hasDirectionalShadowMap = false;
+    for (const auto& shadowMap : sceneCtx.shadowMaps)
+    {
+        if (shadowMap.mapType == TextureKind::Texture2D)
+        {
+            hasDirectionalShadowMap = true;
+            break;
+        }
+    }
+
+    gpuProgram.SetUniformInt(
+        "_HasShadowMap",
+        hasDirectionalShadowMap ? 1 : 0);
     gpuProgram.SetUniformInt("_NumPointShadowMaps", 0);
     for (int i = 0; i < 4; ++i)
     {
@@ -383,7 +394,7 @@ void RenderPass::SetShadowMapParams(GpuProgram& gpuProgram, const SceneRendering
             std::format("_PointShadowIndices[{}]", i),
             -1);
     }
-    if (!hasShadowMap) 
+    if (sceneCtx.shadowMaps.empty())
     {
         return;
     }

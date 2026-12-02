@@ -198,6 +198,7 @@ private:
         m_light = m_scene->EmplaceChild<nxs::DirectionalLight>("Direct Light");
         m_light->Properties().color = {1, 1, 1};
         m_light->Direction() = {0.7f, -1.0f, 0.3f};
+        m_light->Activate(false);
 
         m_lightRoot = m_scene->EmplaceChild<nxs::SceneNode>("Light Root");
 
@@ -220,6 +221,7 @@ private:
             light->Properties().color = lightColors[i];
             light->SetPosition(lightPositions[i]);
             light->Properties().diffuseIntensity = 400.0f;
+            light->Activate(i == 0);
         }
     }
 

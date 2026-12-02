@@ -43,6 +43,7 @@ TextureDescription TextureDescription::DepthCubeTextureDesc(int32_t width, int32
 {
     TextureDescription depthDesc = DepthTextureDesc(width, height);
     depthDesc.kind = TextureKind::TextureCube;
+    depthDesc.wrapModeR = TextureWrapMode::ClampToEdge;
     return depthDesc;
 }
 
