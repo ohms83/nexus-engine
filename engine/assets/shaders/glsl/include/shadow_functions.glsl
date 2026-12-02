@@ -42,7 +42,9 @@ float CalcPointShadow(
         ? cross(direction, vec3(0.0, 0.0, 1.0))
         : cross(direction, vec3(0.0, 1.0, 0.0)));
     vec3 bitangent = cross(direction, tangent);
-    const float diskRadius = 0.0012;
+    float viewDistance = length(_CameraPos - fragPos);
+    float diskRadius = 0.0012 * (1.0 + viewDistance / farPlane);
+    diskRadius = clamp(diskRadius, 0.0012, 0.012);
     const vec3 offsets[8] = vec3[8](
         vec3(1.0, 1.0, 1.0),
         vec3(-1.0, 1.0, 1.0),
