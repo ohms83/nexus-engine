@@ -125,12 +125,12 @@ bool PropertyWindow::VisitVec4_Implement(const std::string& name, glm::vec4& val
 
 bool PropertyWindow::VisitColor3_Implement(const std::string& name, Color3F& value)
 {
-    return ImGui::ColorPicker3(name.c_str(), R_CAST<float*>(&value));
+    return ImGui::ColorEdit3(name.c_str(), R_CAST<float*>(&value), ImGuiColorEditFlags_NoInputs);
 }
 
 bool PropertyWindow::VisitColor4_Implement(const std::string& name, Color4F& value)
 {
-    return ImGui::ColorPicker3(name.c_str(), R_CAST<float*>(&value));
+    return ImGui::ColorEdit4(name.c_str(), R_CAST<float*>(&value), ImGuiColorEditFlags_NoInputs);
 }
 
 bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflectable&value)
