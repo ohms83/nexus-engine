@@ -99,8 +99,8 @@ protected:
         InitScene();
         InitLights();
 
-        m_sceneGraphWidget = std::make_shared<nxs::SceneGraphWidget>(*sceneManager);
-        m_propertyWindow = std::make_shared<nxs::PropertyWindow>(*sceneManager);
+        m_sceneGraphWidget = nxs::NewRef<nxs::SceneGraphWidget>(*sceneManager);
+        m_propertyWindow = nxs::NewRef<nxs::PropertyWindow>(*sceneManager);
 
         const nxs::KeyInputMap modelRotationInput = {
             {
@@ -203,7 +203,7 @@ private:
         const auto roadMra = resourceManager->Get<nxs::Texture>(
             GetAssetPath("textures/road/road_mra.png"), UINT_CAST(nxs::TextureColorSpace::Linear));
 
-        auto material = std::make_shared<nxs::Material>("Road Material", 0);
+        auto material = nxs::NewRef<nxs::Material>("Road Material", 0);
         if (roadAlbedo && roadNormal && roadMra)
         {
             material->AddTexture(roadAlbedo, nxs::TextureType::Diffuse);
@@ -214,6 +214,7 @@ private:
         {
             LOG_ERROR(LogTemp, "Failed to load one or more road PBR textures.");
         }
+        material->receiveShadows = true;
         material->CreateDefaultShader(*resourceManager);
 
         auto meshComp = m_scene->EmplaceChild<nxs::SceneNode>("Ground")->AddComponent<nxs::MeshComponent>();
@@ -237,7 +238,7 @@ private:
             if (model) ApplyPbrTextures(model);
         });
 
-        taskScheduler->ScheduleTask(std::make_shared<nxs::RepeatTask>(-1, [result]() -> bool
+        taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [result]() -> bool
         {
             if (result->status.load() == nxs::IResourceLoader::LoadResult::Status::Ready)
             {
@@ -246,14 +247,14 @@ private:
             }
             return true;
         }));
-        taskScheduler->ScheduleTask(std::make_shared<nxs::RepeatTask>(-1, [this, taskScheduler]() -> bool
+        taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [this, taskScheduler]() -> bool
         {
             for (const auto & m_loadedModel : m_loadedModels)
             {
                 if (m_loadedModel->status.load() != nxs::IResourceLoader::LoadResult::Status::Ready) return true;
             }
 
-            taskScheduler->ScheduleTask(std::make_shared<nxs::RepeatTask>(-1, [this]() -> bool
+            taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [this]() -> bool
             {
                 UpdateModel();
                 return true;
