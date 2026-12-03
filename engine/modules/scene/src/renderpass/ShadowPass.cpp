@@ -202,12 +202,21 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         return;
     }
 
+    struct ShadowBounds
+    {
+        glm::vec3 center;
+        float radius;
+    };
+
     Array<ShadowMesh> shadowMeshes;
-    glm::vec3 boundsMin(std::numeric_limits<float>::max());
-    glm::vec3 boundsMax(std::numeric_limits<float>::lowest());
+    Array<ShadowBounds> receivers;
+    Array<ShadowBounds> casters;
+    glm::vec3 receiverBoundsMin(std::numeric_limits<float>::max());
+    glm::vec3 receiverBoundsMax(std::numeric_limits<float>::lowest());
+    const auto mainView = ISceneView::GetMainView();
+    const auto viewFrustum = mainView ? mainView->GetViewFrustum() : Frustum {};
     {
         ZoneScopedN("ShadowPass_CalculateLightBounds");
-        bool hasBounds = false;
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
         {
@@ -225,13 +234,21 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
                 glm::length(glm::vec3(modelMatrix[1])),
                 glm::length(glm::vec3(modelMatrix[2]))});
             const float radius = std::max(mesh->GetSphere().radius * maxScale, 0.0f);
-            boundsMin = glm::min(boundsMin, center - radius);
-            boundsMax = glm::max(boundsMax, center + radius);
-            if (material->castShadow) shadowMeshes.push_back({mesh, modelMatrix});
-            hasBounds = true;
+            if (material->castShadow)
+            {
+                shadowMeshes.push_back({mesh, modelMatrix});
+                casters.push_back({center, radius});
+            }
+            if (material->receiveShadows &&
+                (!mainView || viewFrustum.IsSphereInside(center, radius)))
+            {
+                receivers.push_back({center, radius});
+                receiverBoundsMin = glm::min(receiverBoundsMin, center - radius);
+                receiverBoundsMax = glm::max(receiverBoundsMax, center + radius);
+            }
         }
 
-        if (!hasBounds || shadowMeshes.empty())
+        if (receivers.empty() || shadowMeshes.empty())
         {
             return;
         }
@@ -256,23 +273,94 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         }
         const glm::vec3 lightDirection = unnormalizedDirection / directionLength;
 
-        const glm::vec3 center = (boundsMin + boundsMax) * 0.5f;
-        const float radius = std::max(glm::length(boundsMax - boundsMin) * 0.5f, 1.0f);
-        const float lightDistance = radius * 2.0f + 10.0f;
+        const glm::vec3 center = (receiverBoundsMin + receiverBoundsMax) * 0.5f;
         const glm::vec3 up = std::abs(glm::dot(lightDirection, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.98f
             ? glm::vec3(0.0f, 0.0f, 1.0f)
             : glm::vec3(0.0f, 1.0f, 0.0f);
+        const glm::mat4 initialLightView = glm::lookAt(
+            center - lightDirection,
+            center,
+            up);
+
+        glm::vec3 lightBoundsMin(std::numeric_limits<float>::max());
+        glm::vec3 lightBoundsMax(std::numeric_limits<float>::lowest());
+        for (const auto& receiver : receivers)
+        {
+            const glm::vec3 lightCenter =
+                glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
+            const glm::vec3 extent(receiver.radius);
+            lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
+            lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+        }
+
+        Array<ShadowBounds> relevantCasters;
+        float maxLightSpaceZ = lightBoundsMax.z;
+        for (const auto& caster : casters)
+        {
+            const glm::vec3 lightCenter =
+                glm::vec3(initialLightView * glm::vec4(caster.center, 1.0f));
+            const float radius = caster.radius;
+            if (lightCenter.x + radius < lightBoundsMin.x ||
+                lightCenter.x - radius > lightBoundsMax.x ||
+                lightCenter.y + radius < lightBoundsMin.y ||
+                lightCenter.y - radius > lightBoundsMax.y ||
+                lightCenter.z + radius < lightBoundsMin.z)
+            {
+                continue;
+            }
+
+            relevantCasters.push_back(caster);
+            maxLightSpaceZ = std::max(maxLightSpaceZ, lightCenter.z + radius);
+        }
+
+        const float lightDistance = std::max(1.0f, maxLightSpaceZ + 1.1f);
         const glm::mat4 lightView = glm::lookAt(
             center - lightDirection * lightDistance,
             center,
             up);
+
+        const float minExtent = 1.0f;
+        if (lightBoundsMax.x - lightBoundsMin.x < minExtent)
+        {
+            const float xCenter = (lightBoundsMin.x + lightBoundsMax.x) * 0.5f;
+            lightBoundsMin.x = xCenter - minExtent * 0.5f;
+            lightBoundsMax.x = xCenter + minExtent * 0.5f;
+        }
+        if (lightBoundsMax.y - lightBoundsMin.y < minExtent)
+        {
+            const float yCenter = (lightBoundsMin.y + lightBoundsMax.y) * 0.5f;
+            lightBoundsMin.y = yCenter - minExtent * 0.5f;
+            lightBoundsMax.y = yCenter + minExtent * 0.5f;
+        }
+
+        const float xyPadding = std::max(
+            std::max(lightBoundsMax.x - lightBoundsMin.x, lightBoundsMax.y - lightBoundsMin.y) * 0.01f,
+            0.05f);
+        lightBoundsMin.x -= xyPadding;
+        lightBoundsMax.x += xyPadding;
+        lightBoundsMin.y -= xyPadding;
+        lightBoundsMax.y += xyPadding;
+
+        float minLightSpaceZ = lightBoundsMin.z - (lightDistance - 1.0f);
+        float maxFinalLightSpaceZ = lightBoundsMax.z - (lightDistance - 1.0f);
+        for (const auto& caster : relevantCasters)
+        {
+            const glm::vec3 lightCenter =
+                glm::vec3(lightView * glm::vec4(caster.center, 1.0f));
+            minLightSpaceZ = std::min(minLightSpaceZ, lightCenter.z - caster.radius);
+            maxFinalLightSpaceZ = std::max(maxFinalLightSpaceZ, lightCenter.z + caster.radius);
+        }
+
+        const float zPadding = std::max((maxFinalLightSpaceZ - minLightSpaceZ) * 0.01f, 0.1f);
+        const float nearPlane = std::max(0.01f, -maxFinalLightSpaceZ - zPadding);
+        const float farPlane = std::max(nearPlane + 0.1f, -minLightSpaceZ + zPadding);
         const glm::mat4 lightProjection = glm::ortho(
-            -radius,
-            radius,
-            -radius,
-            radius,
-            0.1f,
-            lightDistance + radius * 2.0f);
+            lightBoundsMin.x,
+            lightBoundsMax.x,
+            lightBoundsMin.y,
+            lightBoundsMax.y,
+            nearPlane,
+            farPlane);
         m_lightSpaceMatrix = lightProjection * lightView;
         m_shadowLightId = shadowLight->GetId();
 
