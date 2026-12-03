@@ -16,18 +16,29 @@ mat3 GetNormalMatrix(mat4 modelMtx)
  * @param modelMtx The model matrix.
  * @return The TBN matrix.
  */
-mat3 GetTBNMatrix(vec3 tangent, vec3 normal, mat3 modelMtx)
+mat3 GetTBNMatrix(vec4 tangent, vec3 normal, mat4 modelMtx)
 {
-    // Transform TBN vectors to the same space as our lighting vectors (world space)
-    tangent = normalize(modelMtx * tangent);
-    normal = normalize(modelMtx * normal);
+    mat3 modelLinear = mat3(modelMtx);
+    mat3 normalMatrix = transpose(inverse(modelLinear));
+    normal = normalize(normalMatrix * normal);
+
+    vec3 tangentDirection = modelLinear * tangent.xyz;
 
     // Re-orthogonalize T with respect to N (Gram-Schmidt process)
-    tangent = normalize(tangent - dot(tangent, normal) * normal);
-    // Recalculate Bitangent to ensure it's orthonormal
-    vec3 bitangent = cross(normal, tangent);
+    tangentDirection -= dot(tangentDirection, normal) * normal;
+    if (dot(tangentDirection, tangentDirection) < 0.000001)
+    {
+        vec3 referenceAxis = abs(normal.y) < 0.999
+            ? vec3(0.0, 1.0, 0.0)
+            : vec3(1.0, 0.0, 0.0);
+        tangentDirection = cross(referenceAxis, normal);
+    }
+    tangentDirection = normalize(tangentDirection);
+    float tangentHandedness = tangent.w < 0.0 ? -1.0 : 1.0;
+    float modelHandedness = determinant(modelLinear) < 0.0 ? -1.0 : 1.0;
+    vec3 bitangent = tangentHandedness * modelHandedness * cross(normal, tangentDirection);
     
-    return mat3(tangent, bitangent, normal);
+    return mat3(tangentDirection, bitangent, normal);
 }
 
 /**

@@ -5,7 +5,7 @@
 
 layout (location = 0) in vec3 aPos;
 layout (location = 1) in vec3 aNormal;
-layout (location = 4) in vec3 aTangent;
+layout (location = 4) in vec4 aTangent;
 layout (location = 6) in vec2 aTexCoord0;
 
 out vec3 FragPos;
@@ -27,7 +27,7 @@ void main()
     TexCoord0 = aTexCoord0;
 
     // Create the TBN matrix. Each column is a basis vector.
-    TBN = GetTBNMatrix(aTangent, aNormal, mat3(_Model));
+    TBN = GetTBNMatrix(aTangent, aNormal, _Model);
 
     gl_Position = _Projection * _View * worldPos;
 }

@@ -23,7 +23,7 @@ const VertexAttribute VertexAttribute::VertexColor1 {
     Type::Color1, DataType::Float, 3
 };
 const VertexAttribute VertexAttribute::VertexTangent {
-    Type::Tangent, DataType::Float, 3
+    Type::Tangent, DataType::Float, 4
 };
 const VertexAttribute VertexAttribute::VertexBinormal {
     Type::Binormal, DataType::Float, 3

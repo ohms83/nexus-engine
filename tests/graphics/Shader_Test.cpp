@@ -3,6 +3,7 @@
 #include "helpers/TestRenderingInterface.h"
 #include <filesystem>
 #include <fstream>
+#include <string_view>
 
 USING_NAMESPACE_NXS;
 
@@ -272,6 +273,8 @@ TEST_F(ShaderGeneratorTest, GeneratesPbrForwardLightingShader) {
     EXPECT_NE(fs.find("EvaluateLight"), std::string::npos);
     EXPECT_NE(fs.find("OutputColor"), std::string::npos);
     EXPECT_NE(fs.find("FragColor = vec4(OutputColor(color), baseColor.a)"), std::string::npos);
+    EXPECT_NE(vs.find("in vec4 aTangent;"), std::string::npos);
+    EXPECT_NE(vs.find("GetTBNMatrix(aTangent, aNormal, _Model)"), std::string::npos);
     EXPECT_EQ(gs, "");
 }
 
@@ -309,9 +312,18 @@ TEST_F(ShaderGeneratorTest, ForwardLightingShadersSelectShadowLightsAndRespectRe
     {
         std::string vs, fs, gs;
         ASSERT_TRUE(shaderGen.GenerateShaderSource((shaderDir / shaderName).string(), vs, fs, gs)) << shaderName;
+        const std::string_view name(shaderName);
+        if (name == "pbr_forward_lighting.shader" ||
+            name == "normalmap_forward_lighting.shader" ||
+            name == "normalmap_alpha_forward_lighting.shader")
+        {
+            EXPECT_NE(vs.find("in vec4 aTangent;"), std::string::npos) << shaderName;
+            EXPECT_NE(vs.find("GetTBNMatrix(aTangent, aNormal, _Model)"), std::string::npos) << shaderName;
+        }
         if (std::string(shaderName) == "pbr_forward_lighting.shader")
         {
-            EXPECT_NE(fs.find("_Material.receiveShadows > 0.0 && 1 == _DirectLights[i].properties.castShadow"),
+            EXPECT_NE(fs.find(
+                "material.receiveShadows * _DirectLights[i].properties.castShadow *"),
                 std::string::npos) << shaderName;
         }
         else

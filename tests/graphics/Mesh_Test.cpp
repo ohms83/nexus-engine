@@ -64,6 +64,19 @@ TEST_F(MeshTest, PrimitiveCreatePlane)
     EXPECT_EQ(planeMesh->GetVertexBuffer()->VertexCount(), 4u);
     EXPECT_EQ(planeMesh->GetIndexBuffer()->NumIndex(), 6u);
     EXPECT_EQ(planeMesh->GetIndexBuffer()->GetBufferSize(), 6u * sizeof(uint32_t));
+    const auto* tangentAttribute =
+        planeMesh->GetVertexBuffer()->FindAttribute(VertexAttribute::Type::Tangent);
+    ASSERT_NE(tangentAttribute, nullptr);
+    EXPECT_EQ(tangentAttribute->numElements, 4);
+
+    const auto tangentOffset = planeMesh->GetVertexBuffer()->GetAttributeOffset(
+        VertexAttribute::Type::Tangent);
+    const auto* tangent = R_CAST<const float*>(
+        planeMesh->GetVertexBuffer()->GetData() + tangentOffset);
+    EXPECT_FLOAT_EQ(tangent[0], 1.0f);
+    EXPECT_FLOAT_EQ(tangent[1], 0.0f);
+    EXPECT_FLOAT_EQ(tangent[2], 0.0f);
+    EXPECT_FLOAT_EQ(tangent[3], -1.0f);
 
     for (uint32_t i = 0; i < planeMesh->GetIndexBuffer()->NumIndex(); ++i)
     {

@@ -14,6 +14,7 @@
 #include "assimp/mesh.h"
 
 #include <glm/vec3.hpp>
+#include <glm/geometric.hpp>
 
 #include <filesystem>
 #include <future>
@@ -34,7 +35,7 @@ namespace
     {
         glm::vec3 position;
         glm::vec3 normal;
-        glm::vec3 tangent;
+        glm::vec4 tangent;
         // TODO: Multiple texture coordinates
         glm::vec2 texCoords;
     };
@@ -310,6 +311,13 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
             vertex.tangent.x = mesh->mTangents[i].x;
             vertex.tangent.y = mesh->mTangents[i].y;
             vertex.tangent.z = mesh->mTangents[i].z;
+            const glm::vec3 bitangent(
+                mesh->mBitangents[i].x,
+                mesh->mBitangents[i].y,
+                mesh->mBitangents[i].z);
+            vertex.tangent.w = glm::dot(
+                glm::cross(vertex.normal, glm::vec3(vertex.tangent)),
+                bitangent) < 0.0f ? -1.0f : 1.0f;
         }
 
         // TODO: Multiple texture coordinates
@@ -327,7 +335,10 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
     vertexBuffer->Begin()
         .AddAttribute(VertexAttribute::VertexPosition3D)
         .AddAttribute(VertexAttribute::VertexNormal)
-        .AddAttribute(VertexAttribute::VertexTangent)
+        .AddAttribute(VertexAttribute {
+            VertexAttribute::Type::Tangent,
+            DataType::Float,
+            4})
         .AddAttribute(VertexAttribute::VertexTexCoord0)
         .SetUsage(BufferUsage::StaticDraw)
         .SetVertices(vertexData)

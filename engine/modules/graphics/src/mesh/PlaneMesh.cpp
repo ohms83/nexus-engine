@@ -16,6 +16,7 @@ namespace
     {
         glm::vec3 position;
         glm::vec3 normal;
+        glm::vec4 tangent;
         glm::vec2 texCoord;
     };
 }
@@ -28,11 +29,11 @@ Ref<Mesh> PrimitiveMesh::CreatePlane(
     Ref<Material> material)
 {
     Array<Vertex> vertices = {
-        // Position                             Normal                Texcoord0
-        {{-0.5f * width, 0.0f, -0.5f * height}, { 0.0f, 1.0f, 0.0f }, uvScale * glm::vec2(0.0f, 0.0f)},
-        {{-0.5f * width, 0.0f,  0.5f * height}, { 0.0f, 1.0f, 0.0f }, uvScale * glm::vec2(0.0f, 1.0f)},
-        {{ 0.5f * width, 0.0f,  0.5f * height}, { 0.0f, 1.0f, 0.0f }, uvScale * glm::vec2(1.0f, 1.0f)},
-        {{ 0.5f * width, 0.0f, -0.5f * height}, { 0.0f, 1.0f, 0.0f }, uvScale * glm::vec2(1.0f, 0.0f)},
+        // Position                             Normal                Tangent                  Texcoord0
+        {{-0.5f * width, 0.0f, -0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(0.0f, 0.0f)},
+        {{-0.5f * width, 0.0f,  0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(0.0f, 1.0f)},
+        {{ 0.5f * width, 0.0f,  0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(1.0f, 1.0f)},
+        {{ 0.5f * width, 0.0f, -0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(1.0f, 0.0f)},
     };
     auto vertexData = std::make_shared<CopyBuffer>();
     vertexData->CopyData(
@@ -46,6 +47,7 @@ Ref<Mesh> PrimitiveMesh::CreatePlane(
         .SetUsage(BufferUsage::StaticDraw)
         .AddAttribute(VertexAttribute {VertexAttribute::Type::Position, DataType::Float, 3})
         .AddAttribute(VertexAttribute {VertexAttribute::Type::Normal, DataType::Float, 3})
+        .AddAttribute(VertexAttribute {VertexAttribute::Type::Tangent, DataType::Float, 4})
         .AddAttribute(VertexAttribute {VertexAttribute::Type::TexCoord0, DataType::Float, 2})
     .Build();
 
