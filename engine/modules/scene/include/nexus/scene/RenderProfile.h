@@ -34,7 +34,7 @@ NXS_NAMESPACE
      * By default, clearing is enabled for all clear flags, depth fill is
      * disabled, and no render queues are excluded.
      */
-    struct RenderProfile : public IReflection
+    struct RenderProfile : public IReflectable
     {
         IMPLEMENT_REFLECTION_STRUCT(RenderProfile);
 

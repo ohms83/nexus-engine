@@ -7,7 +7,7 @@ NXS_NAMESPACE
 {
     class SceneNode;
 
-    class Script : public IReflection
+    class Script : public IReflectable
     {
     public:
         Script() = default;

@@ -27,7 +27,7 @@ target_link_libraries(${TARGET_NAME}
     # Private libraries that are only used internally
     PRIVATE nexus-3rdparty
     PRIVATE nexus-time
-    PRIVATE nexus-serialize
+    PRIVATE nexus-reflection
 
     PRIVATE SDL3::SDL3
     PRIVATE assimp::assimp

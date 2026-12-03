@@ -37,7 +37,7 @@ NXS_NAMESPACE
         NODISCARD bool VisitVec4_Implement(const std::string& name, glm::vec4& value) override;
         NODISCARD bool VisitColor3_Implement(const std::string& name, Color3F& value) override;
         NODISCARD bool VisitColor4_Implement(const std::string& name, Color4F& value) override;
-        NODISCARD bool VisitObject_Implement(const std::string& name, IReflection& value) override;
+        NODISCARD bool VisitObject_Implement(const std::string& name, IReflectable& value) override;
         NODISCARD bool VisitEnum_Implement(const std::string& name, int32_t& value, const Array<std::string>& enumStrings) override;
         NODISCARD bool VisitBitfield_Implement(const std::string& name, uint32_t& value, const Array<BitfieldOption>& options) override;
 

@@ -133,7 +133,7 @@ bool PropertyWindow::VisitColor4_Implement(const std::string& name, Color4F& val
     return ImGui::ColorPicker3(name.c_str(), R_CAST<float*>(&value));
 }
 
-bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflection&value)
+bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflectable&value)
 {
     SetMarker(name.c_str());
     bool valueChanged = false;

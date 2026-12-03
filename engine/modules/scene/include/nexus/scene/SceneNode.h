@@ -29,7 +29,7 @@
 
 NXS_NAMESPACE
 {
-    class SceneNode : public Entity, public IReflection
+    class SceneNode : public Entity, public IReflectable
     , public std::enable_shared_from_this<SceneNode>
     {
     public:

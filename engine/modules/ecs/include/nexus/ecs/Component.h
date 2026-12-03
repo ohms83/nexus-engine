@@ -34,7 +34,7 @@ NXS_NAMESPACE
     class RenderingInterface;
     class ResourceManager;
 
-    class IComponent : public IReflection
+    class IComponent : public IReflectable
     {
     public:
         /**

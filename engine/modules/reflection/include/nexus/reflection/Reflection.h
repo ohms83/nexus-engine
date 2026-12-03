@@ -26,7 +26,7 @@ public: \
 
 NXS_NAMESPACE
 {
-    class IReflection;
+    class IReflectable;
 
     struct BitfieldOption
     {
@@ -157,7 +157,7 @@ NXS_NAMESPACE
             }
             return false;
         }
-        MAYBE_UNUSED bool VisitObject(const std::string& name, IReflection& value)
+        MAYBE_UNUSED bool VisitObject(const std::string& name, IReflectable& value)
         {
             if (VisitObject_Implement(name, value)) {
                 onValueChangedEvent(name);
@@ -256,7 +256,7 @@ NXS_NAMESPACE
             {
                 VISIT(Color4);
             }
-            else if constexpr (std::is_base_of_v<IReflection, T>)
+            else if constexpr (std::is_base_of_v<IReflectable, T>)
             {
                 VISIT(Object);
             }
@@ -283,15 +283,15 @@ NXS_NAMESPACE
         NODISCARD virtual bool VisitVec4_Implement(const std::string& name, glm::vec4& value) = 0;
         NODISCARD virtual bool VisitColor3_Implement(const std::string& name, Color3F& value) = 0;
         NODISCARD virtual bool VisitColor4_Implement(const std::string& name, Color4F& value) = 0;
-        NODISCARD virtual bool VisitObject_Implement(const std::string& name, IReflection& value) = 0;
+        NODISCARD virtual bool VisitObject_Implement(const std::string& name, IReflectable& value) = 0;
         NODISCARD virtual bool VisitEnum_Implement(const std::string& name, int32_t& value, const Array<std::string>& enumStrings) = 0;
         NODISCARD virtual bool VisitBitfield_Implement(const std::string& name, uint32_t& value, const Array<BitfieldOption>& options) = 0;
     };
 
-    class IReflection : public ISerializeable
+    class IReflectable : public ISerializeable
     {
     public:
-        virtual ~IReflection() = default;
+        virtual ~IReflectable() = default;
         NODISCARD virtual const std::string& ClassName() const = 0;
 
         virtual void AcceptReflector(IReflector& reflector) = 0;

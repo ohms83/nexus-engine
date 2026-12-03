@@ -37,7 +37,7 @@ namespace
         bool VisitVec4_Implement(const std::string&, glm::vec4&) override { return Record("Vec4"); }
         bool VisitColor3_Implement(const std::string&, nxs::Color3F&) override { return Record("Color3"); }
         bool VisitColor4_Implement(const std::string&, nxs::Color4F&) override { return Record("Color4"); }
-        bool VisitObject_Implement(const std::string&, nxs::IReflection&) override { return Record("Object"); }
+        bool VisitObject_Implement(const std::string&, nxs::IReflectable&) override { return Record("Object"); }
         bool VisitEnum_Implement(const std::string&, int32_t&, const nxs::Array<std::string>&) override
         {
             return Record("Enum");
@@ -48,7 +48,7 @@ namespace
         }
     };
 
-    class ReflectableFixture final : public nxs::IReflection
+    class ReflectableFixture final : public nxs::IReflectable
     {
     public:
         IMPLEMENT_REFLECTION_STRUCT(ReflectableFixture);

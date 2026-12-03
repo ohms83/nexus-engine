@@ -127,7 +127,7 @@ DEFINE_LOG(MyCategory);           // Implementation
 
 ### Reflection (Property Inspection)
 ```cpp
-class MyClass : public IReflection {
+class MyClass : public IReflectable {
     IMPLEMENT_REFLECTION(MyClass);
     void AcceptReflector(IReflector& reflector) override {
         reflector.VisitProperty("myProperty", typeid(int), &myValue);

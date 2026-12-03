@@ -30,7 +30,7 @@ NXS_NAMESPACE
             reflector.Visit<float>("Width", width);
             reflector.Visit<float>("Height", height);
             reflector.Visit<float>("Exposure", exposure);
-            reflector.VisitObject("Render Profile", CAST<IReflection&>(profile));
+            reflector.VisitObject("Render Profile", CAST<IReflectable&>(profile));
             Validate();
         }
 

@@ -113,7 +113,7 @@ void SceneNode::AcceptReflector(IReflector& reflector)
         const auto storage = registry->storage(id);
         if (storage && storage->contains(m_entity))
         {
-            auto componentPtr = R_CAST<IReflection*>(storage->value(m_entity));
+            auto componentPtr = R_CAST<IReflectable*>(storage->value(m_entity));
             if (componentPtr->ClassName() == SceneNodeComponent::StaticClassName()) continue;
 
             componentPtr->AcceptReflector(reflector);
