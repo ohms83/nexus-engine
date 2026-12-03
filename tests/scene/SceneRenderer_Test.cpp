@@ -126,6 +126,7 @@ namespace
     {
     public:
         using RenderPass::SetDirectLightParams;
+        using RenderPass::SetPointLightParams;
         using RenderPass::SetShadowMapParams;
     };
 
@@ -527,11 +528,39 @@ TEST(SceneRendererShadowTest, SelectsEnabledLightAndUpdatesPassParameters)
         ++expectedShadowLightIndex;
     }
     EXPECT_EQ(factory.program->ints["_ShadowLightIndex"], expectedShadowLightIndex);
-    EXPECT_EQ(
-        factory.program->ints["_DirectLights[0].castShadow"] +
-        factory.program->ints["_DirectLights[1].castShadow"],
-        1);
+    const int32_t otherLightIndex = 1 - expectedShadowLightIndex;
+    const auto selectedUniform = std::format("_DirectLights[{}].properties.castShadow", expectedShadowLightIndex);
+    const auto otherUniform = std::format("_DirectLights[{}].properties.castShadow", otherLightIndex);
+    ASSERT_TRUE(factory.program->ints.contains(selectedUniform));
+    ASSERT_TRUE(factory.program->ints.contains(otherUniform));
+    EXPECT_EQ(factory.program->ints.at(selectedUniform), 1);
+    EXPECT_EQ(factory.program->ints.at(otherUniform), 0);
     EXPECT_EQ(factory.program->ints["_HasShadowMap"], 1);
+}
+
+TEST(SceneRendererShadowTest, PointLightShadowFlagsUseLightPropertiesUniform)
+{
+    auto scene = NewRef<Scene>("shadow");
+    auto enabledLight = scene->EmplaceChild<PointLight>("enabled");
+    auto disabledLight = scene->EmplaceChild<PointLight>("disabled");
+    disabledLight->Properties().canCastShadows = false;
+
+    auto program = NewRef<ShadowTestProgram>();
+    LightParamsTestPass lightParamsPass;
+    lightParamsPass.SetPointLightParams(*program, *scene);
+
+    int32_t index = 0;
+    for (const auto view = scene->GetRegistry()->view<const SceneNodeComponent, const PointLightComponent>();
+         const auto& [entity, node, light] : view.each())
+    {
+        const auto* lightNode = SceneNode::FindNode(node.id);
+        if (!lightNode || !lightNode->IsActive()) continue;
+
+        const auto uniform = std::format("_PointLights[{}].properties.castShadow", index++);
+        ASSERT_TRUE(program->ints.contains(uniform));
+        EXPECT_EQ(program->ints.at(uniform), node.id == enabledLight->GetId() ? 1 : 0);
+    }
+    EXPECT_EQ(index, 2);
 }
 
 TEST(SceneRendererShadowTest, PointShadowCubemapTextureUnitsDoNotOverlapDirectionalMap)

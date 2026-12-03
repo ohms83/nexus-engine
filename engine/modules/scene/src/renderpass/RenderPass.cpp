@@ -293,7 +293,7 @@ void RenderPass::SetDirectLightParams(
         const auto uniformLocationSpecular = std::format("{}.properties.specularIntensity", uniformLocation);
         const auto uniformLocationCutoff = std::format("{}.properties.cutoff", uniformLocation);
         const auto uniformLocationDirection = std::format("{}.direction", uniformLocation);
-        const auto uniformLocationShadow = std::format("{}.castShadow", uniformLocation);
+        const auto uniformLocationShadow = std::format("{}.properties.castShadow", uniformLocation);
         {
         ZoneScopedN("EmplaceUniformValues");
         SceneNode* nodePtr = SceneNode::FindNode(node.id);
@@ -335,7 +335,7 @@ void RenderPass::SetPointLightParams(GpuProgram& gpuProgram, const SceneNode& sc
         const auto uniformLocationDiffuse = std::format("{}.properties.diffuseIntensity", uniformLocation);
         const auto uniformLocationSpecular = std::format("{}.properties.specularIntensity", uniformLocation);
         const auto uniformLocationCutOff = std::format("{}.cutoff", uniformLocation);
-        const auto uniformLocationShadow = std::format("{}.castShadow", uniformLocation);
+        const auto uniformLocationShadow = std::format("{}.properties.castShadow", uniformLocation);
         const auto uniformLocationPosition = std::format("{}.position", uniformLocation);
         const auto uniformLocationConst = std::format("{}.constant", uniformLocation);
         const auto uniformLocationLinear = std::format("{}.linear", uniformLocation);
