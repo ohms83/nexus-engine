@@ -85,7 +85,7 @@ static GLuint CompileShader(const std::string& source, GpuProgram::Type type)
     CALL_GL_FUNC(glGetShaderiv(shader, GL_COMPILE_STATUS, &success));
     if (!success) {
         CALL_GL_FUNC(glGetShaderInfoLog(shader, 512, nullptr, infoLog));
-        LOG_ERROR(LogOpenGL, std::format("SHADER COMPILATION FAILED\nErrorLogs={}", infoLog));
+        LOG_ERROR(LogOpenGL, std::format("SHADER COMPILATION FAILED\nErrorLogs={}\n\nSrc={}", infoLog, source));
     }
     return shader;
 }
