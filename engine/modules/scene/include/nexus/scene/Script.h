@@ -9,6 +9,7 @@ NXS_NAMESPACE
 
     class Script : public IReflectable
     {
+        IMPLEMENT_REFLECTION(Script)
     public:
         Script() = default;
         explicit Script(Ref<SceneNode> owner) : m_owner(owner) {}
@@ -16,6 +17,7 @@ NXS_NAMESPACE
 
         void Update(float dt)
         {
+            if (!m_enable) return;
             if (m_firstFrame)
             {
                 OnEnable();
@@ -26,6 +28,8 @@ NXS_NAMESPACE
         };
 
         void Enable(bool enable);
+
+        void AcceptReflector(IReflector& r) override;
 
         void SetOwner(Ref<SceneNode> owner) { m_owner = owner; }
         Ref<const SceneNode> GetOwner() const { return m_owner; }

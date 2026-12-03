@@ -15,7 +15,8 @@ DEFINE_LOG(AdaptiveExposure);
 
 void AdaptiveExposure::AcceptReflector(IReflector& reflector)
 {
-    reflector.SetMarker("Adpative Exposure");
+    // reflector.SetMarker("Adpative Exposure");
+    Base::AcceptReflector(reflector);
     reflector.VisitFloat("Exposure Target", m_adaptiveExposureTarget);
     reflector.VisitFloat("Exposure Speed", m_adaptiveExposureSpeed);
     reflector.VisitFloat("Sample Rate", m_sampleRate);

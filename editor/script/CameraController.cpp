@@ -9,7 +9,9 @@ static const std::string s_CameraTurnAxis = "camera_turn";
 
 void CameraController::AcceptReflector(IReflector& reflector)
 {
-    reflector.SetMarker("Camera Controller");
+    // reflector.SetMarker("Camera Controller");
+    Base::AcceptReflector(reflector);
+
     reflector.VisitFloat("Move Speed", moveSpeed);
     reflector.VisitFloat("Turn Speed", turnSpeed);
 

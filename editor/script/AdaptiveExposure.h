@@ -11,6 +11,8 @@ NXS_NAMESPACE
     {
         IMPLEMENT_REFLECTION(AdaptiveExposure);
     public:
+        using Base = Script;
+
         void AcceptReflector(IReflector& reflector) override;
         MAYBE_UNUSED VariantData Serialize() const override;
         MAYBE_UNUSED bool Deserialize(const VariantData& data) override;

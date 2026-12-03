@@ -11,3 +11,13 @@ void Script::Enable(bool enable)
         else OnDisable();
     }
 }
+
+void Script::AcceptReflector(IReflector& r)
+{
+    bool enable = m_enable;
+    r.SetMarker(ClassName());
+    if (r.VisitBool("Enable", enable)) {
+        Enable(enable);
+    }
+    r.Visit("Priority", m_priority);
+}
