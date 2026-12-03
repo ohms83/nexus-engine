@@ -102,19 +102,6 @@ static void InitLight(nxs::Scene& scene)
     }
     {
         auto light = scene.EmplaceChild<nxs::PointLight>("Red Light");
-        light->SetPosition({50, 50, 0});
-
-        auto& pointLight = light->PointLightProperties();
-        pointLight.constant = 0.01f;
-        pointLight.linear = 0.0005f;
-        pointLight.quadratic = 0.00001f;
-
-        auto& properties = light->Properties();
-        properties.color = {0.5f, 0, 0};
-        properties.cutoffRange = 1000.f;
-    }
-    {
-        auto light = scene.EmplaceChild<nxs::PointLight>("Green Light");
         light->SetPosition({-50, 50, 0});
 
         auto& pointLight = light->PointLightProperties();
@@ -123,8 +110,21 @@ static void InitLight(nxs::Scene& scene)
         pointLight.quadratic = 0.00001f;
 
         auto& properties = light->Properties();
+        properties.color = {0.5f, 0, 0};
+        properties.cutoffRange = 500.f;
+    }
+    {
+        auto light = scene.EmplaceChild<nxs::PointLight>("Green Light");
+        light->SetPosition({-800, 50, 0});
+
+        auto& pointLight = light->PointLightProperties();
+        pointLight.constant = 0.01f;
+        pointLight.linear = 0.0005f;
+        pointLight.quadratic = 0.00001f;
+
+        auto& properties = light->Properties();
         properties.color = {0, 0.5f, 0};
-        properties.cutoffRange = 1000.f;
+        properties.cutoffRange = 500.f;
     }
 }
 
