@@ -49,6 +49,12 @@ void Mesh::ComputeBounds()
     m_boundingSphere.radius = glm::length(m_boundingBox.extent);
 }
 
+void Mesh::AcceptReflector(IReflector& r)
+{
+    r.SetMarker("Mesh");
+    r.VisitObject("Material", D_CAST<IReflectable&>(*m_material));
+}
+
 VariantData Mesh::Serialize() const
 {
     VariantData::Map data;

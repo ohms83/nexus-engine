@@ -11,7 +11,7 @@
 #include "Shader.h"
 #include "RenderingInterface.h"
 
-#include "nexus/serialize/Serializeable.h"
+#include "nexus/reflection/Reflection.h"
 #include "nexus/resource/Resource.h"
 #include "nexus/core/Color.h"
 
@@ -58,8 +58,39 @@ NXS_NAMESPACE
         MetallicRoughness,
     };
 
-    class Material final : public Resource, public ISerializeable
+    inline std::string TextureTypeToString(TextureType type)
     {
+        switch(type)
+        {
+            case TextureType::Diffuse: return "Diffuse";
+            case TextureType::Normal: return "Normal";
+            case TextureType::Depth: return "Depth";
+            case TextureType::Specular: return "Specular";
+            case TextureType::Emissive: return "Emissive";
+            case TextureType::Ambient: return "Ambient";
+            case TextureType::Opacity: return "Opacity";
+            case TextureType::Metalness: return "Metalness";
+            case TextureType::Roughness: return "Roughness";
+            case TextureType::LightMap: return "LightMap";
+            case TextureType::MetalnessRoughnessOcclusion: return "MRA";
+            case TextureType::Undefined: return "Undefined";
+            default: return "Undefined";
+        }
+    }
+
+    inline std::string ShadingModelToString(MaterialShadingModel model)
+    {
+        switch(model)
+        {
+            case MaterialShadingModel::BlinnPhong: return "BlinnPhong";
+            case MaterialShadingModel::MetallicRoughness: return "MetallicRoughness";
+            default: return "Unknown";
+        }
+    }
+
+    class Material final : public Resource, public IReflectable
+    {
+        IMPLEMENT_REFLECTION(Material)
     public:
         explicit Material(std::string path, uint32_t resourceId);
 
@@ -121,6 +152,8 @@ NXS_NAMESPACE
         void CreateDefaultShader(ResourceManager& resourceManager);
 
         size_t TextureCount() const { return m_textures.size(); }
+
+        void AcceptReflector(IReflector& r) override;
 
         // Serialization
         VariantData Serialize() const override;

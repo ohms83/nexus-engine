@@ -162,6 +162,27 @@ Ref<GpuProgram> Material::Use()
     return gpuProgram;
 }
 
+void Material::AcceptReflector(IReflector &r)
+{
+    r.SetMarker("Material");
+    r.VisitEnum("Shading Model", R_CAST<int&>(shadingModel), {"BlinnPhong", "MetallicRoughness"});
+    r.VisitEnum("BlendMode", R_CAST<int&>(blendMode), {"None", "Alpha"});
+    r.VisitEnum("DepthFunction", R_CAST<int&>(depthFunction), {"Lesser", "Greater"});
+    r.VisitColor3("Ambient", ambient);
+    r.VisitColor3("Diffuse", diffuse);
+    r.VisitColor3("Specular", specular);
+    r.VisitColor3("Emissive", emissive);
+    r.VisitFloat("Shininess", shininess);
+    r.VisitFloat("Metalness", metalness);
+    r.VisitFloat("Roughness", roughness);
+    r.VisitBool("Wireframe", wireframe);
+    r.VisitBool("Cull", cull);
+    r.VisitBool("Depth Test", depthTest);
+    r.VisitBool("Depth Write", depthWrite);
+    r.VisitBool("Cast Shadow", castShadow);
+    r.VisitBool("Receive Shadows", receiveShadows);
+}
+
 VariantData Material::Serialize() const
 {
     VariantData::Map data;

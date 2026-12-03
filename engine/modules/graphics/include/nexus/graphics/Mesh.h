@@ -2,7 +2,7 @@
 
 #include "nexus/NxsDefine.h"
 #include "nexus/container/Array.h"
-#include "nexus/serialize/Serializeable.h"
+#include "nexus/reflection/Reflection.h"
 
 #include "VertexBuffer.h"
 #include "IndexBuffer.h"
@@ -15,8 +15,9 @@ NXS_NAMESPACE
 {
     class MaterialManager;
     class TextureManager;
-    class Mesh : public ISerializeable
+    class Mesh : public IReflectable
     {
+        IMPLEMENT_REFLECTION(Mesh)
     public:
         Mesh();
         explicit Mesh(std::string name);
@@ -53,6 +54,8 @@ NXS_NAMESPACE
         {
             return m_material;
         }
+
+        void AcceptReflector(IReflector& r) override;
 
         // Serialization
         VariantData Serialize() const override;

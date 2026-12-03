@@ -16,8 +16,10 @@ NXS_NAMESPACE
         void AcceptReflector(IReflector& reflector) override
         {
             reflector.SetMarker("Mesh");
+            reflector.Visit("Mesh Path", meshPath);
             reflector.VisitBool("Show Bounding Sphere", showBoundingSphere);
             reflector.VisitBool("Show Bounding Box", showBoundingBox);
+            reflector.VisitObject("Mesh", D_CAST<IReflectable&>(*m_mesh));
         }
 
         VariantData Serialize() const override
