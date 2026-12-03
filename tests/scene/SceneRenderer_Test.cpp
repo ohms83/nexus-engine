@@ -14,6 +14,7 @@ public:
     {
     }
 
+    NODISCARD Frustum GetViewFrustum() const override { return Frustum(); }
     NODISCARD glm::mat4 GetViewMatrix() const override { return glm::mat4(1.0f); }
     NODISCARD glm::mat4 GetProjectionMatrix() const override { return glm::mat4(1.0f); }
     NODISCARD glm::mat4 GetViewProjectionMatrix() const override { return glm::mat4(1.0f); }

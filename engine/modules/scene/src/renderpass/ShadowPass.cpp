@@ -316,9 +316,18 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
     const auto& registry = *scene.GetRegistry();
     const auto partition = scene.GetPartition();
 
-    auto shadowProgram = m_pointShadowProgram;
+    struct LightData
+    {
+        SceneNode* lightNode;
+        glm::vec3 pos;
+        float farPlane;
+    };
 
-    Array<SceneNode*> lights;
+    const auto mainView = ISceneView::GetMainView();
+    if (!mainView) return;
+
+    Array<LightData> lights;
+    const auto frustum = mainView->GetViewFrustum();
     for (const auto view = registry.view<const SceneNodeComponent, const PointLightComponent>();
          const auto& [entity, nodeComponent, light] : view.each())
     {
@@ -331,31 +340,35 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         }
         if (!lightNode->IsActive()) continue;
         if (!light.properties.canCastShadows) continue;
-        lights.push_back(lightNode);
+
+        const float configuredFarPlane = light.properties.cutoffRange;
+        // Clamp far plane to the reasonable range
+        const float farPlane = std::clamp(
+            std::isfinite(configuredFarPlane) ? configuredFarPlane : 10000.0f,
+            0.1f,
+            10000.0f);
+        LightData ld {lightNode, lightNode->GetGlobalPosition(), farPlane};
+        // Cull the light by view frustum
+        if (!frustum.IsSphereInside(ld.pos, ld.farPlane)) continue;
+        lights.push_back(ld);
     }
 
     if (lights.empty()) return;
 
+    auto shadowProgram = m_pointShadowProgram;
     shadowProgram->Bind();
 
-    for (auto* lightNode : lights)
+    for (auto& ld : lights)
     {
-        PointLight* shadowLight = CAST<PointLight*>(lightNode);
+        PointLight* shadowLight = CAST<PointLight*>(ld.lightNode);
         if (!shadowLight) continue;
 
         const PointLightComponent* lightComponent =
             shadowLight->GetComponent<PointLightComponent>();
         if (!lightComponent) continue;
 
-        const float configuredFarPlane = lightComponent->properties.cutoffRange;
-        const float farPlane = std::clamp(
-            std::isfinite(configuredFarPlane) ? configuredFarPlane : 10000.0f,
-            0.1f,
-            10000.0f);
-        const glm::vec3 lightPos = lightNode->GetGlobalPosition();
-
         Array<SceneNode*> nodes;
-        Sphere lightBound(lightPos, farPlane);
+        Sphere lightBound(ld.pos, ld.farPlane);
         if (partition)
         {
             partition->Query(lightBound, nodes);
@@ -391,20 +404,20 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         if (shadowMeshes.empty()) continue;
 
         glm::mat4 shadowProj =
-            glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, farPlane);
+            glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, ld.farPlane);
         std::array<glm::mat4, 6> shadowTransforms;
         shadowTransforms[0] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
         shadowTransforms[1] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
         shadowTransforms[2] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
         shadowTransforms[3] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
         shadowTransforms[4] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
         shadowTransforms[5] = shadowProj *
-            glm::lookAt(lightPos, lightPos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
+            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
 
         auto& shadowMap = shadowLight->BindShadowMap(rs);
         shadowMap.lightSpaceMatrices.clear();
@@ -417,8 +430,8 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
                 false);
             shadowMap.lightSpaceMatrices.emplace_back(shadowTransforms[face]);
         }
-        shadowProgram->SetUniformVector("_LightPos", lightPos);
-        shadowProgram->SetUniformFloat("_FarPlane", farPlane);
+        shadowProgram->SetUniformVector("_LightPos", ld.pos);
+        shadowProgram->SetUniformFloat("_FarPlane", ld.farPlane);
 
         rs.GetRenderInterface()->ClearDepth(1.0);
 

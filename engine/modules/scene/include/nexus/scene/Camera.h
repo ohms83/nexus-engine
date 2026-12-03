@@ -40,13 +40,9 @@ NXS_NAMESPACE
         void SetProjection(float fov, float width, float height, float nearZ, float farZ);
         void SetOrthographic(float width, float height, float nearZ, float farZ);
 
+        NODISCARD Frustum GetViewFrustum() const override;
         NODISCARD glm::mat4 GetViewMatrix() const override;
-
-        NODISCARD glm::mat4 GetProjectionMatrix() const override
-        {
-            return m_projMtx;
-        }
-
+        NODISCARD glm::mat4 GetProjectionMatrix() const override { return m_projMtx; }
         NODISCARD glm::mat4 GetViewProjectionMatrix() const override;
 
         NODISCARD Ref<RenderTarget> GetRenderTarget() const override;
@@ -59,8 +55,6 @@ NXS_NAMESPACE
         }
 
         NODISCARD ViewContext CreateViewContext(const Scene& scene) const override;
-
-        NODISCARD Frustum GetViewFrustum() const;
 
     protected:
         //! Projection matrix.

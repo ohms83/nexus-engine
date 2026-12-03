@@ -5,6 +5,7 @@
 #include "nexus/scene/SceneNode.h"
 #include "nexus/scene/RenderProfile.h"
 #include "nexus/graphics/RenderTarget.h"
+#include "nexus/geom/Frustum.h"
 
 #include "glm/glm.hpp"
 
@@ -31,7 +32,7 @@ NXS_NAMESPACE
 
         NODISCARD const SceneNode* GetViewNode() const { return D_CAST<const SceneNode*>(this); }
 
-        NODISCARD virtual bool IsObjectVisible(const Sphere& boundingSphere, const glm::mat4& modelMtx, const glm::vec3& scale) const { return false; };
+        NODISCARD virtual Frustum GetViewFrustum() const = 0;
         NODISCARD virtual glm::mat4 GetViewMatrix() const = 0;
         NODISCARD virtual glm::mat4 GetProjectionMatrix() const = 0;
         NODISCARD virtual glm::mat4 GetViewProjectionMatrix() const = 0;
