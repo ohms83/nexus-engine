@@ -28,7 +28,7 @@ ShadowPass::ShadowPass()
     pipelineState.depthWrite = true;
     pipelineState.depthFunction = DepthFunction::Lesser;
     pipelineState.overrideBlendMode = BlendMode::None;
-    pipelineState.cullMode = PolygonFacing::Front;
+    pipelineState.cullMode = PolygonFacing::Back;
 }
 
 bool ShadowPass::Init(const IGpuResourceFactory& factory)
