@@ -38,6 +38,29 @@ NXS_NAMESPACE
     {
     public:
         virtual ~IReflector() = default;
+
+        /**
+         * @brief Distinguish properties belonging to different object instances.
+         * Use an object address that remains stable throughout an editing interaction.
+         */
+        class ObjectScope
+        {
+        public:
+            ObjectScope(IReflector& reflector, const void* object) : m_reflector(reflector)
+            {
+                m_reflector.BeginObjectScope(object);
+            }
+            ~ObjectScope() { m_reflector.EndObjectScope(); }
+            ObjectScope(const ObjectScope&) = delete;
+            ObjectScope& operator=(const ObjectScope&) = delete;
+
+        private:
+            IReflector& m_reflector;
+        };
+
+        virtual void BeginObjectScope(const void*) {}
+        virtual void EndObjectScope() {}
+
         /**
          * @brief Set a string marker. This can be used for property separation.
          * 

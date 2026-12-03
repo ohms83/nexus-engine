@@ -97,7 +97,10 @@ void SceneNode::AcceptReflector(IReflector& reflector)
     // It makes more sense to display the node's ID and name 
     // earlier than anything else.
     auto sceneNodeComp = GetComponent<SceneNodeComponent>();
-    sceneNodeComp->AcceptReflector(reflector);
+    {
+        const IReflector::ObjectScope scope(reflector, sceneNodeComp);
+        sceneNodeComp->AcceptReflector(reflector);
+    }
 
     auto active = m_active;
     if (reflector.VisitBool("Active", active))
@@ -116,12 +119,14 @@ void SceneNode::AcceptReflector(IReflector& reflector)
             auto componentPtr = R_CAST<IReflectable*>(storage->value(m_entity));
             if (componentPtr->ClassName() == SceneNodeComponent::StaticClassName()) continue;
 
+            const IReflector::ObjectScope scope(reflector, componentPtr);
             componentPtr->AcceptReflector(reflector);
         }
     }
 
     for (auto script : m_scripts)
     {
+        const IReflector::ObjectScope scope(reflector, script.get());
         script->AcceptReflector(reflector);
     }
 }

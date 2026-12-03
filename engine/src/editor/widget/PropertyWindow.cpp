@@ -60,6 +60,16 @@ void PropertyWindow::SetReadOnlyFlag(bool value)
     else ImGui::EndDisabled();
 }
 
+void PropertyWindow::BeginObjectScope(const void* object)
+{
+    ImGui::PushID(object);
+}
+
+void PropertyWindow::EndObjectScope()
+{
+    ImGui::PopID();
+}
+
 bool PropertyWindow::VisitBool_Implement(const std::string& name, bool& value)
 {
     return ImGui::Checkbox(name.c_str(), &value);
@@ -135,13 +145,18 @@ bool PropertyWindow::VisitColor4_Implement(const std::string& name, Color4F& val
 
 bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflectable&value)
 {
-    SetMarker(name.c_str());
+    ImGui::PushID(name.c_str());
     bool valueChanged = false;
-    auto connection = onValueChangedEvent.connect([&valueChanged](const std::string& name) {
-        valueChanged = true;
-    });
-    value.AcceptReflector(*this);
-    connection.disconnect();
+    {
+        const ObjectScope scope(*this, &value);
+        SetMarker(name.c_str());
+        auto connection = onValueChangedEvent.connect([&valueChanged](const std::string& name) {
+            valueChanged = true;
+        });
+        value.AcceptReflector(*this);
+        connection.disconnect();
+    }
+    ImGui::PopID();
     return valueChanged;
 }
 

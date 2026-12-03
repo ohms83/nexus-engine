@@ -22,6 +22,8 @@ NXS_NAMESPACE
         void SetMarker(const std::string& name) override;
 
         void SetReadOnlyFlag(bool value) override;
+        void BeginObjectScope(const void* object) override;
+        void EndObjectScope() override;
 
     private:
         NODISCARD bool VisitBool_Implement(const std::string& name, bool& value) override;
