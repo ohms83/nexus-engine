@@ -359,6 +359,24 @@ NXS_NAMESPACE
             return std::nullopt;
         }
 
+        /**
+         * @brief Separate camel case words with a separator.
+         * @param str The input string.
+         * @param sep The separator to use.
+         * @param beginWithUpper If true, every word starts with upper case.
+         * @return A new string with words separated by sep (eg., "HelloWorld" -> "Hello World")
+         */
+        static std::string SeparateCamelCase(const std::string& str, char sep = ' ', bool beginWithUpper = true);
+        /**
+         * @brief Separate snake case words with a separator.
+         *
+         * @param str
+         * @param sep
+         * @param beginWithUpper If true, every word starts with upper case.
+         * @return A new string with words separated by sep (eg., "hello_world" -> "Hello World")
+         */
+        static std::string SeparateSnakeCase(const std::string& str, char sep = ' ', bool beginWithUpper = true);
+
     private:
         // Internal helper for locale-independent char to lower conversion
         static char ToLowerChar(char c);

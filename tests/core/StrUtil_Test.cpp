@@ -315,6 +315,37 @@ TEST(StrUtilToUpperTests, NumbersAndSymbolsOnly) {
     EXPECT_EQ("123!@#$", s);
 }
 
+// --- StrUtil::SeparateCamelCase Tests ---
+TEST(StrUtilSeparateCamelCaseTests, StandardCamelCase) {
+    EXPECT_EQ("Hello World", StrUtil::SeparateCamelCase("HelloWorld"));
+    EXPECT_EQ("hello world", StrUtil::SeparateCamelCase("helloWorld", ' ', false));
+}
+
+TEST(StrUtilSeparateCamelCaseTests, AcronymsAndDigits) {
+    EXPECT_EQ("XML Http Request", StrUtil::SeparateCamelCase("XMLHttpRequest"));
+    EXPECT_EQ("Hello 2 World", StrUtil::SeparateCamelCase("Hello2World"));
+}
+
+TEST(StrUtilSeparateCamelCaseTests, CustomSeparatorAndEmptyString) {
+    EXPECT_EQ("Hello_World", StrUtil::SeparateCamelCase("HelloWorld", '_'));
+    EXPECT_EQ("", StrUtil::SeparateCamelCase(""));
+}
+
+// --- StrUtil::SeparateSnakeCase Tests ---
+TEST(StrUtilSeparateSnakeCaseTests, StandardSnakeCase) {
+    EXPECT_EQ("Hello World", StrUtil::SeparateSnakeCase("hello_world"));
+    EXPECT_EQ("hello world", StrUtil::SeparateSnakeCase("hello_world", ' ', false));
+}
+
+TEST(StrUtilSeparateSnakeCaseTests, RepeatedAndEdgeUnderscores) {
+    EXPECT_EQ("Hello World", StrUtil::SeparateSnakeCase("_hello__world_"));
+}
+
+TEST(StrUtilSeparateSnakeCaseTests, CustomSeparatorAndEmptyString) {
+    EXPECT_EQ("Hello-World", StrUtil::SeparateSnakeCase("hello_world", '-'));
+    EXPECT_EQ("", StrUtil::SeparateSnakeCase(""));
+}
+
 // --- StrUtil::Split Tests ---
 TEST(StrUtilSplitTests, SingleCharacterDelimiter) {
     std::string_view s = "apple,banana,cherry";

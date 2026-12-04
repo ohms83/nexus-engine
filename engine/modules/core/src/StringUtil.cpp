@@ -2,6 +2,7 @@
 #include "nexus/debug/LogDispatcher.h"
 
 #include <locale>     // For std::tolower, std::toupper with locale
+#include <cctype>
 #include <algorithm>  // For std::transform, std::find_if, std::find_if_not
 #include <string>
 #include "nexus/container/Array.h"
@@ -210,4 +211,101 @@ std::optional<bool> StrUtil::ParseBool(const std::string_view str)
     if (std::ranges::find(falseStrings, normalizedStr) != falseStrings.end()) return false;
     LOG_WARNING(LogStrUtil, std::format("Failed to parse the string '{}' as a boolean", str));
     return std::nullopt;
+}
+
+std::string StrUtil::SeparateCamelCase(const std::string& str, char sep, bool beginWithUpper)
+{
+    if (str.empty())
+    {
+        return {};
+    }
+
+    std::string result;
+    result.reserve(str.size() + 8);
+
+    for (size_t i = 0; i < str.size(); ++i)
+    {
+        const char current = str[i];
+        const char previous = i > 0 ? str[i - 1] : '\0';
+
+        const bool currentUpper = std::isupper(CAST<unsigned char>(current)) != 0;
+        const bool currentDigit = std::isdigit(CAST<unsigned char>(current)) != 0;
+        const bool previousLower = i > 0 && std::islower(CAST<unsigned char>(previous)) != 0;
+        const bool previousUpper = i > 0 && std::isupper(CAST<unsigned char>(previous)) != 0;
+        const bool previousDigit = i > 0 && std::isdigit(CAST<unsigned char>(previous)) != 0;
+        const bool previousAlpha = i > 0 && std::isalpha(CAST<unsigned char>(previous)) != 0;
+        const bool nextLower = i + 1 < str.size() &&
+                               std::islower(CAST<unsigned char>(str[i + 1])) != 0;
+
+        const bool boundary =
+            (i > 0 && currentUpper &&
+             (previousLower || previousDigit || (previousUpper && nextLower))) ||
+            (i > 0 && currentDigit && previousAlpha) ||
+            (i > 0 && previousDigit && std::isalpha(CAST<unsigned char>(current)) != 0);
+
+        if (boundary)
+        {
+            if (!result.empty() && result.back() != sep && !IsWhitespace(result.back()))
+            {
+                result.push_back(sep);
+            }
+        }
+
+        const bool wordStart = i == 0 || boundary ||
+                               (i > 0 && (IsWhitespace(previous) || previous == '_'));
+
+        if (wordStart && std::isalpha(CAST<unsigned char>(current)) != 0)
+        {
+            result.push_back(beginWithUpper ? ToUpperChar(current) : ToLowerChar(current));
+        }
+        else
+        {
+            result.push_back(current);
+        }
+    }
+
+    return result;
+}
+
+std::string StrUtil::SeparateSnakeCase(const std::string& str, char sep, bool beginWithUpper)
+{
+    if (str.empty())
+    {
+        return {};
+    }
+
+    std::string result;
+    result.reserve(str.size());
+    bool firstWord = true;
+
+    size_t wordBegin = 0;
+    for (size_t i = 0; i <= str.size(); ++i)
+    {
+        if (i < str.size() && str[i] != '_')
+        {
+            continue;
+        }
+
+        if (i == wordBegin)
+        {
+            wordBegin = i + 1;
+            continue;
+        }
+
+        if (!firstWord)
+        {
+            result.push_back(sep);
+        }
+
+        const std::string_view word(str.data() + wordBegin, i - wordBegin);
+        if (!word.empty())
+        {
+            result.push_back(beginWithUpper ? ToUpperChar(word.front()) : ToLowerChar(word.front()));
+            result.append(word.data() + 1, word.size() - 1);
+            firstWord = false;
+        }
+        wordBegin = i + 1;
+    }
+
+    return result;
 }
