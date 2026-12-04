@@ -127,6 +127,23 @@ TEST_F(SceneNodeTest, SetName)
     EXPECT_EQ(node->GetName(), "New Name");
 }
 
+TEST_F(SceneNodeTest, SortingScriptsByPriority)
+{
+    auto node = scene->EmplaceChild<SceneNode>("Script Node");
+    auto probe0 = std::make_shared<SceneNodeScriptProbe>();
+    auto probe1 = std::make_shared<SceneNodeScriptProbe>();
+    auto probe2 = std::make_shared<SceneNodeScriptProbe>();
+    probe0->SetPriority(0);
+    probe1->SetPriority(2);
+    probe2->SetPriority(1);
+    node->AddScript(probe2);
+    node->AddScript(probe0);
+    node->AddScript(probe1);
+    
+    EXPECT_EQ(node->GetScripts().front(), probe1);
+    EXPECT_EQ(node->GetScripts().back(), probe0);
+}
+
 TEST_F(SceneNodeTest, FindScriptOfTypeByName)
 {
     auto node = scene->EmplaceChild<SceneNode>("Script Node");
