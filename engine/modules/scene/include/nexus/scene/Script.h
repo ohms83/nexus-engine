@@ -11,22 +11,16 @@ NXS_NAMESPACE
     {
         IMPLEMENT_REFLECTION(Script)
     public:
-        Script() = default;
-        explicit Script(Ref<SceneNode> owner) : m_owner(owner) {}
+        Script();
+        explicit Script(Ref<SceneNode> owner);
         virtual ~Script() = default;
 
         void Update(float dt)
         {
             if (!m_enable) return;
-            if (m_firstFrame)
-            {
-                OnEnable();
-                Begin();
-                m_firstFrame = false;
-            }
+            if (m_firstFrame) Begin();
             OnUpdate(dt);
         };
-
         void Enable(bool enable);
 
         void AcceptReflector(IReflector& r) override;
@@ -39,7 +33,9 @@ NXS_NAMESPACE
         uint32_t GetPriority() const { return m_priority; }
 
     private:
-        virtual void Begin() {}
+        void Begin();
+
+        virtual void OnBegin() {}
         virtual void OnEnable() {}
         virtual void OnDisable() {}
         virtual void OnUpdate(float dt) {}
@@ -48,5 +44,6 @@ NXS_NAMESPACE
         Ref<SceneNode> m_owner;
         bool m_enable = true;
         bool m_firstFrame = true;
+        std::function<void()> m_firstFrameEnable;
     };
 }

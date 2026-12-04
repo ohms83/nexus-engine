@@ -213,6 +213,16 @@ NXS_NAMESPACE
         void RemoveScript(Ref<Script> script);
 
         /**
+         * @brief Get the Scripts object
+         * 
+         * @return const Array<Ref<Script>>& 
+         */
+        const Array<Ref<Script>>& GetScripts() const
+        {
+            return m_scripts;
+        }
+
+        /**
          * @brief Find a script by its reflection class name.
          * @param type Reflection class name of the script.
          * @return The first matching script, or nullptr if no match is found.
