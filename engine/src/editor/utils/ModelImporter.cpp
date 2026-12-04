@@ -169,7 +169,10 @@ void ModelImporter::ProcessNode(
     // Process all the node's meshes (if any)
     for (unsigned int i = 0; i < ai_node->mNumMeshes; i++) {
         const aiMesh* mesh = ai_scene->mMeshes[ai_node->mMeshes[i]];
-        ProcessMesh(thisNode, mesh, ai_scene, directory, modelPath);
+        Ref<SceneNode> meshNode = ai_node->mNumMeshes == 1
+            ? thisNode
+            : thisNode->EmplaceChild<SceneNode>(mesh->mName.C_Str());
+        ProcessMesh(meshNode, mesh, ai_scene, directory, modelPath);
     }
     // Then do the same for its children
     for (unsigned int i = 0; i < ai_node->mNumChildren; i++) {
