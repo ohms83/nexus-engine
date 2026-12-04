@@ -29,6 +29,14 @@
 
 NXS_NAMESPACE
 {
+    /**
+     * @brief Hierarchical scene object that owns an ECS entity and manages its transform,
+     * child nodes, scripts, and simulation systems.
+     *
+     * SceneNode instances form a scene graph. A node inherits its active state and
+     * world transform from its ancestors, and can create, attach, detach, or remove
+     * child nodes.
+     */
     class SceneNode : public Entity, public IReflectable
     , public std::enable_shared_from_this<SceneNode>
     {
@@ -189,20 +197,31 @@ NXS_NAMESPACE
 
         NODISCARD virtual Box GetBound() const;
 
+        /**
+         * @brief Attach a script to this node.
+         *
+         * If the script belongs to another node, it is removed from that node first.
+         * Scripts are ordered by descending priority.
+         *
+         * @param script Script instance to attach.
+         */
         void AddScript(Ref<Script> script);
+        /**
+         * @brief Detach a script from this node.
+         * @param script Script instance to detach.
+         */
         void RemoveScript(Ref<Script> script);
 
         /**
-         * @brief Finds a script by type name.
-         * @param type Type name of the script
-         * @return A reference to the first script of type T that was found, or nullptr if not found.
+         * @brief Find a script by its reflection class name.
+         * @param type Reflection class name of the script.
+         * @return The first matching script, or nullptr if no match is found.
          */
         Ref<Script> FindScriptOfType(const std::string& type);
         /**
-         * @brief Finds a script of type T.
-         * 
-         * @tparam T Script type
-         * @return A reference to the first script of type T that was found, or nullptr if not found.
+         * @brief Find the first script derived from or matching script type T.
+         * @tparam T Script type to match.
+         * @return The first matching script, or nullptr if no match is found.
          */
         template<typename T>
         Ref<T> FindScriptOfType()

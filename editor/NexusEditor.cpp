@@ -203,7 +203,7 @@ bool NexusEditor::Init_Internal()
 
     auto sceneManager = engine.GetSceneManager();
     auto scene = sceneManager->EmplaceAndChange<nxs::Scene>("Editor Scene");
-    scene->SetPartition(std::make_shared<nxs::Quadtree>(
+    scene->SetPartition(nxs::NewRef<nxs::Quadtree>(
         10, 50,
         nxs::Box {
             glm::vec3(0), glm::vec3(2000.f)
