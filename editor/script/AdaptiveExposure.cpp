@@ -88,6 +88,7 @@ void AdaptiveExposure::OnUpdate(float dt)
 
 void AdaptiveExposure::SampleLuminance()
 {
+    ZoneScopedN("AdaptiveExposure_SampleLuminance");
     auto buffer = m_screenBuffer.lock();
     if (!buffer)
     {

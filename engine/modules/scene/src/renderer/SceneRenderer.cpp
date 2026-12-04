@@ -137,9 +137,11 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
             m_screenBuffer->Bind(rs);
         }
 
+        const uint32_t id = TracySectionEnter("%s", pass->name.c_str());
         pass->Begin(rs, sceneCtx);
         pass->Render(rs, sceneCtx);
         pass->End(rs, sceneCtx);
+        TracySectionLeave(id);
 
         if (pass->targetType != RenderTargetType::Offscreen && m_screenBuffer) {
             m_screenBuffer->Unbind(rs);

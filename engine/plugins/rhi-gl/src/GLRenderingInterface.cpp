@@ -146,6 +146,7 @@ void GLRenderingInterface::SwapBuffer()
 
 void GLRenderingInterface::SetFramebufferSRGB(const bool enabled)
 {
+    ZoneScopedN("GL_SetFramebufferSRGB");
     if (enabled && m_framebufferSRGBSupported)
     {
         CALL_GL_FUNC(glEnable(GL_FRAMEBUFFER_SRGB));

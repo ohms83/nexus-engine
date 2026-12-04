@@ -134,9 +134,7 @@ Array<RenderCommand> RenderPass::CreateRenderCommands(const ViewContext& viewCtx
 
 void RenderPass::Begin(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
-    // ZoneTransientN(tracyRenderPass, name.c_str(), true);
-
-    ZoneScopedN("RenderPass_BeginRenderPass");
+    ZoneScopedN("RenderPass_Begin");
     auto renderInterface = rs.GetRenderInterface();
     // NOTE: Pipeline state should be applied before anything.
     renderInterface->ApplyPipelineState(pipelineState);
