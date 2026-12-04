@@ -23,7 +23,7 @@ NXS_NAMESPACE
             float turnSpeed = 30.f;
 
         private:
-            void Begin() override;
+            void OnBegin() override;
             void OnUpdate(float dt) override;
 
             glm::vec3 m_moveVec {0};

@@ -37,7 +37,7 @@ MAYBE_UNUSED bool CameraController::Deserialize(const VariantData& data)
     return true;
 }
 
-void CameraController::Begin()
+void CameraController::OnBegin()
 {
     auto camera = PTR_CAST<Camera>(GetOwner());
     NXS_ASSERT(camera);
