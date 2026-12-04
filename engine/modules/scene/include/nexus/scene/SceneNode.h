@@ -192,6 +192,28 @@ NXS_NAMESPACE
         void AddScript(Ref<Script> script);
         void RemoveScript(Ref<Script> script);
 
+        /**
+         * @brief Finds a script by type name.
+         * @param type Type name of the script
+         * @return A reference to the first script of type T that was found, or nullptr if not found.
+         */
+        Ref<Script> FindScriptOfType(const std::string& type);
+        /**
+         * @brief Finds a script of type T.
+         * 
+         * @tparam T Script type
+         * @return A reference to the first script of type T that was found, or nullptr if not found.
+         */
+        template<typename T>
+        Ref<T> FindScriptOfType()
+        {
+            for (auto& script : m_scripts)
+            {
+                if (D_CAST<T*>(script.get())) return PTR_CAST<T>(script);
+            }
+            return nullptr;
+        }
+
         MAYBE_UNUSED uint32_t AddSimulation(ECS::SimulationSystem system);
         void RemoveSimulation(uint32_t id);
 

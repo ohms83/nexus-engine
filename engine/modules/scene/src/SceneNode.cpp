@@ -693,6 +693,15 @@ void SceneNode::RemoveScript(Ref<Script> script)
     std::erase(m_scripts, script);
 }
 
+Ref<Script> SceneNode::FindScriptOfType(const std::string& type)
+{
+    for (auto& script : m_scripts)
+    {
+        if (script->ClassName() == type) return script;
+    }
+    return nullptr;
+}
+
 void SceneNode::Update(float dt)
 {
     ZoneScopedN("SceneNode_Update");

@@ -25,6 +25,21 @@ public:
     bool IsGlobalTransformDirty() const { return m_globalTransformDirty; }
 };
 
+class SceneNodeScriptProbe : public Script
+{
+public:
+    IMPLEMENT_REFLECTION(SceneNodeScriptProbe);
+
+    VariantData Serialize() const override { return VariantData::Map(); }
+    bool Deserialize(const VariantData&) override { return true; }
+};
+
+class OtherSceneNodeScriptProbe : public SceneNodeScriptProbe
+{
+public:
+    IMPLEMENT_REFLECTION(OtherSceneNodeScriptProbe);
+};
+
 TEST_F(SceneNodeTest, AddNode)
 {
     // The specified node shouldn't have already existed before adding.
@@ -110,6 +125,38 @@ TEST_F(SceneNodeTest, SetName)
 
     node->SetName("New Name");
     EXPECT_EQ(node->GetName(), "New Name");
+}
+
+TEST_F(SceneNodeTest, FindScriptOfTypeByName)
+{
+    auto node = scene->EmplaceChild<SceneNode>("Script Node");
+    auto probe = std::make_shared<SceneNodeScriptProbe>();
+    auto other = std::make_shared<OtherSceneNodeScriptProbe>();
+    node->AddScript(probe);
+    node->AddScript(other);
+
+    EXPECT_EQ(node->FindScriptOfType("SceneNodeScriptProbe"), probe);
+    EXPECT_EQ(node->FindScriptOfType("OtherSceneNodeScriptProbe"), other);
+    EXPECT_EQ(node->FindScriptOfType("MissingScriptProbe"), nullptr);
+}
+
+TEST_F(SceneNodeTest, FindScriptOfTypeByTemplateType)
+{
+    auto node = scene->EmplaceChild<SceneNode>("Script Node");
+    auto probe = std::make_shared<SceneNodeScriptProbe>();
+    node->AddScript(probe);
+
+    EXPECT_EQ(node->FindScriptOfType<SceneNodeScriptProbe>(), probe);
+
+    node->RemoveScript(probe);
+    auto other = std::make_shared<OtherSceneNodeScriptProbe>();
+    node->AddScript(other);
+
+    EXPECT_EQ(node->FindScriptOfType<SceneNodeScriptProbe>(), other);
+    EXPECT_EQ(node->FindScriptOfType<OtherSceneNodeScriptProbe>(), other);
+
+    node->RemoveScript(other);
+    EXPECT_EQ(node->FindScriptOfType<OtherSceneNodeScriptProbe>(), nullptr);
 }
 
 TEST_F(SceneNodeTest, ActivateDeactivate)
