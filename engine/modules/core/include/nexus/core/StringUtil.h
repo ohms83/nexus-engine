@@ -360,20 +360,38 @@ NXS_NAMESPACE
         }
 
         /**
-         * @brief Separate camel case words with a separator.
-         * @param str The input string.
-         * @param sep The separator to use.
-         * @param beginWithUpper If true, every word starts with upper case.
-         * @return A new string with words separated by sep (eg., "HelloWorld" -> "Hello World")
+         * @brief Inserts separators between words in camel-case text.
+         * @details Detects transitions between lowercase letters and uppercase letters,
+         * uppercase acronyms and following title-case words, and alphabetic/digit boundaries.
+         * Existing underscores and whitespace are preserved. The input string is not modified.
+         * @param str The camel-case string to separate.
+         * @param sep The character to insert between words. Defaults to a space.
+         * @param beginWithUpper If true, capitalizes the first letter of every word.
+         * If false, lowercases the first letter of every word.
+         * @return A new string with separated words.
+         * @code
+         * nxs::StrUtil::SeparateCamelCase("HelloWorld");           // "Hello World"
+         * nxs::StrUtil::SeparateCamelCase("XMLHttpRequest", '_'); // "XML_Http_Request"
+         * nxs::StrUtil::SeparateCamelCase("helloWorld", ' ', false); // "hello world"
+         * @endcode
          */
         static std::string SeparateCamelCase(const std::string& str, char sep = ' ', bool beginWithUpper = true);
+
         /**
-         * @brief Separate snake case words with a separator.
-         *
-         * @param str
-         * @param sep
-         * @param beginWithUpper If true, every word starts with upper case.
-         * @return A new string with words separated by sep (eg., "hello_world" -> "Hello World")
+         * @brief Converts underscore-separated snake-case text to a separator-separated string.
+         * @details Consecutive or leading/trailing underscores are ignored without adding empty words.
+         * The input string is not modified. This function does not detect additional camel-case
+         * boundaries within an underscore-separated word.
+         * @param str The snake-case string to separate.
+         * @param sep The character to replace underscores with. Defaults to a space.
+         * @param beginWithUpper If true, capitalizes the first letter of every word.
+         * If false, lowercases the first letter of every word.
+         * @return A new string with underscores replaced by the requested separator.
+         * @code
+         * nxs::StrUtil::SeparateSnakeCase("hello_world");       // "Hello World"
+         * nxs::StrUtil::SeparateSnakeCase("_hello__world_", '-'); // "Hello-World"
+         * nxs::StrUtil::SeparateSnakeCase("hello_world", ' ', false); // "hello world"
+         * @endcode
          */
         static std::string SeparateSnakeCase(const std::string& str, char sep = ' ', bool beginWithUpper = true);
 
