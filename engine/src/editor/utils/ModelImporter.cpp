@@ -148,7 +148,7 @@ Ref<SceneNode> ModelImporter::Import(const std::string& path)
     const auto directory = std::filesystem::path(path).parent_path();
     auto thisScene = Engine::Instance().GetSceneManager()->GetCurrentScene();    
     auto thisNode = thisScene->EmplaceChild<SceneNode>(ai_scene->mRootNode->mName.C_Str());
-    ProcessNode(thisNode, ai_scene->mRootNode, ai_scene, directory);
+    ProcessNode(thisNode, ai_scene->mRootNode, ai_scene, directory, path);
 
     auto sphereComp = thisNode->AddComponent<SphereComponent>();
     auto boxComp = thisNode->AddComponent<BoxComponent>();
@@ -159,22 +159,32 @@ Ref<SceneNode> ModelImporter::Import(const std::string& path)
     return nullptr;
 }
 
-void ModelImporter::ProcessNode(Ref<SceneNode> thisNode, const aiNode* ai_node, const aiScene* ai_scene, const std::filesystem::path& directory)
+void ModelImporter::ProcessNode(
+    Ref<SceneNode> thisNode,
+    const aiNode* ai_node,
+    const aiScene* ai_scene,
+    const std::filesystem::path& directory,
+    const std::string& modelPath)
 {
     // Process all the node's meshes (if any)
     for (unsigned int i = 0; i < ai_node->mNumMeshes; i++) {
         const aiMesh* mesh = ai_scene->mMeshes[ai_node->mMeshes[i]];
-        ProcessMesh(thisNode, mesh, ai_scene, directory);
+        ProcessMesh(thisNode, mesh, ai_scene, directory, modelPath);
     }
     // Then do the same for its children
     for (unsigned int i = 0; i < ai_node->mNumChildren; i++) {
         auto childNode = thisNode->EmplaceChild<SceneNode>(ai_node->mChildren[i]->mName.C_Str());
-        ProcessNode(childNode, ai_node->mChildren[i], ai_scene, directory);
+        ProcessNode(childNode, ai_node->mChildren[i], ai_scene, directory, modelPath);
     }
 }
 
 
-void ModelImporter::ProcessMesh(Ref<SceneNode> sceneNode, const aiMesh* ai_mesh, const aiScene* ai_scene, const std::filesystem::path& directory)
+void ModelImporter::ProcessMesh(
+    Ref<SceneNode> sceneNode,
+    const aiMesh* ai_mesh,
+    const aiScene* ai_scene,
+    const std::filesystem::path& directory,
+    const std::string& modelPath)
 {
     const auto newMesh = std::make_shared<Mesh>(ai_mesh->mName.C_Str());
     auto meshComp = sceneNode->AddComponent<MeshComponent>();
@@ -254,15 +264,25 @@ void ModelImporter::ProcessMesh(Ref<SceneNode> sceneNode, const aiMesh* ai_mesh,
     newMesh->SetIndexBuffer(indexBuffer);
 
     newMesh->ComputeBounds();
-    ProcessMaterial(newMesh, ai_mesh, ai_scene, directory);
+    ProcessMaterial(newMesh, ai_mesh, ai_scene, directory, modelPath);
 }
 
-void ModelImporter::ProcessMaterial(Ref<Mesh> newMesh, const aiMesh* ai_mesh, const aiScene* ai_scene, const std::filesystem::path& directory)
+void ModelImporter::ProcessMaterial(
+    Ref<Mesh> newMesh,
+    const aiMesh* ai_mesh,
+    const aiScene* ai_scene,
+    const std::filesystem::path& directory,
+    const std::string& modelPath)
 {
     // A mesh has only one material. If an imported model uses multiple materials,
     // the importer splits up the mesh.
     const aiMaterial* material = ai_scene->mMaterials[ai_mesh->mMaterialIndex];
-    const std::string materialName = material->GetName().C_Str();
+    const std::string importedMaterialName = material->GetName().C_Str();
+    const std::string materialName = std::format(
+        "{}#material:{}:{}",
+        modelPath,
+        ai_mesh->mMaterialIndex,
+        importedMaterialName.empty() ? "unnamed" : importedMaterialName);
     auto resourceManager = Engine::Instance().GetResourceManager();
 
     if (resourceManager->IsExist(typeid(Material), materialName))

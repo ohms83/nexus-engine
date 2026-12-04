@@ -363,19 +363,29 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
     .Build();
     newMesh->SetIndexBuffer(indexBuffer);
 
-    ProcessMaterial(newMesh, mesh, scene, directory);
+    ProcessMaterial(newMesh, mesh, scene, directory, model->GetPath());
 
     model->AddMesh(newMesh);
     LOG_DEBUG(LogModelLoader, std::format("Finished processing mesh: {}", mesh->mName.C_Str()));
 }
 
 // ReSharper disable once CppMemberFunctionMayBeStatic
-void ModelLoader::ProcessMaterial(const Ref<Mesh>& newMesh, const aiMesh* mesh, const aiScene* scene, const std::filesystem::path& directory) const
+void ModelLoader::ProcessMaterial(
+    const Ref<Mesh>& newMesh,
+    const aiMesh* mesh,
+    const aiScene* scene,
+    const std::filesystem::path& directory,
+    const std::string& modelPath) const
 {
     // A mesh has only one material. If an imported model uses multiple materials,
     // the importer splits up the mesh.
     const aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
-    const std::string materialName = material->GetName().C_Str();
+    const std::string importedMaterialName = material->GetName().C_Str();
+    const std::string materialName = std::format(
+        "{}#material:{}:{}",
+        modelPath,
+        mesh->mMaterialIndex,
+        importedMaterialName.empty() ? "unnamed" : importedMaterialName);
 
     if (m_resourceManager->IsExist(typeid(Material), materialName))
     {
