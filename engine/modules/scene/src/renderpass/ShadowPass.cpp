@@ -306,7 +306,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
     const auto mainView = ISceneView::GetMainView();
     const auto viewFrustum = mainView ? mainView->GetViewFrustum() : Frustum {};
     {
-        ZoneScopedN("ShadowPass_CalculateLightBounds");
+        ZoneScopedN("ShadowPass_PopulateReceivers");
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
         {
@@ -377,13 +377,16 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
 
         glm::vec3 lightBoundsMin(std::numeric_limits<float>::max());
         glm::vec3 lightBoundsMax(std::numeric_limits<float>::lowest());
-        for (const auto& receiver : receivers)
         {
-            const glm::vec3 lightCenter =
-                glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
-            const glm::vec3 extent(receiver.radius);
-            lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
-            lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+            ZoneScopedN("ShadowPass_CalculateLightBounds");
+            for (const auto& receiver : receivers)
+            {
+                const glm::vec3 lightCenter =
+                    glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
+                const glm::vec3 extent(receiver.radius);
+                lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
+                lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+            }
         }
 
         Array<ShadowBounds> relevantCasters;
