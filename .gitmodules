@@ -1,6 +1,3 @@
-[submodule "engine/3rdparty/SDL"]
-	path = engine/3rdparty/SDL
-	url = https://github.com/libsdl-org/SDL.git
 [submodule "engine/3rdparty/imgui"]
 	path = engine/3rdparty/imgui
 	url = https://github.com/ocornut/imgui.git
@@ -13,3 +10,12 @@
 [submodule "engine/3rdparty/entt"]
 	path = engine/3rdparty/entt
 	url = https://github.com/skypjack/entt.git
+[submodule "engine/3rdparty/rapidjson"]
+	path = engine/3rdparty/rapidjson
+	url = git@github.com:ohms83/rapidjson.git
+[submodule "engine/3rdparty/assimp"]
+	path = engine/3rdparty/assimp
+	url = https://github.com/assimp/assimp.git
+[submodule "engine/3rdparty/SDL"]
+	path = engine/3rdparty/SDL
+	url = https://github.com/libsdl-org/SDL.git

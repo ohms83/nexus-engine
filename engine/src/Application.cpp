@@ -3,53 +3,91 @@
 //
 #include "Application.h"
 
+// Standard headers
 #include <format>
 #include <iostream>
-#include <ostream>
 
+#ifdef NXS_BUILD_DEBUG
+    #include <mimalloc.h>
+#endif
+
+// Nexus headers
+#include "Engine.h"
+#include "nexus/debug/Logger.h"
+#include "nexus/debug/FileLogger.h"
+#include "nexus/debug/StdOutLogger.h"
+#include "editor/Editor.h"
+#include "nexus/graphics/debug/Gizmos.h"
+#include "nexus/io/InputManager.h"
+#include "nexus/time/TimerManager.h"
+#include "nexus/task/IntervalTask.h"
+#include "nexus/serialize/IniParser.h"
+#include "nexus/graphics/RenderDocCapture.h"
+
+// Third-party headers
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
 #include "implot.h"
-#include "core/Logger.h"
-#include "core/TaskManager.h"
-#include "../include/nexus/time/TimerManager.h"
-#include "graphics/debug/Gizmos.h"
-#include "io/InputManager.h"
-#include "resource/Mesh.h"
-#include "resource/Texture.h"
+#include "tracy/Tracy.hpp"
 
 USING_NAMESPACE_NXS;
 
 DEFINE_LOG(Application);
 
+bool ApplicationConfig::LoadConfig(const std::string& filePath)
+{
+    IniParser parser;
+    if (!parser.Load(filePath)) return false;
+
+    constexpr auto sectionName = "application";
+
+    if (const auto value = parser.GetValue(sectionName, "title"); value.has_value()) title = *value;
+    if (const auto value = parser.GetBoolValue(sectionName, "fullscreen"); value.has_value()) fullscreen = *value;
+    if (const auto value = parser.GetBoolValue(sectionName, "resizable"); value.has_value()) resizable = *value;
+    if (const auto value = parser.GetBoolValue(sectionName, "editMode"); value.has_value()) editMode = *value;
+    if (const auto value = parser.GetBoolValue(sectionName, "maximize"); value.has_value()) maximize = *value;
+
+    graphicsConfig.LoadConfig(filePath);
+    return true;
+}
+
+Application::Application()
+{
+#ifdef NXS_BUILD_DEBUG
+    // mimalloc integration test
+    void* ptr = mi_malloc(64);
+    NXS_ASSERT(ptr != nullptr && mi_usable_size(ptr) >= 64);
+    mi_free(ptr);
+#endif
+}
+
 Application::~Application()
 {
-    auto& logger = Logger::Instance();
+    auto& logger = LogDispatcher::Instance();
     // Shouldn't send out any callback at this point.
-    logger.Disconnect();
     logger.Info(LogApplication, "Shutting down...");
 
-    DestroyImGui();
+    if (ImGui::GetCurrentContext())
+    {
+        DestroyImGui();
+    }
 
     InputManager::Destroy();
     TimerManager::Destroy();
-    TaskManager::Destroy();
 
-    m_currentScene.reset();
-
-    Gizmos::Cleanup();
-
-    PURGE_UNUSED_RESOURCES(TextureManager);
-    PURGE_UNUSED_RESOURCES(MeshManager);
-    m_textureManager.reset();
-    m_meshManager.reset();
+    Gizmos::Destroy();
 
     m_editor.reset();
     m_renderSystem.reset();
+    m_renderInterface.reset();
+    m_sceneManager.reset();
+
+    Engine::Destroy();
 
     //Destroy the window
-    SDL_DestroyWindow(m_window);
+    SDL_Window* sdlWindow = R_CAST<SDL_Window*>(m_window);
+    SDL_DestroyWindow(sdlWindow);
     m_window = nullptr;
 
     SDL_Quit();
@@ -59,26 +97,14 @@ Application::~Application()
 
 bool Application::Init(const ApplicationConfig& info)
 {
+    m_config = info;
     // TaskManager should be initialized before anything.
-    TaskManager::Init();
-    auto& taskManager = TaskManager::Instance();
-
-    Logger::Init(Logger::LogToFile | Logger::LogToStdOut);
-    auto& logger = Logger::Instance();
-    
-    // TODO: Move to another class
-    // Flush the logs every second.
-    taskManager.CreateTask(
-        // Flush action
-        [] { Logger::Instance().Flush(); },
-        // Repeat counts
-        -1,
-        // Delay
-        0,
-        // Task repeat interval
-        1,
-        // Run immediately
-        true);
+    LogDispatcher::Init();
+    auto& logger = LogDispatcher::Instance();
+    logger.AddLoggers({
+        std::make_shared<FileLogger>("debug.log"),
+        std::make_shared<StdOutLogger>()
+    });
 
     //Initialize SDL
     if( SDL_Init( SDL_INIT_VIDEO ) == false )
@@ -96,6 +122,10 @@ bool Application::Init(const ApplicationConfig& info)
     {
     case GraphicsAPI::OpenGL:
         flags |= SDL_WINDOW_OPENGL;
+        if (!SDL_GL_SetAttribute(SDL_GL_FRAMEBUFFER_SRGB_CAPABLE, 1))
+        {
+            LOG_WARNING(LogApplication, std::format("Failed to request an sRGB-capable framebuffer: {}", SDL_GetError()));
+        }
         break;
     case GraphicsAPI::Vulkan:
         flags |= SDL_WINDOW_VULKAN;
@@ -117,70 +147,93 @@ bool Application::Init(const ApplicationConfig& info)
         return false;
     }
 
-    SDL_GetWindowSizeInPixels(m_window, &m_actualSize.x, &m_actualSize.y);
+    SDL_Window* sdlWindow = R_CAST<SDL_Window*>(m_window);
+    SDL_GetWindowSizeInPixels(sdlWindow, &m_actualSize.x, &m_actualSize.y);
     const auto log = std::format("Actual window size width: {} height: {}", m_actualSize.x, m_actualSize.y);
     logger.Info(LogApplication, log);
 
-    m_renderSystem = std::make_unique<RenderSystem>(m_window, graphicsConfig);
-    NXS_ASSERT(m_renderSystem);
+    const auto& engine = Engine::Initialize(m_window, graphicsConfig);
+    m_renderSystem = engine.GetRenderSystem();
+    m_renderInterface = engine.GetRenderingInterface();
+    m_sceneManager = engine.GetSceneManager();
 
     if (info.editMode)
     {
-        m_editor = std::make_unique<Editor>();
+        m_editor = std::make_unique<Editor>(*this);
     }
-
-    m_meshManager = std::make_unique<MeshManager>();
-    m_textureManager = std::make_unique<TextureManager>();
 
     Gizmos::Init(*m_renderSystem);
     InputManager::Init();
     TimerManager::Init();
 
     InitImGui();
+    ScheduleLogFlushTask();
+
+    // Initialize RenderDoc, if available, for graphics debugging and capture.
+    RenderDocCapture::Initialize();
 
     return Init_Internal();
 }
 
 int Application::BeginMainLoop()
 {
-    m_timer = TimerManager::Instance().GetTimer();
+    m_timer = TimerManager::Instance().CreateTimer();
 
     //The event data
     SDL_Event e;
     SDL_zero(e);
 
+    const auto& engine = Engine::Instance();
+
     auto& inputManager = InputManager::Instance();
     auto& timerManager = TimerManager::Instance();
-    auto& taskManager = TaskManager::Instance();
+    const auto taskScheduler = engine.GetTaskScheduler();
 
-    while(!m_quit)
+    // Main loop.
+    m_quit = false;
+    while(true)
     {
+        ZoneScopedN("MainLoop");
         timerManager.Tick();
         m_deltaTime = m_timer->GetDeltaTime();
 
         PollEvents(e);
 
-        Update();
-        taskManager.Update();
+        if (m_quit) break;
 
-        // Update input
-        inputManager.Update();
+        {
+            ZoneScopedN("Update");
+            taskScheduler->PreUpdate();
 
-        if (m_editor) m_editor->Update();
+            // Update input
+            inputManager.Update();
 
-        m_renderSystem->BeginDraw();
-        BeginDrawUI();
+            Update();
+            taskScheduler->Update();
 
-        // Render UIs
-        DrawUI();
-        if (m_editor) m_editor->Draw(*m_renderSystem);
+            if (m_editor) m_editor->Update();
+            taskScheduler->PostUpdate();
+            taskScheduler->TransferPendingTasks();
+        }
 
-        // Render the scene
-        Render(*m_renderSystem);
-        m_renderSystem->Draw();
+        {
+            ZoneScopedN("Render");
+            m_renderSystem->BeginDraw();
+            Gizmos::Clear();
 
-        EndDrawUI();
-        m_renderSystem->EndDraw();
+            // Render the scene
+            Render(*m_renderSystem);
+            taskScheduler->PostRender();
+
+            BeginDrawUI();
+
+            // Render UIs
+            DrawUI();
+            if (m_editor) m_editor->Draw(*m_renderSystem);
+
+            EndDrawUI();
+            m_renderSystem->EndDraw();
+        }
     }
     return 0;
 }
@@ -192,11 +245,7 @@ void Application::RequestQuit()
 
     LOG_INFO(LogApplication, "RequestQuit");
     m_quit = true;
-}
-
-bool Application::IsQuitRequested() const
-{
-    return m_quit;
+    Engine::BeginShutdown();
 }
 
 WindowContext Application::GetWindowContext() const
@@ -204,29 +253,21 @@ WindowContext Application::GetWindowContext() const
     return m_window;
 }
 
-Ref<Scene> Application::ChangeScene(const Ref<Scene>& scene)
-{
-    return m_currentScene = scene;
-}
-
-Ref<Scene> Application::GetCurrentScene() const
-{
-    return m_currentScene;
-}
-
 void Application::Update()
 {
-    if (m_currentScene)
+    ZoneScopedN("Application_Update");
+    if (m_sceneManager)
     {
-        m_currentScene->Update(GetDeltaTime());
+        m_sceneManager->Update(GetDeltaTime());
     }
 }
 
 void Application::Render(RenderSystem& renderSystem)
 {
-    if (m_currentScene)
+    ZoneScopedN("Application_Render");
+    if (m_sceneManager)
     {
-        m_currentScene->Render(renderSystem);
+        m_sceneManager->Render(renderSystem);
     }
 }
 
@@ -257,8 +298,9 @@ void Application::OnEvent(const SDL_Event& e)
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_RESIZED:
         {
-            SDL_GetWindowSize(m_window, &m_screenSize.x, &m_screenSize.y);
-            SDL_GetWindowSizeInPixels(m_window, &m_actualSize.x, &m_actualSize.y);
+            SDL_Window* sdlWindow = R_CAST<SDL_Window*>(m_window);
+            SDL_GetWindowSize(sdlWindow, &m_screenSize.x, &m_screenSize.y);
+            SDL_GetWindowSizeInPixels(sdlWindow, &m_actualSize.x, &m_actualSize.y);
             OnResize(m_screenSize, m_actualSize);
         }
         break;
@@ -292,13 +334,13 @@ void Application::OnKeyUp(const SDL_Keycode key)
     InputManager::Instance().OnKeyUp(key);
 }
 
-void Application::OnMouseDown(const int32 buttonId, const float x, const float y)
+void Application::OnMouseDown(const int32_t buttonId, const float x, const float y)
 {
     if (ImGui::GetIO().WantCaptureMouse) return;
     InputManager::Instance().OnMouseDown(buttonId, x, y);
 }
 
-void Application::OnMouseUp(const int32 buttonId, const float x, const float y)
+void Application::OnMouseUp(const int32_t buttonId, const float x, const float y)
 {
     if (ImGui::GetIO().WantCaptureMouse) return;
     InputManager::Instance().OnMouseUp(buttonId, x, y);
@@ -361,10 +403,11 @@ void Application::InitImGui() const
     style.Colors[ImGuiCol_TitleBgActive].w = 0.85f; // Active title bar
     style.Colors[ImGuiCol_TitleBgCollapsed].w =.7f; // Collapsed title bar
 
-    if (const auto api = RenderingInterface::Instance().GetAPI(); api == GraphicsAPI::OpenGL)
+    if (const auto api = m_renderInterface->GetConfig().api; api == GraphicsAPI::OpenGL)
     {
         // Setup Platform/Renderer backends
-        ImGui_ImplSDL3_InitForOpenGL(m_window, m_renderSystem->GetRenderContext().gl_context);
+        SDL_Window* sdlWindow = R_CAST<SDL_Window*>(m_window);
+        ImGui_ImplSDL3_InitForOpenGL(sdlWindow, m_renderSystem->GetRenderContext().nativeContext);
         ImGui_ImplOpenGL3_Init(nullptr); // Match your core profile version
     }
     else
@@ -377,10 +420,11 @@ void Application::InitImGui() const
     ImPlot::CreateContext();
 }
 
-// ReSharper disable once CppMemberFunctionMayBeStatic
-void Application::BeginDrawUI()
+void Application::BeginDrawUI() const
 {
-    if (const auto api = RenderingInterface::Instance().GetAPI(); api == GraphicsAPI::OpenGL)
+    ZoneScopedN("BeginDrawUI");
+    m_renderInterface->SetFramebufferSRGB(false);
+    if (const auto api = m_renderInterface->GetConfig().api; api == GraphicsAPI::OpenGL)
     {
         ImGui_ImplOpenGL3_NewFrame();
     }
@@ -395,11 +439,12 @@ void Application::BeginDrawUI()
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 }
 
-void Application::EndDrawUI()
+void Application::EndDrawUI() const
 {
+    ZoneScopedN("EndDrawUI");
     ImGui::Render();
 
-    if (const auto api = RenderingInterface::Instance().GetAPI(); api == GraphicsAPI::OpenGL)
+    if (const auto api = m_renderInterface->GetConfig().api; api == GraphicsAPI::OpenGL)
     {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
     }
@@ -424,11 +469,23 @@ void Application::DestroyImGui()
 {
     ImPlot::DestroyContext();
 
-    if (const auto api = RenderingInterface::Instance().GetAPI(); api == GraphicsAPI::OpenGL)
+    if (const auto api = m_renderInterface->GetConfig().api; api == GraphicsAPI::OpenGL)
     {
         ImGui_ImplOpenGL3_Shutdown();
     }
 
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+}
+
+void Application::ScheduleLogFlushTask()
+{
+    const double intervalSeconds = 1.0; // Flush logs every 1 second
+    const auto task = std::make_shared<IntervalTask>(intervalSeconds, [&] {
+        LogDispatcher::Instance().Flush();
+        return true;
+    });
+    auto taskScheduler = Engine::Instance().GetTaskScheduler();
+    NXS_ASSERT_MSG(taskScheduler != nullptr, "TaskScheduler is not initialized");
+    m_flushTask = taskScheduler->ScheduleTask(task);
 }

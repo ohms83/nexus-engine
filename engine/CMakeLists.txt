@@ -1,117 +1,109 @@
 # Use cmake_path to get the absolute path
 get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
-set(ENGINE_PUBLIC_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
+set(ENGINE_MODULE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/modules)
 set(ENGINE_INSTALL_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
-set(ENGINE_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(ENGINE_3RD_PARTY_DIR ${CMAKE_CURRENT_SOURCE_DIR}/3rdparty)
 
 set(TOOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/tools)
 
-set(ENGINE_SOURCES)
-set(ENGINE_HEADERS)
+# Third-party sources used by the engine modules.
+set(IMGUI_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/imgui" CACHE PATH "Path to Dear ImGui source root")
+set(IMPLOT_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/implot" CACHE PATH "Path to ImPlot source root")
+set(XXHASH_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/xxHash" CACHE PATH "Path to xxHash source root")
+set(STB_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/stb" CACHE PATH "Path to stb_image source root")
+set(MIMALLOC_SOURCE_DIR ${ENGINE_3RD_PARTY_DIR}/mimalloc)
+
+option(NXS_ENABLE_TRACY_GPU_PROFILING "Enable Tracy OpenGL GPU timer-query profiling" OFF)
 
 add_subdirectory(3rdparty EXCLUDE_FROM_ALL)
 
-# Dear-Imgui
-set(IMGUI_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/imgui" CACHE PATH "Path to Dear ImGui source root")
-
-# Core ImGui sources
-list(APPEND ENGINE_SOURCES
-    "${IMGUI_SOURCE_DIR}/imgui.cpp"
-    "${IMGUI_SOURCE_DIR}/imgui_draw.cpp"
-    "${IMGUI_SOURCE_DIR}/imgui_widgets.cpp"
-    "${IMGUI_SOURCE_DIR}/imgui_tables.cpp"
-    "${IMGUI_SOURCE_DIR}/imgui_demo.cpp" # Include this for demo window, useful for testing
-)
-# ImGui backends for SDL3 and OpenGL3
-list(APPEND ENGINE_SOURCES
-    "${IMGUI_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
-    "${IMGUI_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp"
-)
-
-# ImPlot
-set(IMPLOT_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/implot" CACHE PATH "Path to ImPlot source root")
-list(APPEND ENGINE_SOURCES
-    "${IMPLOT_SOURCE_DIR}/implot.cpp"
-    "${IMPLOT_SOURCE_DIR}/implot_demo.cpp"
-    "${IMPLOT_SOURCE_DIR}/implot_items.cpp"
-)
-list(APPEND ENGINE_HEADERS
-    "${IMPLOT_SOURCE_DIR}/implot.h"
-    "${IMPLOT_SOURCE_DIR}/implot_internal.h"
-)
-
-# xxHash
-set(XXHASH_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/xxHash" CACHE PATH "Path to xxHash source root")
-list(APPEND ENGINE_HEADERS
-    "${XXHASH_SOURCE_DIR}/xxhash.h"
-)
-
-# stb_image
-set(STB_SOURCE_DIR "${ENGINE_3RD_PARTY_DIR}/stb" CACHE PATH "Path to stb_image source root")
-list(APPEND ENGINE_HEADERS
-    "${STB_SOURCE_DIR}/stb_image.h"
-)
-list(APPEND ENGINE_SOURCES
-    "${STB_SOURCE_DIR}/stb_image.cpp"
-)
-
-include(src/CMakeLists.txt)
-include(include/CMakeLists.txt)
-
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
-
-add_library(nexus-engine
-    ${ENGINE_SOURCES}
-    ${ENGINE_HEADERS}
-)
-
-# Auto generate source files
-#add_custom_command(
-#    TARGET nexus-engine
-#    PRE_BUILD
-#    COMMAND ${Python3_EXECUTABLE} ${TOOLS_DIR}/header_tool.py
-#    COMMENT "Generating header files..."
-#)
-
-target_include_directories(nexus-engine
-    PUBLIC ${ENGINE_INCLUDE_DIR}
-    PRIVATE ${ENGINE_INCLUDE_DIR}/nexus
-
-    # 3rd parties
-    PUBLIC ${ENGINE_3RD_PARTY_DIR}/SDL/include
-    PUBLIC ${ENGINE_3RD_PARTY_DIR}/glad/include
-    # Dear-Imgui
-    PUBLIC "${IMGUI_SOURCE_DIR}"
-    PUBLIC "${IMGUI_SOURCE_DIR}/backends"
-    # ImPlot
-    PUBLIC "${IMPLOT_SOURCE_DIR}"
-    # xxHash
-    PRIVATE "${XXHASH_SOURCE_DIR}"
-    # stb_image
-    PRIVATE "${STB_SOURCE_DIR}"
-)
-
-target_link_libraries(nexus-engine
-    PRIVATE SDL3::SDL3
-    PRIVATE glad
-    PUBLIC  EnTT
-)
-
 find_package(OpenGL REQUIRED)
-# Link OpenGL library
-target_link_libraries(nexus-engine PRIVATE
-    OpenGL::GL
+
+function(nexus_target_defaults TARGET_NAME)
+    target_include_directories(${TARGET_NAME}
+        PUBLIC ${ENGINE_INCLUDE_DIR}
+        PRIVATE ${ENGINE_INCLUDE_DIR}/nexus
+        PUBLIC ${ENGINE_3RD_PARTY_DIR}
+        PUBLIC ${ENGINE_3RD_PARTY_DIR}/SDL/include
+        PUBLIC ${ENGINE_3RD_PARTY_DIR}/glad/include
+        PRIVATE ${ENGINE_3RD_PARTY_DIR}/rapidjson/include
+        PUBLIC "${IMGUI_SOURCE_DIR}"
+        PUBLIC "${IMGUI_SOURCE_DIR}/backends"
+        PUBLIC "${IMPLOT_SOURCE_DIR}"
+        PRIVATE "${XXHASH_SOURCE_DIR}"
+        PRIVATE "${STB_SOURCE_DIR}"
+    )
+    # Link a single INTERFACE target that provides common compile definitions
+    # and include directories to all engine targets.
+    target_link_libraries(${TARGET_NAME} PUBLIC nexus-config)
+    # Treat nonportable system include path warnings as errors for Clang for engine targets only
+    target_compile_options(${TARGET_NAME} PRIVATE $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Werror=nonportable-system-include-path>)
+    # Platform-specific defines are provided by the nexus-config INTERFACE target.
+endfunction()
+
+# Shared compile definitions / include dirs for all engine modules.
+add_library(nexus-config INTERFACE)
+target_compile_definitions(nexus-config INTERFACE
+    NXS_PROJECT_PATH="${PROJECT_ROOT}"
+    NXS_ASSETS_DIR="${PROJECT_ROOT}/assets"
+    NXS_ENGINE_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+    NXS_GENERATED_ASSETS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/gen"
+    $<$<CONFIG:Debug>:NXS_BUILD_DEBUG>
+    $<$<CONFIG:RelWithDebInfo>:NXS_BUILD_RELWITHDEBINFO>
+    $<$<CONFIG:Release>:NXS_BUILD_RELEASE>
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_ENABLE>
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_DELAYED_INIT>
+    $<$<BOOL:${NXS_ENABLE_TRACY_GPU_PROFILING}>:NXS_TRACY_GPU_PROFILING>
+)
+target_include_directories(nexus-config INTERFACE
+    ${ENGINE_INCLUDE_DIR}
+    ${ENGINE_3RD_PARTY_DIR}
+)
+ 
+if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_compile_definitions(nexus-config INTERFACE NXS_PLATFORM_WINDOWS)
+endif()
+
+add_subdirectory(modules)
+add_subdirectory(plugins)
+
+file(GLOB_RECURSE ENGINE_EDITOR_MODULE_SOURCES CONFIGURE_DEPENDS src/editor/*.cpp)
+add_library(nexus-editor-module STATIC ${ENGINE_EDITOR_MODULE_SOURCES})
+nexus_target_defaults(nexus-editor-module)
+target_link_libraries(nexus-editor-module
+    PUBLIC nexus-scene
+    PUBLIC nexus-3rdparty
+    PRIVATE assimp::assimp
 )
 
-# Define IMGUI_IMPL_OPENGL_LOADER_GLAD for OpenGL3 backend to use glad
-target_compile_definitions(nexus-engine
-    PUBLIC IMGUI_IMPL_OPENGL_LOADER_GLAD
-    PUBLIC NXS_PROJECT_PATH="${PROJECT_ROOT}"
-    PUBLIC NXS_ASSETS_DIR="${PROJECT_ROOT}/assets"
+add_library(nexus-engine STATIC
+    src/Engine.cpp
+    src/Application.cpp
 )
+nexus_target_defaults(nexus-engine)
+target_link_libraries(nexus-engine
+    PUBLIC nexus-editor-module
+    PUBLIC nexus-math
+    PUBLIC nexus-core
+    PUBLIC nexus-container
+    PUBLIC nexus-io
+    PUBLIC nexus-geom
+    PUBLIC nexus-graphics
+    PUBLIC nexus-serialize
+    PUBLIC nexus-scene
+    PUBLIC nexus-3rdparty
+)
+
+message("CMAKE_SYSTEM_NAME=${CMAKE_SYSTEM_NAME}")
+
+if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_link_libraries(nexus-engine PRIVATE ws2_32)
+    target_compile_definitions(nexus-engine PUBLIC NXS_PLATFORM_WINDOWS)
+endif()
 
 install(TARGETS nexus-engine
     LIBRARY DESTINATION lib)

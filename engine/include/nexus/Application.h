@@ -4,30 +4,33 @@
 
 #pragma once
 
-#include "NxsDefine.h"
-#include <SDL3/SDL.h>
+#include "nexus/NxsDefine.h"
+#include "ApplicationContext.h"
 
 #include <concepts>
 #include <string>
 #include <cassert>
 #include <filesystem>
 
-#include <nexus/graphics/RenderSystem.h>
 #include <glm/glm.hpp>
 
-#include "time/Timer.h"
-#include "editor/Editor.h"
-#include "resource/Mesh.h"
-#include "resource/Texture.h"
-#include "scene/Scene.h"
+#include "nexus/time/Timer.h"
+#include "nexus/graphics/Mesh.h"
+#include "nexus/graphics/Texture.h"
+#include "nexus/graphics/RenderSystem.h"
+#include "nexus/scene/SceneManager.h"
 
 #define PURGE_UNUSED_RESOURCES(Manager) do { \
     LOG_INFO(LogResource, "Purge unused resources. Class="#Manager); \
     Get##Manager().PurgeUnused(); \
 } while(0);
 
+DECLARE_LOG_EXTERN(Application);
+
 NXS_NAMESPACE
 {
+    class Editor;
+
     struct ApplicationConfig
     {
         std::string title;
@@ -36,28 +39,37 @@ NXS_NAMESPACE
         bool resizable = false;
         bool editMode = true;
         bool maximize = true;
-        int32 quitKey = SDLK_ESCAPE;
+        int32_t quitKey = SDLK_ESCAPE;
+
+        bool LoadConfig(const std::string& filePath);
     };
-    
+
     class Application
     {
     public:
-        Application() = default;
+        Application();
         virtual ~Application();
 
         bool Init(const ApplicationConfig& info);
         int BeginMainLoop();
 
         void RequestQuit();
-        NODISCARD bool IsQuitRequested() const;
+
+        NODISCARD const ApplicationConfig& GetAppConfig() const { return m_config; }
 
         NODISCARD WindowContext GetWindowContext() const;
 
         NODISCARD RenderSystem& GetRenderSystem() const
         {
-            assert(m_renderSystem);
+            NXS_ASSERT(m_renderSystem);
             // ReSharper disable once CppDFANullDereference
             return *m_renderSystem;
+        }
+
+        NODISCARD SceneManager& GetSceneManager() const
+        {
+            NXS_ASSERT(m_sceneManager);
+            return *m_sceneManager;
         }
 
         /**
@@ -92,21 +104,6 @@ NXS_NAMESPACE
             return m_deltaTime;
         }
 
-        NODISCARD MeshManager& GetMeshManager() const
-        {
-            NXS_ASSERT(m_meshManager);
-            return *m_meshManager.get();
-        }
-
-        NODISCARD TextureManager& GetTextureManager() const
-        {
-            NXS_ASSERT(m_textureManager);
-            return *m_textureManager.get();
-        }
-
-        MAYBE_UNUSED Ref<Scene> ChangeScene(const Ref<Scene>& scene);
-        NODISCARD Ref<Scene> GetCurrentScene() const;
-
         NODISCARD std::string GetAssetPath(const std::string& path) const
         {
             return (std::filesystem::path(GetBaseAssetPath()) / path).string();
@@ -122,8 +119,8 @@ NXS_NAMESPACE
         virtual void OnFocusGain();
         virtual void OnKeyDown(SDL_Keycode key);
         virtual void OnKeyUp(SDL_Keycode key);
-        virtual void OnMouseDown(int32 buttonId, float x, float y);
-        virtual void OnMouseUp(int32 buttonId, float x, float y);
+        virtual void OnMouseDown(int32_t buttonId, float x, float y);
+        virtual void OnMouseUp(int32_t buttonId, float x, float y);
         virtual void OnMouseMove(float x, float y);
         virtual void OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize);
 
@@ -135,27 +132,30 @@ NXS_NAMESPACE
 
     private:
         void InitImGui() const;
-        void BeginDrawUI();
-        void EndDrawUI();
+        void BeginDrawUI() const;
+        void EndDrawUI() const;
         void DestroyImGui();
+        void ScheduleLogFlushTask();
 
     protected:
         WindowContext m_window = nullptr;
         glm::ivec2 m_screenSize = glm::ivec2(1280, 960);
         glm::ivec2 m_actualSize = glm::ivec2(1280, 960);
         SDL_Keycode m_escapeKey = SDLK_ESCAPE;
+        Ptr<Editor> m_editor;
 
     private:
+        ApplicationConfig m_config {};
         bool m_quit = false;
-        Ptr<RenderSystem> m_renderSystem;
-        Ptr<Editor> m_editor;
+        Ref<RenderSystem> m_renderSystem;
+        Ref<RenderingInterface> m_renderInterface;
 
         Ref<Timer> m_timer;
         float m_deltaTime = 0.0f;
 
-        Ptr<MeshManager> m_meshManager;
-        Ptr<TextureManager> m_textureManager;
-        Ref<Scene> m_currentScene;
+        Ref<SceneManager> m_sceneManager;
+        /// @brief Task ID for the scheduled task to flush logs automatically. This is used to ensure that logs are flushed at regular intervals during the application's runtime.
+        TaskID m_flushTask{};
     };
 
     template<typename T>
@@ -163,7 +163,10 @@ NXS_NAMESPACE
     int RunApplication(const ApplicationConfig& initInfo)
     {
         T application = T();
-        application.Init(initInfo);
+        if (!application.Init(initInfo)) {
+            LOG_ERROR(LogApplication, "Failed to initialize application!");
+            return -1;
+        }
         return application.BeginMainLoop();
     }
 }

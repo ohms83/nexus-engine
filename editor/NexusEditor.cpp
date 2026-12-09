@@ -4,204 +4,300 @@
 
 #include "NexusEditor.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+#endif
+
+#include <filesystem>
 #include <sstream>
+
+#include "nexus/Engine.h"
+#include "nexus/graphics/Model.h"
+#include "nexus/graphics/GpuResourceFactory.h"
+#include "nexus/editor/widget/PropertyWindow.h"
+
+#include "utils/CameraUtils.h"
+
+#define LOAD_ASYNC 1
 
 DEFINE_LOG(NexusEditor);
 
-static float cameraSpeed = 2.0f;
+static nxs::Identifier selectedNode = NXS_INVALID_ID;
 
-static const std::string texturePaths[] = {
-    "textures/Wood/Wood052_1K-JPG_Color.jpg",
-    "textures/Crate/Wood_Crate_001_basecolor.jpg",
-};
+#ifdef _WIN32
+namespace
+{
+    DWORD FindProcessIdByName(const wchar_t* processName)
+    {
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE) return 0;
 
-static constexpr auto vertexShaderPath = "shader/forward_ligthing.vs";
-static constexpr auto fragmentShaderPath = "shader/forward_ligthing.fs";
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        if (Process32FirstW(snapshot, &entry))
+        {
+            do
+            {
+                if (_wcsicmp(entry.szExeFile, processName) == 0)
+                {
+                    CloseHandle(snapshot);
+                    return entry.th32ProcessID;
+                }
+            } while (Process32NextW(snapshot, &entry));
+        }
+
+        CloseHandle(snapshot);
+        return 0;
+    }
+
+    void BringProcessWindowToFront(DWORD processId)
+    {
+        struct WindowSearchContext
+        {
+            DWORD processId;
+            HWND window;
+        } context { processId, nullptr };
+
+        EnumWindows(
+            [](HWND window, LPARAM data) -> BOOL
+            {
+                auto& context = *R_CAST<WindowSearchContext*>(data);
+                if (!IsWindowVisible(window)) return TRUE;
+
+                DWORD windowProcessId = 0;
+                GetWindowThreadProcessId(window, &windowProcessId);
+                if (windowProcessId != context.processId) return TRUE;
+
+                if (GetWindow(window, GW_OWNER) == nullptr)
+                {
+                    context.window = window;
+                    return FALSE;
+                }
+                return TRUE;
+            },
+            R_CAST<LPARAM>(&context));
+
+        if (context.window)
+        {
+            if (IsIconic(context.window))
+            {
+                ShowWindow(context.window, SW_RESTORE);
+            }
+            SetForegroundWindow(context.window);
+        }
+    }
+}
+#endif
 
 static void InitLight(nxs::Scene& scene)
 {
-    scene.SetAmbient({0.2, 0.2, 0.2});
+    scene.Ambient() = {0.05, 0.05, 0.05};
 
     {
-        auto node = scene.CreateNode<nxs::SceneNode>("Directional Light");
-        node->AddComponent<nxs::DirectLightComponent>(nxs::DirectLightComponent {
-            {
-                nxs::COLOR3F_GREY,
-            },
-            glm::vec3(-1, -1, 0),
-        });
+        auto light = scene.EmplaceChild<nxs::DirectionalLight>("Direct Light 1");
+        light->Properties().color =  {4, 4, 4};
+        light->Direction() = {10, -10, 0};
     }
-
     {
-        auto node = scene.CreateNode<nxs::SceneNode>("Point Light 01");
-        node->AddComponent<nxs::PointLightComponent>(nxs::PointLightComponent {
-            {
-                nxs::COLOR3F_YELLOW,
-                nxs::COLOR3F_YELLOW,
-                nxs::COLOR3F_YELLOW,
-                10.f
-            },
-            glm::vec3(5, 5, 0),
-            2.0f,
-            0.5f,
-            0.05f,
-        });
+        auto light = scene.EmplaceChild<nxs::PointLight>("Red Light");
+        light->SetPosition({-50, 50, 0});
+
+        auto& pointLight = light->PointLightProperties();
+        pointLight.constant = 0.01f;
+        pointLight.linear = 0.0005f;
+        pointLight.quadratic = 0.00001f;
+
+        auto& properties = light->Properties();
+        properties.color = {0.5f, 0, 0};
+        properties.cutoffRange = 500.f;
     }
-
     {
-        auto node = scene.CreateNode<nxs::SceneNode>("Point Light 02");
-        node->AddComponent<nxs::PointLightComponent>(nxs::PointLightComponent {
-            {
-                nxs::COLOR3F_BLUE,
-                nxs::COLOR3F_BLUE,
-                nxs::COLOR3F_BLUE,
-                10.f
-            },
-            glm::vec3(-5, 5, 0),
-            2.0f,
-            0.5f,
-            0.05f,
-        });
+        auto light = scene.EmplaceChild<nxs::PointLight>("Green Light");
+        light->SetPosition({-800, 50, 0});
+
+        auto& pointLight = light->PointLightProperties();
+        pointLight.constant = 0.01f;
+        pointLight.linear = 0.0005f;
+        pointLight.quadratic = 0.00001f;
+
+        auto& properties = light->Properties();
+        properties.color = {0, 0.5f, 0};
+        properties.cutoffRange = 500.f;
     }
 }
 
 int main()
 {
-    constexpr auto vsync = true;
-    constexpr auto fullscreen = false;
-    constexpr auto resizeable = true;;
-    constexpr auto editMode = true;
-    constexpr auto maximize = true;
-    constexpr nxs::GraphicsConfig graphicsConfig {
-        nxs::GraphicsAPI::OpenGL,
-        1280, 960,
-        vsync,
-    };
-    return nxs::RunApplication<NexusEditor>({
-        "Nexus Engine",
-        graphicsConfig,
-        fullscreen,
-        resizeable,
-        editMode,
-        maximize,
-    });
+    const std::filesystem::path configFile = std::filesystem::path(NXS_ASSETS_DIR) / "config/editorConfig.ini";
+
+    nxs::ApplicationConfig config;
+    config.LoadConfig(configFile.string());
+    return nxs::RunApplication<NexusEditor>(config);
 }
 
-NexusEditor::~NexusEditor() = default;
+NexusEditor::~NexusEditor()
+{
+}
+
+void NexusEditor::InitModel()
+{
+    const auto engine = nxs::Engine::Instance();
+    const auto taskScheduler = engine.GetTaskScheduler();
+    const auto resourceManager = engine.GetResourceManager();
+    const auto assetPath = GetAssetPath("meshes/sponza/sponza.obj");
+#if LOAD_ASYNC
+    auto loadResult = resourceManager->GetResourceAsync(typeid(nxs::Model), assetPath, *taskScheduler);
+    auto waitingTask = std::make_shared<nxs::RepeatTask>(-1, [this, loadResult]() {
+        const auto status = loadResult->status.load();
+        if (status == nxs::IResourceLoader::LoadResult::Status::Ready)
+        {
+            LOG_INFO(LogTemp, std::format("Finished loading model {}", loadResult->path));
+
+            auto scene = nxs::Engine::Instance().GetSceneManager()->GetCurrentScene();
+            auto model = PTR_CAST<nxs::Model>(loadResult->resource);
+            if (!model)
+            {
+                LOG_ERROR(LogTemp, std::format("Error loading model {}", loadResult->path));
+                return false;
+            }
+
+            auto filename = std::filesystem::path(model->GetPath()).filename();
+            auto modelNode = scene->EmplaceChild<nxs::ModelNode>(filename.string());
+            NXS_ASSERT(PTR_CAST<nxs::SceneNode>(modelNode));
+            modelNode->SetModel(model);
+            scene->RefreshPartition();
+            return false;
+        }
+        else if (status == nxs::IResourceLoader::LoadResult::Status::Failed)
+        {
+            LOG_INFO(LogTemp, std::format("Error loading model {}!!", loadResult->path));
+            return false;
+        }
+        return true;
+    });
+    taskScheduler->ScheduleTask(
+        waitingTask,
+        nxs::TaskScheduler::UpdatePhase::PreUpdate, 
+        nxs::TaskScheduler::TaskQueue::MainThread);
+#else
+    auto scene = nxs::Engine::Instance().GetSceneManager()->GetCurrentScene();
+    auto model = resourceManager->Get<nxs::Model>(assetPath);
+    auto filename = std::filesystem::path(model->GetPath()).filename();
+    auto modelNode = scene->EmplaceChild<nxs::ModelNode>(filename.string());
+    NXS_ASSERT(PTR_CAST<nxs::SceneNode>(modelNode));
+    modelNode->SetModel(model);
+    scene->RefreshPartition();
+#endif
+}
 
 bool NexusEditor::Init_Internal()
 {
-    Application::Init_Internal();
+    Base::Init_Internal();
+
+    auto& engine = nxs::Engine::Instance();
 
     auto& renderSystem = GetRenderSystem();
-    renderSystem.SetClearColor(0x303030ff);
+    renderSystem.GetRenderInterface()->SetClearColor(0x303030ff);
 
-    auto scene = ChangeScene(std::make_shared<nxs::Scene>());
-    scene->SetRenderer(std::make_unique<nxs::BasicSceneRenderer>());
+    auto sceneManager = engine.GetSceneManager();
+    auto scene = sceneManager->EmplaceAndChange<nxs::Scene>("Editor Scene");
+    scene->SetPartition(nxs::NewRef<nxs::Quadtree>(
+        10, 50,
+        nxs::Box {
+            glm::vec3(0), glm::vec3(2000.f)
+        }
+    ));
 
-    m_camera = scene->CreateNode<nxs::Camera>("Camera Node");
-    m_camera->SetPosition({0, 5, 5});
-    m_camera->LookAt({0, 0, 0}, {0, 1, 0});
-    m_camera->AddComponent<nxs::MoveComponent>(nxs::MoveComponent {
-        glm::vec3(0, 0, 0),
-        10
-    });
-
-    auto& renderInterface = renderSystem.GetRenderInterface();
-
-    std::fstream vertexShader(GetAssetPath(vertexShaderPath), std::ios::in);
-    std::fstream fragmentShader(GetAssetPath(fragmentShaderPath), std::ios::in);
-    if (vertexShader.bad() || fragmentShader.bad())
-    {
-        LOG_FATAL(LogNexusEditor,
-            std::format("Failed to load shaders! VS={} FS={}", vertexShaderPath, fragmentShaderPath));
-    }
-    std::stringstream vertexShaderStream;
-    std::stringstream fragmentShaderStream;
-
-    vertexShaderStream << vertexShader.rdbuf();
-    fragmentShaderStream << fragmentShader.rdbuf();
-
-    m_shader.reset(renderInterface.CreateShader());
-    m_shader->BeginCompile()
-        .AddSource(vertexShaderStream.str(), nxs::Shader::Type::Vertex)
-        .AddSource(fragmentShaderStream.str(), nxs::Shader::Type::Fragment)
-    .Compile();
-
-    {
-        const auto texturePath = GetAssetPath(texturePaths[0]);
-        auto texture = GetTextureManager().Get(texturePath);
-        texture->SetWrapMode(nxs::TextureWrapMode::Clamp, nxs::TextureWrapMode::Clamp);
-        texture->SetFiltering(nxs::TextureFilterMode::Linear, nxs::TextureFilterMode::Linear);
-        texture->AllocateGpuResource(renderInterface);
-
-        auto mesh = GetMeshManager().GetStaticMesh(nxs::Mesh::PlaneMesh);
-        auto node = scene->CreateNode<nxs::SceneNode>("Plane Node");
-        nxs::RenderComponent renderComponent = {
-            mesh->GetVertexBuffer(),
-            mesh->GetIndexBuffer(),
-            m_shader.get()
-        };
-        node->AddComponent<nxs::DiffuseMapComponent>(nxs::DiffuseMapComponent {
-            {texture->GetProxy()}
-        });
-        node->AddComponent<nxs::RenderComponent>(renderComponent);
-        node->AddComponent<nxs::TransformComponent>(nxs::TransformComponent {
-            glm::vec3(0, 0, 0),
-            glm::quat(1, 0, 0, 0),
-            glm::vec3(5, 5, 5),
-        });
-    }
-
-    {
-        const auto texturePath = GetAssetPath(texturePaths[1]);
-        auto texture = GetTextureManager().Get(texturePath);
-        texture->SetWrapMode(nxs::TextureWrapMode::Clamp, nxs::TextureWrapMode::Clamp);
-        texture->SetFiltering(nxs::TextureFilterMode::Linear, nxs::TextureFilterMode::Linear);
-        texture->AllocateGpuResource(renderInterface);
-
-        auto mesh = GetMeshManager().GetStaticMesh(nxs::Mesh::CubeMesh);
-        auto node = scene->CreateNode<nxs::SceneNode>("Cube Node");
-        nxs::RenderComponent renderComponent = {
-            mesh->GetVertexBuffer(),
-            mesh->GetIndexBuffer(),
-            m_shader.get()
-        };
-        node->AddComponent<nxs::DiffuseMapComponent>(nxs::DiffuseMapComponent {
-            {texture->GetProxy()}
-        });
-        node->AddComponent<nxs::RenderComponent>(renderComponent);
-        node->AddComponent<nxs::TransformComponent>(nxs::TransformComponent {
-            {0, 1, 0},
-            glm::quat(1, 0, 0, 0),
-            {1, 1, 1}
-        });
-        node->AddComponent<nxs::RotationComponent>(nxs::RotationComponent {
-            glm::normalize(glm::sphericalRand<float>(1)),
-            90.f
-        });
-    }
-
+    InitModel();
     InitLight(*scene);
 
-    auto& inputManager = nxs::InputManager::Instance();
-    nxs::KeyInputMap axisInput = {
-        {
-            {SDLK_W, nxs::KeyInputMap::AxisMinusZ},
-            {SDLK_S, nxs::KeyInputMap::AxisPlusZ},
-            {SDLK_A, nxs::KeyInputMap::AxisMinusX},
-            {SDLK_D, nxs::KeyInputMap::AxisPlusX},
-            {SDLK_Q, nxs::KeyInputMap::AxisMinusY},
-            {SDLK_E, nxs::KeyInputMap::AxisPlusY},
-        }
-    };
-    nxs::MouseAxisMapping axisMapping = {
-        true,
-        SDL_BUTTON_RIGHT,
-        {5, 5}
-    };
-    inputManager.RegisterAxisInputMap("movement", axisInput);
-    inputManager.RegisterMouseAxisInputMap("camera_turn", axisMapping);
+    m_camera = nxs::editor::CameraUtils::InitCamera(*scene);
+
+    m_sceneGraphWidget = std::make_shared<nxs::SceneGraphWidget>(*sceneManager);
+    m_propertyWindow = std::make_shared<nxs::PropertyWindow>(*sceneManager);
+
+    const auto windowMenuName = "Window";
+    auto& menu = m_editor->GetMenu();
+
+    menu.AddMenuItem(windowMenuName,
+        std::make_shared<nxs::WidgetMenuItem> (
+            0,
+            "Scene Graph",
+            "",
+            "",
+            m_sceneGraphWidget,
+            CAST<nxs::IWidgetOwner&>(*m_editor.get())
+        )
+    );
+    menu.AddMenuItem(windowMenuName,
+        std::make_shared<nxs::WidgetMenuItem> (
+            0,
+            "Property Window",
+            "",
+            "",
+            m_propertyWindow,
+            CAST<nxs::IWidgetOwner&>(*m_editor.get())
+        )
+    );
+
+    const std::string toolsMenuName = "Tools";
+    menu.AddMenuItem(toolsMenuName,
+        nxs::NewRef<nxs::TriggerMenuItem> (
+            1,
+            "Tracy Profiler",
+            "Open Tracy profiler tool to capture the profile data.",
+            "",
+            []() {
+                const std::filesystem::path profilerPath(NXS_TRACY_PROFILER);
+                if (!std::filesystem::exists(profilerPath))
+                {
+                    LOG_ERROR(LogNexusEditor, std::format(
+                        "Tracy Profiler executable not found: {}",
+                        profilerPath.string()));
+                    return;
+                }
+#ifdef _WIN32
+                if (const DWORD processId = FindProcessIdByName(L"tracy-profiler.exe"))
+                {
+                    BringProcessWindowToFront(processId);
+                    return;
+                }
+
+                const HINSTANCE result = ShellExecuteW(
+                    nullptr,
+                    L"open",
+                    profilerPath.c_str(),
+                    nullptr,
+                    profilerPath.parent_path().c_str(),
+                    SW_SHOWNORMAL);
+                if (R_CAST<intptr_t>(result) <= 32)
+                {
+                    LOG_ERROR(LogNexusEditor, std::format(
+                        "Failed to open Tracy Profiler: {}",
+                        profilerPath.string()));
+                }
+#else
+                LOG_WARNING(LogNexusEditor, "Opening the Tracy Profiler is currently supported only on Windows.");
+#endif
+            }
+        )
+    );
+
+    // Attach event hook
+    auto newSceneMenu = menu.GetMenuItem("File", "New Scene");
+    if (!newSceneMenu) return false;
+
+    newSceneMenu->onSelectedEvent.connect([this](bool selected, const std::string_view name) {
+        // Re-init camera
+        auto sceneManager = nxs::Engine::Instance().GetSceneManager();
+        auto scene = sceneManager->GetNextScene();
+        if (!scene) return;
+
+        m_camera = nxs::editor::CameraUtils::InitCamera(*scene);
+    });
+
     return true;
 }
 
@@ -228,59 +324,19 @@ void NexusEditor::OnKeyUp(const SDL_Keycode key)
 void NexusEditor::OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize)
 {
     Application::OnResize(screenSize, actualSize);
-    m_camera->SetProjection(45.f, CAST<float>(actualSize.x), CAST<float>(actualSize.y), 0.1f, 100.f);
+    auto& properties = m_camera->Properties();
+    m_camera->SetProjection(
+        45.f,
+        CAST<float>(actualSize.x),
+        CAST<float>(actualSize.y),
+        properties.nearZ,
+        properties.farZ);
 }
 
 void NexusEditor::Update()
 {
     Application::Update();
 
-    const auto camera = GetCurrentScene()->GetNode("Camera Node");
-    if (!camera) return;
-
-    glm::vec3 translation = nxs::InputManager::Instance().GetAxisValue("movement");
-
-    // Transform the translation vector into the camera's local coordinate.
-    translation = camera->GetRotation() * translation;
-    camera->Translate(translation * cameraSpeed * GetDeltaTime());
-
-    const glm::vec2 euler = nxs::InputManager::Instance().GetMouseAxisValue("camera_turn") * GetDeltaTime();
-    camera->Rotate(glm::vec3(euler.y, euler.x, 0));
-}
-
-void NexusEditor::InitCube(nxs::Scene& scene, const nxs::int32 row, const nxs::int32 col)
-{
-    const auto& renderInterface = GetRenderSystem().GetRenderInterface();
-    constexpr float gridWidth  = 5;
-    constexpr float gridHeight = 5;
-
-    float x = (col - 1) * gridWidth / 2;
-    float z = 0;
-
-    const auto texturePath = GetAssetPath(texturePaths[1]);
-    auto texture = GetTextureManager().Get(texturePath);
-    texture->SetWrapMode(nxs::TextureWrapMode::Clamp, nxs::TextureWrapMode::Clamp);
-    texture->SetFiltering(nxs::TextureFilterMode::Linear, nxs::TextureFilterMode::Linear);
-    texture->AllocateGpuResource(renderInterface);
-
-    const auto mesh = GetMeshManager().GetStaticMesh(nxs::Mesh::CubeMesh);
-    auto node = scene.CreateNode<nxs::SceneNode>("Cube Node");
-    nxs::RenderComponent renderComponent = {
-        mesh->GetVertexBuffer(),
-        mesh->GetIndexBuffer(),
-        m_shader.get()
-    };
-    node->AddComponent<nxs::DiffuseMapComponent>(nxs::DiffuseMapComponent {
-        {texture->GetProxy()}
-    });
-    node->AddComponent<nxs::RenderComponent>(renderComponent);
-    node->AddComponent<nxs::TransformComponent>(nxs::TransformComponent {
-        {0, 1, 0},
-        glm::quat(1, 0, 0, 0),
-        {1, 1, 1}
-    });
-    node->AddComponent<nxs::RotationComponent>(nxs::RotationComponent {
-        glm::normalize(glm::sphericalRand<float>(1)),
-        90.f
-    });
+    const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
+    m_propertyWindow->SetSceneNode(selectedNode);
 }

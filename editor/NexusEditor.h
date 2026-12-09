@@ -4,15 +4,17 @@
 
 #pragma once
 
-#include <nexus/Nexus.h>
+#include "nexus/Nexus.h"
 
 class NexusEditor final : public nxs::Application
 {
+    NXS_INHERIT(nxs::Application)
 public:
     ~NexusEditor() override;
 
 protected:
     bool Init_Internal() override;
+    void InitModel();
     void OnEvent(const SDL_Event& e) override;
     void Render(nxs::RenderSystem& renderSystem) override;
     void OnKeyDown(SDL_Keycode key) override;
@@ -20,13 +22,10 @@ protected:
     void OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize) override;
     void Update() override;
 
-    void InitCube(nxs::Scene& scene, nxs::int32 row, nxs::int32 col);
-
 private:
     //! Editor camera.
     nxs::Ref<nxs::Camera> m_camera;
-    nxs::Ref<nxs::Mesh> m_planeMesh;
-    nxs::Ref<nxs::Texture> m_texture;
-    nxs::Ptr<nxs::Shader> m_shader;
+    nxs::Ref<nxs::SceneGraphWidget> m_sceneGraphWidget;
+    nxs::Ref<nxs::PropertyWindow> m_propertyWindow;
     glm::vec3 m_cameraMoveDir{};
 };

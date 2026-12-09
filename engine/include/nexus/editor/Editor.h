@@ -4,40 +4,53 @@
 
 #pragma once
 
-#include <nexus/NxsDefine.h>
-
-#include <vector>
-
-#include "MenuItem.h"
+#include "nexus/NxsDefine.h"
 #include "nexus/graphics/GraphicsConst.h"
+
+#include "Menu.h"
+
+#include "widget/EditorWidget.h"
+
+#include "nexus/container/Array.h"
 
 NXS_NAMESPACE
 {
-    class EditorWidget;
+    // TODO: Refactoring
+    class Application;
     class RenderSystem;
 
-    class Editor final
+    class Editor final : public IWidgetOwner
     {
     public:
-        Editor();
+        Editor(Application& parentApp);
+        ~Editor();
 
-        void Update() const;
+        Application& GetParentApp() const { return m_parentApp; }
+        WindowContext GetWindowContext() const override;
+
+        void Update();
         void Draw(RenderSystem& renderSystem);
 
-        void AddMenuItem(const std::string& menu, const MenuItem& menuItem);
+        Menu& GetMenu() const { return *m_menu.get(); };
+
+        void AddWidget(Ref<EditorWidget> widget) override
+        {
+            m_widgets.push_back(widget);
+        }
+
+        void Clear();
 
     protected:
         void InitMenu();
         void DrawMainMenu();
 
-    protected:
-        struct MenuItemList
-        {
-            std::string menu;
-            std::vector<MenuItem> items;
-        };
+        void UpdateWidgets() override;
+        void DrawWidgets(RenderSystem& renderSystem) const override;
 
-        std::vector<MenuItemList> m_menuItems;
-        std::vector<Ref<EditorWidget>> m_widgets;
+    protected:
+        Application& m_parentApp;
+        WindowContext m_windowContext {};
+        Ptr<Menu> m_menu;
+        Array<Ref<EditorWidget>> m_widgets;
     };
 }
