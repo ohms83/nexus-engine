@@ -21,7 +21,7 @@ NXS_NAMESPACE
     class FileMenuItem : public TriggerMenuItem
     {
     public:
-        using Base = TriggerMenuItem;
+        NXS_INHERIT(TriggerMenuItem);
 
         FileMenuItem(
             uint32_t group,
