@@ -51,7 +51,7 @@ namespace
     class ReflectableFixture final : public nxs::IReflectable
     {
     public:
-        IMPLEMENT_REFLECTION_STRUCT(ReflectableFixture);
+        IMPLEMENT_REFLECTION_STRUCT(ReflectableFixture, nxs::IReflectable);
 
         nxs::VariantData Serialize() const override
         {

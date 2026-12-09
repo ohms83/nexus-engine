@@ -19,8 +19,8 @@
 
 #include "tracy/Tracy.hpp"
 
-#define IMPLEMENT_NODE(Type) \
-    IMPLEMENT_REFLECTION(Type); \
+#define IMPLEMENT_NODE(Type, BaseType) \
+    IMPLEMENT_REFLECTION(Type, BaseType); \
     static void Register() { \
         SceneNode::s_factoryFunctions[#Type] = [](Ref<entt::registry> registry) { \
             return std::make_shared<Type>(registry, "New " #Type); \
@@ -44,7 +44,7 @@ NXS_NAMESPACE
         using ChildList = Array<Ref<SceneNode>>;
         using Creator = std::function<Ref<SceneNode>(Ref<entt::registry>)>;
 
-        IMPLEMENT_NODE(SceneNode);
+        IMPLEMENT_NODE(SceneNode, IReflectable);
 
         SceneNode() = delete;
         explicit SceneNode(Ref<entt::registry> registry, std::string  name = "");

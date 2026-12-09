@@ -9,7 +9,7 @@ NXS_NAMESPACE
 
     class AdaptiveExposure : public Script
     {
-        IMPLEMENT_REFLECTION(AdaptiveExposure);
+        IMPLEMENT_REFLECTION(AdaptiveExposure, Script);
     public:
         using Base = Script;
 

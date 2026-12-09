@@ -15,12 +15,14 @@
 
 #include "sigslot/signal.hpp"
 
-#define IMPLEMENT_REFLECTION(Class) \
+#define IMPLEMENT_REFLECTION(Class, BaseType) \
 public: \
+    using Base = BaseType; \
     const std::string& ClassName() const override { static std::string className = #Class; return className; } \
     static const std::string& StaticClassName() { static std::string className = #Class; return className; } \
 
-#define IMPLEMENT_REFLECTION_STRUCT(Struct) \
+#define IMPLEMENT_REFLECTION_STRUCT(Struct, BaseType) \
+    using Base = BaseType; \
     const std::string& ClassName() const override { static std::string className = #Struct; return className; } \
     static const std::string& StaticClassName() { static std::string className = #Struct; return className; } \
 

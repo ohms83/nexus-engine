@@ -17,7 +17,7 @@ NXS_NAMESPACE
     class TextureManager;
     class Mesh : public IReflectable
     {
-        IMPLEMENT_REFLECTION(Mesh)
+        IMPLEMENT_REFLECTION(Mesh, IReflectable)
     public:
         Mesh();
         explicit Mesh(std::string name);

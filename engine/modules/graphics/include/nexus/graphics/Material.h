@@ -90,7 +90,7 @@ NXS_NAMESPACE
 
     class Material final : public Resource, public IReflectable
     {
-        IMPLEMENT_REFLECTION(Material)
+        IMPLEMENT_REFLECTION(Material, IReflectable)
     public:
         explicit Material(std::string path, uint32_t resourceId);
 
