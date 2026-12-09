@@ -14,7 +14,9 @@ namespace
 {
     typedef int(*pRENDERDOC_GetAPI_t)(int, void*);
     void* g_rdoc_api = nullptr;
+#if defined(NXS_PLATFORM_WINDOWS)
     HMODULE g_rdoc_lib = nullptr;
+#endif
 }
 
 namespace nxs::RenderDocCapture
