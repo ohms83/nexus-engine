@@ -9,8 +9,6 @@ NXS_NAMESPACE
     class MeshComponent : public IComponent
     {
     public:
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(MeshComponent);
 
         void AcceptReflector(IReflector& reflector) override
