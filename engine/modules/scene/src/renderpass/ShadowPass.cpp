@@ -349,6 +349,9 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
 
     for (auto* light : lights)
     {
+        ZoneScoped;
+        const auto& lightName = light->GetName();
+        ZoneName(lightName.c_str(), lightName.size());
         DirectionalLight* shadowLight = CAST<DirectionalLight*>(light);
         if (!shadowLight) continue;
 
