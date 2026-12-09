@@ -175,5 +175,5 @@ class MyClass : public IReflectable {
 - Update with `git submodule update --recursive` if needed
 - Commit message convention: use type(scope): message format
 - Example: feat(engine): add new rendering pass
-- **DON'T** include "Co-Authored-By Copilot" in commits messages
+- **DON'T** include "Co-authored-by: Copilot" in commits messages
 - Keep commit messages concise and clear
