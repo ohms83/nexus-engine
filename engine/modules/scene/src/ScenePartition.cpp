@@ -121,6 +121,18 @@ void DefaultScenePartition::Query(const Box& box, Array<SceneNode*>& results) co
     }
 }
 
+void DefaultScenePartition::Query(const Ray& ray, Array<SceneNode*>& results) const
+{
+    for (auto& entry : m_nodes)
+    {
+        if (auto node = entry.node.lock()) {
+            if (!node->IsActive()) continue;
+            if (!Geom::IsIntersect(ray, node->GetBound())) continue;
+            results.push_back(node.get());
+        }
+    }
+}
+
 void DefaultScenePartition::GetAllSceneNodes(Array<SceneNode*>& results) const
 {
     for (auto& entry : m_nodes)
