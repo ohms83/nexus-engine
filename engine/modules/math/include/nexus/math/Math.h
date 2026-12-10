@@ -43,25 +43,25 @@ namespace nxs
         //! Compare whether the two float are approximately equal
         inline bool Approx(float a, float b, float epsilon = FLT_EPSILON)
         {
-            return abs(a - b) < epsilon;
+            return std::abs(a - b) < epsilon;
         }
 
         //! Compare whether the two double are approximately equal
         inline bool Approx(double a, double b, double epsilon = DBL_EPSILON)
         {
-            return abs(a - b) < epsilon;
+            return std::abs(a - b) < epsilon;
         }
 
         //! Compare whether the two double are approximately equal
         inline bool AlmostZero(float a, float epsilon = FLT_EPSILON)
         {
-            return abs(a) < epsilon;
+            return std::abs(a) < epsilon;
         }
 
         //! Compare whether the two double are approximately equal
         inline bool AlmostZero(double a, double epsilon = DBL_EPSILON)
         {
-            return abs(a) < epsilon;
+            return std::abs(a) < epsilon;
         }
 
         /**
