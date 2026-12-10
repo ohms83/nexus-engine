@@ -64,8 +64,12 @@ target_include_directories(nexus-config INTERFACE
     ${ENGINE_3RD_PARTY_DIR}
 )
  
-if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_definitions(nexus-config INTERFACE NXS_PLATFORM_WINDOWS)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_definitions(nexus-config INTERFACE NXS_PLATFORM_LINUX)
+else()
+    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}. Only Windows and Linux are supported.")
 endif()
 
 add_subdirectory(modules)
