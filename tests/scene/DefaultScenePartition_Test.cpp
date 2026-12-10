@@ -36,6 +36,8 @@ protected:
         node->SetPosition(position);
         auto mesh = std::make_shared<Mesh>(name);
         mesh->SetSphere(Sphere(sphereCenter, sphereRadius));
+        // Set the bounding box to match the sphere bounds
+        mesh->SetBox(Box(sphereCenter, glm::vec3(sphereRadius)));
         node->AddComponent<MeshComponent>()->SetMesh(mesh);
         return node;
     }
