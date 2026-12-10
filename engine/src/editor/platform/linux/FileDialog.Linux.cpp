@@ -7,12 +7,15 @@
 
 USING_NAMESPACE_NXS;
 
-namespace FileDialog
+namespace nxs
 {
-    std::string ShowFileDialog(const FileDialogContext& context)
+    namespace FileDialog
     {
-        LOG_WARNING(LogFileDialog, "ShowFileDialog is not yet implemented for Linux. Returning empty path.");
-        return std::string();
+        std::string ShowFileDialog(const FileDialogContext& context)
+        {
+            LOG_WARNING(LogFileDialog, "ShowFileDialog is not yet implemented for Linux. Returning empty path.");
+            return std::string();
+        }
     }
 }
 
