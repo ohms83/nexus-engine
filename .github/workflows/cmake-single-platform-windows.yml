@@ -14,17 +14,12 @@ env:
 
 jobs:
   build:
-    name: ${{ matrix.runner }} / ${{ matrix.compiler }}
-    runs-on: ${{ matrix.runner }}
+    name: Windows / ${{ matrix.compiler }}
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest, windows-2022]
         compiler: [MSVC, Clang, GCC]
-        exclude:
-          # GCC is not reliably available on windows-2022
-          - runner: windows-2022
-            compiler: GCC
 
     steps:
     - uses: actions/checkout@v4
@@ -44,9 +39,10 @@ jobs:
 
     - name: Install LLVM/Clang for Windows
       if: matrix.compiler == 'Clang'
-      uses: KyleMayes/install-llvm-action@v1
+      uses: egor-tensin/setup-clang@v1
       with:
-        version: "18"
+        version: latest
+        platform: x64
 
     - name: Configure CMake with Clang
       if: matrix.compiler == 'Clang'
