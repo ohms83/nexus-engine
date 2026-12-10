@@ -73,7 +73,6 @@ Application::~Application()
         DestroyImGui();
     }
 
-    InputManager::Destroy();
     TimerManager::Destroy();
 
     Gizmos::Destroy();
@@ -163,7 +162,6 @@ bool Application::Init(const ApplicationConfig& info)
     }
 
     Gizmos::Init(*m_renderSystem);
-    InputManager::Init();
     TimerManager::Init();
 
     InitImGui();
@@ -185,7 +183,7 @@ int Application::BeginMainLoop()
 
     const auto& engine = Engine::Instance();
 
-    auto& inputManager = InputManager::Instance();
+    auto inputManager = engine.GetInputManager();
     auto& timerManager = TimerManager::Instance();
     const auto taskScheduler = engine.GetTaskScheduler();
 
@@ -206,7 +204,7 @@ int Application::BeginMainLoop()
             taskScheduler->PreUpdate();
 
             // Update input
-            inputManager.Update();
+            inputManager->Update();
 
             Update();
             taskScheduler->Update();
@@ -325,31 +323,31 @@ void Application::OnKeyDown(const SDL_Keycode key)
     }
 
     if (ImGui::GetIO().WantCaptureKeyboard) return;
-    InputManager::Instance().OnKeyDown(key);
+    Engine::Instance().GetInputManager()->OnKeyDown(key);
 }
 
 void Application::OnKeyUp(const SDL_Keycode key)
 {
     if (ImGui::GetIO().WantCaptureKeyboard) return;
-    InputManager::Instance().OnKeyUp(key);
+    Engine::Instance().GetInputManager()->OnKeyUp(key);
 }
 
 void Application::OnMouseDown(const int32_t buttonId, const float x, const float y)
 {
     if (ImGui::GetIO().WantCaptureMouse) return;
-    InputManager::Instance().OnMouseDown(buttonId, x, y);
+    Engine::Instance().GetInputManager()->OnMouseDown(buttonId, x, y);
 }
 
 void Application::OnMouseUp(const int32_t buttonId, const float x, const float y)
 {
     if (ImGui::GetIO().WantCaptureMouse) return;
-    InputManager::Instance().OnMouseUp(buttonId, x, y);
+    Engine::Instance().GetInputManager()->OnMouseUp(buttonId, x, y);
 }
 
 void Application::OnMouseMove(const float x, const float y)
 {
     if (ImGui::GetIO().WantCaptureMouse) return;
-    InputManager::Instance().OnMouseMove(x, y);
+    Engine::Instance().GetInputManager()->OnMouseMove(x, y);
 }
 
 void Application::OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize)

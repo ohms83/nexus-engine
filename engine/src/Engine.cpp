@@ -20,6 +20,7 @@
 #include "nexus/scene/renderer/ForwardSceneRenderer.h"
 
 #include "nexus/time/StandardTimeSource.h"
+#include "nexus/io/InputManager.h"
 
 USING_NAMESPACE_NXS;
 
@@ -38,6 +39,8 @@ NXS_NAMESPACE
 Engine& Engine::Initialize(WindowContext window, const GraphicsConfig& graphicsConfig)
 {
     s_engine = NewPtr<Engine>();
+    s_engine->m_inputManager = NewRef<InputManager>();
+
     auto rhi = RenderingInterface::Create(window, graphicsConfig);
     auto gpuFactory = GetGpuResourceFactory();
     s_engine->m_renderSystem = NewRef<RenderSystem>(rhi, gpuFactory);

@@ -16,11 +16,11 @@ public:
         if (!camera) return;
 
         const float dt = GetDeltaTime();
-        auto& inputManager = nxs::InputManager::Instance();
+        auto inputManager = nxs::Engine::Instance().GetInputManager();
 
-        const glm::vec3 moveAxis = inputManager.GetAxisValue("skybox_camera_move");
-        const glm::vec3 keyTurnAxis = inputManager.GetAxisValue("skybox_camera_turn");
-        const glm::vec2 mouseTurnAxis = inputManager.GetMouseAxisValue("skybox_camera_mouse");
+        const glm::vec3 moveAxis = inputManager->GetAxisValue("skybox_camera_move");
+        const glm::vec3 keyTurnAxis = inputManager->GetAxisValue("skybox_camera_turn");
+        const glm::vec2 mouseTurnAxis = inputManager->GetMouseAxisValue("skybox_camera_mouse");
 
         m_yaw += keyTurnAxis.x * 60.0f * dt;
         m_pitch += keyTurnAxis.y * 60.0f * dt;
@@ -86,10 +86,10 @@ protected:
             {1.0f, 1.0f},
         };
 
-        auto& inputManager = nxs::InputManager::Instance();
-        inputManager.RegisterAxisInputMap("skybox_camera_move", movementInput);
-        inputManager.RegisterAxisInputMap("skybox_camera_turn", turnInput);
-        inputManager.RegisterMouseAxisInputMap("skybox_camera_mouse", mouseInput);
+        auto inputManager = nxs::Engine::Instance().GetInputManager();
+        inputManager->RegisterAxisInputMap("skybox_camera_move", movementInput);
+        inputManager->RegisterAxisInputMap("skybox_camera_turn", turnInput);
+        inputManager->RegisterMouseAxisInputMap("skybox_camera_mouse", mouseInput);
 
         m_scene->SetSkybox(LoadSkybox());
         return true;
