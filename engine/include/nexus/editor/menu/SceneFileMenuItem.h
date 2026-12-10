@@ -11,7 +11,7 @@ NXS_NAMESPACE
     class SceneFileMenuItem : public FileMenuItem
     {
     public:
-        using Base = FileMenuItem;
+        NXS_INHERIT(FileMenuItem);
 
         SceneFileMenuItem(
             const SceneManager& sceneManager,
