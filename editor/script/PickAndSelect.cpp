@@ -22,14 +22,26 @@ void PickAndSelect::OnEnable()
     if (!inputManager) return;
 
     m_inputEvent = inputManager->mouseDownEventCallback.connect([&](const int32_t key, float x, float y) {
+        m_mouseDown = true;
+        m_mouseMove = false;
+    });
+
+    m_inputEvent = inputManager->mouseMotionEventCallback.connect([&](float x, float y) {
+        m_mouseMove = true;
+    });
+
+    m_inputEvent = inputManager->mouseUpEventCallback.connect([&](const int32_t key, float x, float y) {
         if (key == 1) {
-            OnLeftMouseDown(x, y);
+            OnLeftMouseUp(x, y);
             return;
         }
         if (key == 3) {
-            OnRightMouseDown(x, y);
+            OnRightMouseUp(x, y);
             return;
         }
+
+        m_mouseDown = false;
+        m_mouseMove = false;
     });
 }
 
@@ -43,8 +55,10 @@ void PickAndSelect::OnUpdate(float dt)
 
 }
 
-void PickAndSelect::OnLeftMouseDown(float x, float y)
+void PickAndSelect::OnLeftMouseUp(float x, float y)
 {
+    if (m_mouseMove) return;
+
     ReleaseSelectedNode();
 
     auto sceneManager = m_sceneManager.lock();
@@ -95,8 +109,9 @@ void PickAndSelect::OnLeftMouseDown(float x, float y)
     }
 }
 
-void PickAndSelect::OnRightMouseDown(float x, float y)
+void PickAndSelect::OnRightMouseUp(float x, float y)
 {
+    if (m_mouseMove) return;
     ReleaseSelectedNode();
 }
 
