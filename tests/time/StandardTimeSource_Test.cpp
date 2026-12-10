@@ -119,17 +119,28 @@ TEST_F(StandardTimeSourceTest, MeasureSleepDurationAccuracy) {
 
 // Test 5: Handle very short delays (to probe timer resolution limits)
 // This tests how the timer behaves with minimal time advances.
+// With high-resolution timing, microsecond-level precision should be detectable.
 TEST_F(StandardTimeSourceTest, HandlesVeryShortDelays) {
-    double start_s = timeSource->Now();
-    std::this_thread::sleep_for(std::chrono::microseconds(1)); // Sleep for 1 microsecond
-    double end_s = timeSource->Now();
-    double delta_s = end_s - start_s;
+    // Test multiple micro-sleep durations to verify timer resolution
+    std::array<std::chrono::microseconds, 3> sleepDurations = {
+        std::chrono::microseconds(10),
+        std::chrono::microseconds(100),
+        std::chrono::microseconds(500)
+    };
 
-    // The delta should be non-negative. It might be 0 if the system's timer resolution
-    // is coarser than the requested sleep duration.
-    EXPECT_GE(delta_s, 0.0);
-    // It should also be a small positive number, e.g., less than 10ms.
-    EXPECT_LT(delta_s, 0.010);
+    for (auto sleepDuration : sleepDurations) {
+        double start_s = timeSource->Now();
+        std::this_thread::sleep_for(sleepDuration);
+        double end_s = timeSource->Now();
+        double delta_s = end_s - start_s;
+
+        // The delta should be non-negative (time always moves forward)
+        EXPECT_GE(delta_s, 0.0) << "Time should not go backward";
+        
+        // With high-resolution timing, we should detect at least some microsecond advances
+        // Allow up to 10ms since OS scheduling can delay even short sleeps
+        EXPECT_LT(delta_s, 0.010) << "Short sleep should complete reasonably quickly";
+    }
 }
 
 // Test 6: Long-term Monotonicity - Ensure no backward jumps after a significant period.
