@@ -144,9 +144,9 @@ TEST_F(QuadtreeTest, MaxDepthPreventsInfiniteSubdivision)
 
     // Quadrant 0 (PlusXPlusZ) at depth 1 should have reached maxDepth (1),
     // so it should NOT subdivide further even with > partitionSize nodes.
-    const auto& quad0 = tree.GetQuadrants()[0];
+    const auto quad0 = CAST<Quadtree::TreeNode*>(tree.GetQuadrants()[0]);
     EXPECT_EQ(quad0->GetDepth(), 1u);
-    EXPECT_EQ(quad0->GetQuadrants().size(), 0u);
+    EXPECT_EQ(quad0->GetChildren().size(), 0u);
     EXPECT_EQ(quad0->GetNodeCount(), 4u);
 }
 

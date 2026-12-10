@@ -6,6 +6,7 @@
 
 #include "nexus/NxsDefine.h"
 #include "nexus/geom/Frustum.h"
+#include "nexus/geom/Ray.h"
 
 #include "SceneNode.h"
 #include "SceneView.h"
@@ -55,6 +56,8 @@ NXS_NAMESPACE
         }
 
         NODISCARD ViewContext CreateViewContext(const Scene& scene) const override;
+
+        NODISCARD Ray ScreenPointToRay(float x, float y) const;
 
     protected:
         //! Projection matrix.

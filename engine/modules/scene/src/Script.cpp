@@ -50,3 +50,16 @@ void Script::AcceptReflector(IReflector& r)
     }
     r.Visit("Priority", m_priority);
 }
+
+VariantData Script::Serialize() const
+{
+    VariantData data;
+    data["priority"] = INT_CAST(m_priority);
+    return data;
+}
+
+bool Script::Deserialize(const VariantData& data)
+{
+    m_priority = UINT_CAST(data["priority"].GetInt());
+    return true;
+}

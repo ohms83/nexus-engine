@@ -532,7 +532,31 @@ glm::vec3 SceneNode::Forward() const
     return GetOrientation() * forward;
 }
 
-Box SceneNode::GetBound() const
+Sphere SceneNode::GetBoundingSphere() const
+{
+    // TODO: Use another component for querying the bounding sphere
+    // instead of MeshComponent
+    static const Sphere tmpBound {};
+    auto meshComp = GetComponent<MeshComponent>();
+    if (!meshComp) {
+        return tmpBound;
+    }
+
+    auto mesh = meshComp->GetMesh();
+    if (!mesh) {
+        return tmpBound;
+    }
+
+    const auto& sphere = mesh->GetSphere();
+    const auto modelMtx = GetGlobalAffineTransform();
+    const float maxScale = glm::compMax(GetGlobalScale());
+    return Sphere(
+        glm::vec3(modelMtx * glm::vec4(sphere.center, 1.0f)),
+        maxScale * sphere.radius
+    );
+}
+
+Box SceneNode::GetBoundingBox() const
 {
     // TODO: Use another component for querying the bounding box
     // instead of MeshComponent
@@ -547,13 +571,12 @@ Box SceneNode::GetBound() const
         return tmpBound;
     }
 
-    const auto& sphere = mesh->GetSphere();
+    const auto& box = mesh->GetBox();
     const auto modelMtx = GetGlobalAffineTransform();
-    const glm::vec3 worldCenter = glm::vec3(modelMtx * glm::vec4(sphere.center, 1.0f));
-    const auto globalScale = GetGlobalScale();
-    const float maxScale = std::max({ glm::abs(globalScale.x), glm::abs(globalScale.y), glm::abs(globalScale.z) });
-    const float scaledRadius = sphere.radius * maxScale;
-    return Box { worldCenter, glm::vec3(scaledRadius) };
+    return Box {
+        glm::vec3(modelMtx * glm::vec4(box.center, 1.0f)),
+        GetGlobalScale() * box.extent
+    };
 }
 
 void SceneNode::AddChildren(const ChildList& children)

@@ -79,6 +79,8 @@ NXS_NAMESPACE
          * when the ray starts inside. `ray.direction` is normalized internally.
          */
         NODISCARD extern bool IsIntersect(const Ray& ray, const Box& box, IntersectResult* outResult = nullptr);
+        /// Symmetric box/ray intersection overload.
+        NODISCARD extern bool IsIntersect(const Box& box, const Ray& ray, IntersectResult* outResult = nullptr);
         /**
          * @brief Finds a ray/frustum intersection.
          *

@@ -37,7 +37,7 @@ NXS_NAMESPACE
         /**
          * @brief Represents a single spatial cell (node) stored in the flat tree array.
          */
-        struct TreeNode
+        struct TreeNode : public IPartitionNode
         {
             //! Whether this node has been activated and exists in the current tree hierarchy.
             bool create = false;
@@ -55,7 +55,7 @@ NXS_NAMESPACE
             NodeList nodeList;
 
             //! Pointers to child quadrants in `m_tree` if subdivided; empty if this node is a leaf.
-            Array<TreeNode*> quadrants;
+            Array<IPartitionNode*> quadrants;
 
             /**
              * @brief Gets the depth of this node.
@@ -73,13 +73,13 @@ NXS_NAMESPACE
              * @brief Gets the world-space bounding box of this node.
              * @return Const reference to the bounding box.
              */
-            NODISCARD const Box& GetBound() const { return bound; }
+            NODISCARD const Box& GetBoundingBox() const { return bound; }
 
             /**
              * @brief Gets the child quadrants of this node.
              * @return Reference to the array of child node pointers (empty if leaf).
              */
-            NODISCARD const Array<TreeNode*>& GetQuadrants() const { return quadrants; }
+            NODISCARD const Array<IPartitionNode*>& GetChildren() const { return quadrants; }
         };
 
         Quadtree() = delete;
@@ -139,6 +139,7 @@ NXS_NAMESPACE
         void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
         void Query(const Box& bound, Array<SceneNode*>& results) const override;
         void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
+        void Query(const Ray& ray, Array<SceneNode*>& results) const override;
         void GetAllSceneNodes(Array<SceneNode*>& results) const override;
 
         void SetBound(const Box& bound) override;
@@ -173,7 +174,7 @@ NXS_NAMESPACE
          * @brief Gets the world-space bounding box of the entire quadtree.
          * @return Const reference to root boundary.
          */
-        NODISCARD const Box& GetBound() const override { return m_bound; }
+        NODISCARD const Box& GetBoundingBox() const override { return m_bound; }
 
         /**
          * @brief Gets the number of items stored in the root partition.
@@ -185,9 +186,9 @@ NXS_NAMESPACE
          * @brief Gets the root node's child quadrants.
          * @return Array of pointers to the 4 child tree nodes if subdivided, or an empty array.
          */
-        NODISCARD const Array<TreeNode*>& GetQuadrants() const
+        NODISCARD const Array<IPartitionNode*>& GetQuadrants() const
         {
-            static const Array<TreeNode*> empty;
+            static const Array<IPartitionNode*> empty;
             return m_tree.empty() ? empty : m_tree[0].quadrants;
         }
 

@@ -277,6 +277,11 @@ NXS_NAMESPACE
             return true;
         }
 
+        bool IsIntersect(const Box& box, const Ray& ray, IntersectResult* outResult)
+        {
+            return IsIntersect(ray, box, outResult);
+        }
+
         bool IsIntersect(const Ray& ray, const Frustum& frustum, IntersectResult* outResult)
         {
             if (outResult)

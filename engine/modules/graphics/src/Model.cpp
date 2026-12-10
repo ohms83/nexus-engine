@@ -16,12 +16,14 @@ void Model::AddMesh(const Ref<Mesh>& mesh)
 
 void Model::SetBoundingBox(const glm::vec3& position, const glm::vec3& boxExt)
 {
-    m_box = Box {position, boxExt};
+    m_box.center = position;
+    m_box.extent = boxExt;
 }
 
 void Model::SetBoundingSphere(const glm::vec3& center, float radius)
 {
-    m_sphere = Sphere {center, radius};
+    m_sphere.center = center;
+    m_sphere.radius = radius;
 }
 
 std::string Model::DumpStats() const
@@ -42,18 +44,12 @@ std::string Model::DumpStats() const
 }
 void Model::ComputeBounds()
 {
-    glm::vec3 min{ FLT_MAX }, max{ -FLT_MAX };
+    m_box.extent = m_box.center = glm::vec3(0.0f);
     for (const auto& mesh : m_meshes)
     {
         mesh->ComputeBounds();
-        const auto& box = mesh->GetBox();
-        min = glm::min(min, box.GetMin());
-        max = glm::max(max, box.GetMax());
+        m_box.Union(mesh->GetBox());
     }
 
-    glm::vec3 sphereCenter = (max + min) * 0.5f;
-    glm::vec3 extent = max - sphereCenter;
-    float sphereRadius = glm::length(extent);
-    SetBoundingBox(sphereCenter, extent);
-    SetBoundingSphere(sphereCenter, sphereRadius);
+    SetBoundingSphere(m_box.center, glm::length(m_box.extent));
 }

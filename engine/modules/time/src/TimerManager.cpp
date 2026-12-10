@@ -30,7 +30,6 @@ void TimerManager::Destroy()
 
 TimerManager& TimerManager::Instance()
 {
-    // TODO: Decoupling assertion from LogDispatcher to avoid circular dependency
     NXS_ASSERT_MSG(s_instance, "TimerManager instance is not initialized");
     return *s_instance;
 }

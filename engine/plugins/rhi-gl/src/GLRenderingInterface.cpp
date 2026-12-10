@@ -203,12 +203,6 @@ void GLRenderingInterface::DrawIndexed(const Ref<IndexBuffer> indexBuffer)
 #ifdef NXS_TRACY_GPU_PROFILING
         TracyGpuZone("glDrawElements");
 #endif
-        // CALL_GL_FUNC(glDrawElements(
-        //     gl_drawMode,      // mode
-        //     CAST<GLsizei>(indexBuffer->GetNumIndexDraw()),    // count
-        //     GL_UNSIGNED_INT,   // type
-        //     R_CAST<void*>(0)           // element array buffer offset
-        // ));
         glDrawElements(
             gl_drawMode,      // mode
             CAST<GLsizei>(indexBuffer->GetNumIndexDraw()),    // count
