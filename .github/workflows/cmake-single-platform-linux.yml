@@ -14,7 +14,12 @@ env:
 
 jobs:
   build:
+    name: Linux / ${{ matrix.compiler }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [GCC, Clang]
 
     steps:
     - uses: actions/checkout@v4
@@ -32,6 +37,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install --no-install-recommends -y \
+          clang \
           libasound2-dev libpulse-dev libaudio-dev libfribidi-dev libjack-dev \
           libsndio-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
           libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
@@ -40,10 +46,13 @@ jobs:
           libthai-dev libusb-1.0-0-dev libpipewire-0.3-dev libwayland-dev \
           libdecor-0-dev liburing-dev
 
-    - name: Configure CMake
-      # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
-      # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
-      run: cmake -S "${{ github.workspace }}" -B "${{ steps.strings.outputs.build-output-dir }}" -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+    - name: Configure CMake with GCC
+      if: matrix.compiler == 'GCC'
+      run: cmake -S "${{ github.workspace }}" -B "${{ steps.strings.outputs.build-output-dir }}" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+
+    - name: Configure CMake with Clang
+      if: matrix.compiler == 'Clang'
+      run: cmake -S "${{ github.workspace }}" -B "${{ steps.strings.outputs.build-output-dir }}" -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
     - name: Build
       # Build your program with the given configuration. Note that --config is needed because the default Windows generator is a multi-config generator (Visual Studio generator).
