@@ -17,7 +17,7 @@ NXS_NAMESPACE
         virtual ~IPartitionNode() = default;
 
         NODISCARD virtual size_t GetNodeCount() const = 0;
-        NODISCARD virtual const Box& GetBound() const = 0;
+        NODISCARD virtual const Box& GetBoundingBox() const = 0;
         NODISCARD virtual const Array<IPartitionNode*>& GetChildren() const = 0;
     };
 
@@ -49,7 +49,7 @@ NXS_NAMESPACE
         }
 
         NODISCARD size_t GetNodeCount() const override { return node.lock() ? 1 : 0; }
-        NODISCARD virtual const Box& GetBound() const override { return bound; }
+        NODISCARD virtual const Box& GetBoundingBox() const override { return bound; }
         NODISCARD virtual const Array<IPartitionNode*>& GetChildren() const override { static Array<IPartitionNode*> empty; return empty; }
     };
 
@@ -74,7 +74,7 @@ NXS_NAMESPACE
         NODISCARD virtual uint32_t GetDepth() const = 0;
         NODISCARD virtual uint32_t GetMaxDepth() const = 0;
         NODISCARD virtual uint32_t GetPartitionSize() const = 0;
-        NODISCARD virtual const Box& GetBound() const = 0;
+        NODISCARD virtual const Box& GetBoundingBox() const = 0;
         NODISCARD virtual size_t GetNodeCount() const = 0;
     };
 
@@ -94,7 +94,7 @@ NXS_NAMESPACE
         uint32_t GetDepth() const override { return 1; }
         uint32_t GetMaxDepth() const override { return 1; }
         uint32_t GetPartitionSize() const override { return 1; }
-        const Box& GetBound() const override { return m_bound; }
+        const Box& GetBoundingBox() const override { return m_bound; }
         size_t GetNodeCount() const override { return m_nodes.size(); }
 
         void SetBound(const Box& bound) override { m_bound = bound; }

@@ -25,6 +25,9 @@ NXS_NAMESPACE
 
         void AcceptReflector(IReflector& r) override;
 
+        NODISCARD VariantData Serialize() const override;
+        MAYBE_UNUSED bool Deserialize(const VariantData& data) override;
+
         void SetOwner(Ref<SceneNode> owner) { m_owner = owner; }
         Ref<const SceneNode> GetOwner() const { return m_owner; }
         Ref<SceneNode> GetOwner() { return m_owner; }

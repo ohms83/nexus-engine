@@ -73,7 +73,7 @@ NXS_NAMESPACE
              * @brief Gets the world-space bounding box of this node.
              * @return Const reference to the bounding box.
              */
-            NODISCARD const Box& GetBound() const { return bound; }
+            NODISCARD const Box& GetBoundingBox() const { return bound; }
 
             /**
              * @brief Gets the child quadrants of this node.
@@ -174,7 +174,7 @@ NXS_NAMESPACE
          * @brief Gets the world-space bounding box of the entire quadtree.
          * @return Const reference to root boundary.
          */
-        NODISCARD const Box& GetBound() const override { return m_bound; }
+        NODISCARD const Box& GetBoundingBox() const override { return m_bound; }
 
         /**
          * @brief Gets the number of items stored in the root partition.

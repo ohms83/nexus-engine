@@ -15,9 +15,9 @@ ModelNode::ModelNode(Ref<entt::registry> registry, std::string name)
     AddComponent<ModelComponent>();
 }
 
-Box ModelNode::GetBound() const
+Box ModelNode::GetBoundingBox() const
 {
-    return Box {};
+    return m_model ? m_model->GetBoundingBox() : Box {};
 }
 
 void ModelNode::SetModel(Ref<Model> model)

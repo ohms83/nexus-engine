@@ -45,7 +45,7 @@ NXS_NAMESPACE
          * @param ray 
          * @return Ref<SceneNode> 
          */
-        Ref<SceneNode> Pick(const Ray& ray);
+        Array<SceneNode*> Pick(const Ray& ray);
 
         Color3F& Ambient();
         NODISCARD const Color3F& Ambient() const;

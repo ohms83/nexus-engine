@@ -9,6 +9,7 @@
 #include "nexus/ecs/Entity.h"
 #include "nexus/graphics/RenderingInterface.h"
 #include "nexus/geom/Box.h"
+#include "nexus/geom/Sphere.h"
 
 #include "Script.h"
 #include "component/SceneNodeComponent.h"
@@ -195,7 +196,8 @@ NXS_NAMESPACE
         NODISCARD glm::vec3 Up() const;
         NODISCARD glm::vec3 Forward() const;
 
-        NODISCARD virtual Box GetBound() const;
+        NODISCARD virtual Sphere GetBoundingSphere() const;
+        NODISCARD virtual Box GetBoundingBox() const;
 
         /**
          * @brief Attach a script to this node.

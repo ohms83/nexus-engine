@@ -14,7 +14,7 @@ NXS_NAMESPACE
 
         IMPLEMENT_NODE(ModelNode, SceneNode);
 
-        NODISCARD Box GetBound() const override;
+        NODISCARD Box GetBoundingBox() const override;
 
         bool IsModelReady() const { return GetModel() != nullptr; }
         void SetModel(Ref<Model> model);

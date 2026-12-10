@@ -53,8 +53,8 @@ TEST_F(DefaultScenePartitionTest, StartsEmpty)
     EXPECT_EQ(partition.GetMaxDepth(), 1u);
     EXPECT_EQ(partition.GetPartitionSize(), 1u);
     EXPECT_TRUE(results.empty());
-    EXPECT_EQ(partition.GetBound().center, glm::vec3(0));
-    EXPECT_EQ(partition.GetBound().extent, glm::vec3(0));
+    EXPECT_EQ(partition.GetBoundingBox().center, glm::vec3(0));
+    EXPECT_EQ(partition.GetBoundingBox().extent, glm::vec3(0));
 }
 
 TEST_F(DefaultScenePartitionTest, AddNodeTracksNodeCountAndAllNodes)
@@ -62,8 +62,8 @@ TEST_F(DefaultScenePartitionTest, AddNodeTracksNodeCountAndAllNodes)
     DefaultScenePartition partition;
     auto node = AddMeshNode(scene, "Node", glm::vec3(3, 0, 0), glm::vec3(0), 1.0f);
 
-    partition.AddNode(node, node->GetBound());
-    partition.AddNode(node, node->GetBound());
+    partition.AddNode(node, node->GetBoundingBox());
+    partition.AddNode(node, node->GetBoundingBox());
 
     Array<SceneNode*> results;
     partition.GetAllSceneNodes(results);
@@ -79,19 +79,19 @@ TEST_F(DefaultScenePartitionTest, ComputeBoundUnionsMeshSpheres)
     auto left = AddMeshNode(scene, "Left", glm::vec3(-5, 0, 0), glm::vec3(0), 1.0f);
     auto right = AddMeshNode(scene, "Right", glm::vec3(5, 0, 0), glm::vec3(0), 1.0f);
 
-    partition.AddNode(left, left->GetBound());
-    partition.AddNode(right, right->GetBound());
+    partition.AddNode(left, left->GetBoundingBox());
+    partition.AddNode(right, right->GetBoundingBox());
     partition.ComputeBound();
 
-    EXPECT_EQ(partition.GetBound().center, glm::vec3(0));
-    EXPECT_EQ(partition.GetBound().extent, glm::vec3(6, 1, 1));
+    EXPECT_EQ(partition.GetBoundingBox().center, glm::vec3(0));
+    EXPECT_EQ(partition.GetBoundingBox().extent, glm::vec3(6, 1, 1));
 }
 
 TEST_F(DefaultScenePartitionTest, QueryUsesCurrentMeshTransform)
 {
     DefaultScenePartition partition;
     auto node = AddMeshNode(scene, "Moving", glm::vec3(10, 0, 0), glm::vec3(0), 1.0f);
-    partition.AddNode(node, node->GetBound());
+    partition.AddNode(node, node->GetBoundingBox());
 
     node->SetPosition(glm::vec3(-10, 0, 0));
 
@@ -112,8 +112,8 @@ TEST_F(DefaultScenePartitionTest, BoxAndSphereQueriesCullInactiveNodes)
     auto inactive = AddMeshNode(scene, "Inactive", glm::vec3(-5, 0, 0), glm::vec3(0), 1.0f);
     inactive->Activate(false);
 
-    partition.AddNode(active, active->GetBound());
-    partition.AddNode(inactive, inactive->GetBound());
+    partition.AddNode(active, active->GetBoundingBox());
+    partition.AddNode(inactive, inactive->GetBoundingBox());
 
     Array<SceneNode*> boxResults;
     partition.Query(Box(glm::vec3(5, 0, 0), glm::vec3(2)), boxResults);
@@ -129,16 +129,16 @@ TEST_F(DefaultScenePartitionTest, RemoveNodeAndRemoveAllNodesResetEntriesAndBoun
 {
     DefaultScenePartition partition;
     auto node = AddMeshNode(scene, "Node", glm::vec3(3, 0, 0), glm::vec3(0), 1.0f);
-    partition.AddNode(node, node->GetBound());
+    partition.AddNode(node, node->GetBoundingBox());
 
     partition.RemoveNode(node->GetId());
 
     EXPECT_EQ(partition.GetNodeCount(), 0u);
-    EXPECT_EQ(partition.GetBound().center, glm::vec3(0));
-    EXPECT_EQ(partition.GetBound().extent, glm::vec3(0));
+    EXPECT_EQ(partition.GetBoundingBox().center, glm::vec3(0));
+    EXPECT_EQ(partition.GetBoundingBox().extent, glm::vec3(0));
 
     auto another = AddMeshNode(scene, "Another", glm::vec3(-3, 0, 0), glm::vec3(0), 1.0f);
-    partition.AddNode(another, another->GetBound());
+    partition.AddNode(another, another->GetBoundingBox());
     partition.RemoveAllNodes();
 
     Array<SceneNode*> results;

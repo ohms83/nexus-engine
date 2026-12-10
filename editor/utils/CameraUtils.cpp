@@ -1,6 +1,7 @@
 #include "CameraUtils.h"
 #include "../script/CameraController.h"
 #include "../script/AdaptiveExposure.h"
+#include "../script/PickAndSelect.h"
 
 using namespace nxs;
 using namespace nxs::editor;
@@ -14,5 +15,6 @@ Ref<Camera> CameraUtils::InitCamera(Scene& scene, const std::string& name)
 
     camera->AddScript(NewRef<CameraController>());
     camera->AddScript(NewRef<AdaptiveExposure>());
+    camera->AddScript(NewRef<PickAndSelect>());
     return camera;
 }

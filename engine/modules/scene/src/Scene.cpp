@@ -34,9 +34,9 @@ void Scene::AddChild(Ref<SceneNode> child)
     Base::AddChild(child);
 
     if (m_partition) {
-        m_partition->AddNode(child, child->GetBound());
+        m_partition->AddNode(child, child->GetBoundingBox());
         child->VisitDescendants([&](SceneNode& descendant) {
-            m_partition->AddNode(descendant.GetSelf(), descendant.GetBound());
+            m_partition->AddNode(descendant.GetSelf(), descendant.GetBoundingBox());
         });
     }
 }
@@ -79,7 +79,7 @@ void Scene::SetPartition(Ref<IScenePartition> partition)
     m_partition = partition;
     if (m_partition) {
         VisitDescendants([&](SceneNode& descendant) {
-            m_partition->AddNode(descendant.GetSelf(), descendant.GetBound());
+            m_partition->AddNode(descendant.GetSelf(), descendant.GetBoundingBox());
         });
     }
 }
@@ -90,15 +90,15 @@ void Scene::RefreshPartition()
 
     m_partition->RemoveAllNodes();
     VisitDescendants([&](SceneNode& descendant) {
-        m_partition->AddNode(descendant.GetSelf(), descendant.GetBound());
+        m_partition->AddNode(descendant.GetSelf(), descendant.GetBoundingBox());
     });
 }
 
-Ref<SceneNode> Scene::Pick(const Ray &ray)
+Array<SceneNode*> Scene::Pick(const Ray &ray)
 {
     Array<SceneNode*> results;
     if (m_partition) m_partition->Query(ray, results);
-    return Ref<SceneNode>();
+    return results;
 }
 
 Color3F &Scene::Ambient()
