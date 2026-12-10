@@ -318,6 +318,12 @@ void Quadtree::Query(const Sphere& sphere, Array<SceneNode*>& results) const
     Query_Internal(sphere, m_tree, results);
 }
 
+void Quadtree::Query(const Ray& ray, Array<SceneNode*>& results) const
+{
+    ZoneScopedN("Quadtree_QueryRay");
+    Query_Internal(ray, m_tree, results);
+}
+
 void Quadtree::GetAllSceneNodes(Array<SceneNode*>& results) const
 {
     ZoneScopedN("Quadtree_GetAllSceneNodes");
