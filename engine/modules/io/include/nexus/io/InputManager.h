@@ -18,9 +18,7 @@ NXS_NAMESPACE
     class InputManager final
     {
     public:
-        static void Init();
-        static void Destroy();
-        static InputManager& Instance();
+        InputManager();
 
         //! Update input states.
         void Update();

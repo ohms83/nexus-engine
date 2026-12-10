@@ -12,8 +12,6 @@ NXS_NAMESPACE
 {
     struct AmbientLightComponent : public IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(AmbientLightComponent);
 
         void AcceptReflector(IReflector& reflector) override
@@ -41,8 +39,6 @@ NXS_NAMESPACE
 
     struct LightProperties : public IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(LightProperties);
 
         void AcceptReflector(IReflector& reflector) override
@@ -97,8 +93,6 @@ NXS_NAMESPACE
 
     struct DirectLightComponent : public IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(DirectLightComponent);
 
         void AcceptReflector(IReflector& reflector) override
@@ -133,8 +127,6 @@ NXS_NAMESPACE
 
     struct PointLightComponent : public IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(PointLightComponent);
 
         void AcceptReflector(IReflector& reflector) override

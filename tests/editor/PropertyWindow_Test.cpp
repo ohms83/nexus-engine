@@ -56,7 +56,7 @@ namespace
     class ScriptProbe : public nxs::Script
     {
     public:
-        IMPLEMENT_REFLECTION(ScriptProbe);
+        IMPLEMENT_REFLECTION(ScriptProbe, nxs::Script);
 
         nxs::VariantData Serialize() const override { return nxs::VariantData::Map(); }
         bool Deserialize(const nxs::VariantData&) override { return true; }
@@ -81,13 +81,13 @@ namespace
     class OtherScriptProbe : public ScriptProbe
     {
     public:
-        IMPLEMENT_REFLECTION(OtherScriptProbe);
+        IMPLEMENT_REFLECTION(OtherScriptProbe, ScriptProbe);
     };
 
     class NestedObjectProbe : public nxs::IReflectable
     {
     public:
-        IMPLEMENT_REFLECTION(NestedObjectProbe);
+        IMPLEMENT_REFLECTION(NestedObjectProbe, nxs::IReflectable);
 
         nxs::VariantData Serialize() const override { return nxs::VariantData::Map(); }
         bool Deserialize(const nxs::VariantData&) override { return true; }

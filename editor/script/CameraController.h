@@ -8,10 +8,8 @@ NXS_NAMESPACE
     {
         class CameraController : public Script
         {
-            IMPLEMENT_REFLECTION(CameraController)
+            IMPLEMENT_REFLECTION(CameraController, Script)
         public:
-            using Base = Script;
-
             virtual ~CameraController() = default;
 
             void AcceptReflector(IReflector& reflector) override;

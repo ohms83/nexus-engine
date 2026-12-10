@@ -28,7 +28,7 @@ public:
 class SceneNodeScriptProbe : public Script
 {
 public:
-    IMPLEMENT_REFLECTION(SceneNodeScriptProbe);
+    IMPLEMENT_REFLECTION(SceneNodeScriptProbe, Script);
 
     VariantData Serialize() const override { return VariantData::Map(); }
     bool Deserialize(const VariantData&) override { return true; }
@@ -37,7 +37,7 @@ public:
 class OtherSceneNodeScriptProbe : public SceneNodeScriptProbe
 {
 public:
-    IMPLEMENT_REFLECTION(OtherSceneNodeScriptProbe);
+    IMPLEMENT_REFLECTION(OtherSceneNodeScriptProbe, SceneNodeScriptProbe);
 };
 
 TEST_F(SceneNodeTest, AddNode)

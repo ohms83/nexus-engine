@@ -13,27 +13,13 @@ USING_NAMESPACE_NXS;
 
 DEFINE_LOG(InputManager);
 
-static Ptr<InputManager> inputManager;
-
-void InputManager::Init()
+InputManager::InputManager()
 {
-    inputManager = std::make_unique<InputManager>();
 #if ENABLE_LOGGING
     ENABLE_LOG(LogInputManager);
 #else
     DISABLE_LOG(LogInputManager);
 #endif
-}
-
-void InputManager::Destroy()
-{
-    inputManager.reset();
-}
-
-InputManager& InputManager::Instance()
-{
-    NXS_ASSERT_MSG(inputManager != nullptr, "InputManager instance is not initialized.");
-    return *inputManager;
 }
 
 void InputManager::Update()
@@ -44,8 +30,13 @@ void InputManager::Cleanup()
 {
     keyDownEventCallback.disconnect_all();
     keyUpEventCallback.disconnect_all();
+    mouseDownEventCallback.disconnect_all();
+    mouseUpEventCallback.disconnect_all();
+    mouseMotionEventCallback.disconnect_all();
     m_axisInputMap.clear();
     m_keys.clear();
+    m_mouseButtons.clear();
+    m_mouseAxisMappings.clear();
 }
 
 void InputManager::ClearKeyStates()
@@ -87,7 +78,7 @@ glm::vec3 InputManager::GetAxisValue(const std::string& actionName) const
 
 void InputManager::RegisterMouseAxisInputMap(const std::string& actionName, const MouseAxisMapping& inputMap)
 {
-    m_mouseAxisMappings[actionName] = { inputMap, glm::vec3{0, 0, 0} };
+    m_mouseAxisMappings[actionName] = { inputMap, glm::vec2{0, 0}, glm::vec2{0, 0} };
 }
 
 glm::vec2 InputManager::GetMouseAxisValue(const std::string& actionName) const
@@ -105,7 +96,7 @@ glm::vec2 InputManager::GetMouseAxisValue(const std::string& actionName) const
     #endif
         return mapping.scale * (prevPos - pos);
     }
-    return glm::vec3{0, 0, 0};
+    return glm::vec2{0, 0};
 }
 
 void InputManager::OnKeyDown(const SDL_Keycode key)

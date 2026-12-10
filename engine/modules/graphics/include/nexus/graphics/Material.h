@@ -90,7 +90,7 @@ NXS_NAMESPACE
 
     class Material final : public Resource, public IReflectable
     {
-        IMPLEMENT_REFLECTION(Material)
+        IMPLEMENT_REFLECTION(Material, IReflectable)
     public:
         explicit Material(std::string path, uint32_t resourceId);
 
@@ -106,7 +106,7 @@ NXS_NAMESPACE
         bool cull = false;
         bool depthTest = false;
         bool depthWrite = false;
-        //! Include this mesh in the directional shadow map; alpha is not sampled in the shadow pass.
+        //! Include this mesh in shadow maps, with diffuse and opacity map alpha testing.
         bool castShadow = true;
         //! Apply the directional shadow map when shading this material.
         bool receiveShadows = true;

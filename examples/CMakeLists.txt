@@ -9,6 +9,7 @@ macro(add_example_executable TARGET)
 
     add_executable(${TARGET} ${ARG_SOURCES})
     target_link_libraries(${TARGET} nexus-engine)
+    add_dependencies(${TARGET} nexus-rhi-opengl)
 endmacro()
 
 add_example_executable(example-01 SOURCES example-01-HelloWorld.cpp)

@@ -12,8 +12,6 @@ NXS_NAMESPACE
     class ModelComponent : public IComponent
     {
     public:
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(ModelComponent);
         
         void AcceptReflector(IReflector& reflector) override

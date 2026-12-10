@@ -28,3 +28,4 @@ target_compile_definitions(nexus-editor PRIVATE
 )
 
 target_link_libraries(nexus-editor nexus-engine)
+add_dependencies(nexus-editor nexus-rhi-opengl)

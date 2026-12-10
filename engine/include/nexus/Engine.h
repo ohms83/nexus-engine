@@ -13,6 +13,8 @@
 
 NXS_NAMESPACE
 {
+    class InputManager;
+
     class Engine final
     {
     public:
@@ -58,11 +60,18 @@ NXS_NAMESPACE
             return m_sceneManager;
         }
 
+        NODISCARD Ref<InputManager> GetInputManager() const
+        {
+            NXS_ASSERT_MSG(m_inputManager != nullptr, "InputManager hasn't been initialized");
+            return m_inputManager;
+        }
+
     private:
         Ref<RenderSystem> m_renderSystem;
         Ref<ResourceManager> m_resourceManager;
         Ref<TaskScheduler> m_taskScheduler;
         Ref<SceneManager> m_sceneManager;
+        Ref<InputManager> m_inputManager;
 
         static void InitModules();
         static void ShutdownModules();

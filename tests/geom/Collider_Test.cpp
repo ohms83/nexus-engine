@@ -4,6 +4,7 @@
 #include "nexus/geom/Plane.h"
 #include "nexus/geom/Box.h"
 #include "nexus/geom/Sphere.h"
+#include "nexus/geom/Ray.h"
 
 USING_NAMESPACE_NXS;
 
@@ -93,4 +94,95 @@ TEST(ColliderTest, SphereFrustumIntersectionHandlesInsideOutsideAndTangency)
     EXPECT_TRUE(Geom::IsIntersect(Sphere(glm::vec3(1.5f, 0.0f, 0.0f), 0.5f), frustum));
     EXPECT_FALSE(Geom::IsIntersect(Sphere(glm::vec3(1.51f, 0.0f, 0.0f), 0.5f), frustum));
     EXPECT_FALSE(Geom::IsIntersect(Sphere(glm::vec3(0.0f), 0.0f), frustum));
+}
+
+TEST(ColliderTest, RaySphereIntersectionReturnsNearestForwardHit)
+{
+    const Sphere sphere(glm::vec3(0.0f), 1.0f);
+    Geom::IntersectResult result;
+
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(-3.0f, 0.0f, 0.0f), glm::vec3(2.0f, 0.0f, 0.0f)),
+        sphere,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 2.0f);
+    EXPECT_EQ(result.points.size(), 1);
+    EXPECT_EQ(result.points[0].point, glm::vec3(-1.0f, 0.0f, 0.0f));
+
+    result = {};
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        sphere,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 1.0f);
+}
+
+TEST(ColliderTest, RayPlaneIntersectionReturnsNearestForwardHit)
+{
+    const Plane plane(glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f, 2.0f, 0.0f));
+    Geom::IntersectResult result;
+
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(0.0f, 5.0f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f)),
+        plane,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 3.0f);
+    EXPECT_EQ(result.points[0].point, glm::vec3(0.0f, 2.0f, 0.0f));
+
+    result = {};
+    EXPECT_FALSE(Geom::IsIntersect(
+        Ray(glm::vec3(0.0f, 5.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f)),
+        plane,
+        &result));
+}
+
+TEST(ColliderTest, RayBoxIntersectionReturnsNearestForwardHit)
+{
+    const Box box(glm::vec3(0.0f), glm::vec3(1.0f));
+    Geom::IntersectResult result;
+
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(-3.0f, 0.0f, 0.0f), glm::vec3(2.0f, 0.0f, 0.0f)),
+        box,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 2.0f);
+    EXPECT_EQ(result.points.size(), 1);
+    EXPECT_EQ(result.points[0].point, glm::vec3(-1.0f, 0.0f, 0.0f));
+    EXPECT_EQ(result.points[0].normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+
+    result = {};
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        box,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 1.0f);
+
+    EXPECT_FALSE(Geom::IsIntersect(
+        Ray(glm::vec3(-3.0f, 2.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        box));
+}
+
+TEST(ColliderTest, RayFrustumIntersectionReturnsNearestForwardHit)
+{
+    const auto frustum = MakeColliderTestFrustum();
+    Geom::IntersectResult result;
+
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(-3.0f, 0.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        frustum,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 2.0f);
+    EXPECT_EQ(result.points.size(), 1);
+    EXPECT_EQ(result.points[0].point, glm::vec3(-1.0f, 0.0f, 0.0f));
+
+    result = {};
+    EXPECT_TRUE(Geom::IsIntersect(
+        Ray(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        frustum,
+        &result));
+    EXPECT_FLOAT_EQ(result.distance, 1.0f);
+
+    EXPECT_FALSE(Geom::IsIntersect(
+        Ray(glm::vec3(-3.0f, 2.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f)),
+        frustum));
 }

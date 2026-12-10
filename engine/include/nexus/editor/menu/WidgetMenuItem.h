@@ -15,7 +15,7 @@ NXS_NAMESPACE
     class WidgetMenuItem : public MenuItem
     {
     public:
-        using Base = MenuItem;
+        NXS_INHERIT(MenuItem);
 
         WidgetMenuItem(
             uint32_t group,

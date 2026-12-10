@@ -23,7 +23,7 @@ NXS_NAMESPACE
     public:
         explicit Camera(Ref<entt::registry> registry, const std::string& name = "");
 
-        IMPLEMENT_NODE(Camera);
+        IMPLEMENT_NODE(Camera, SceneNode);
         void AcceptReflector(IReflector& reflector) override;
 
         CameraComponent& Properties() { return *GetComponent<CameraComponent>(); }

@@ -12,6 +12,7 @@ target_link_libraries(nexus-rhi-opengl-test PRIVATE
     glad
     GTest::gtest_main
 )
+add_dependencies(nexus-rhi-opengl-test nexus-rhi-opengl)
 
 include(GoogleTest)
 gtest_discover_tests(nexus-rhi-opengl-test DISCOVERY_MODE PRE_TEST)

@@ -12,7 +12,7 @@ NXS_NAMESPACE
     class TriggerMenuItem : public MenuItem
     {
     public:
-        using Base = MenuItem;
+        NXS_INHERIT(MenuItem);
         using HandleFunction = std::function<void()>;
 
         TriggerMenuItem();

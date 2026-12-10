@@ -164,3 +164,16 @@ class MyClass : public IReflectable {
 - **Scene graph traversal**: `SceneNode::FindNode()`, `GetAllChildren()`, `GetAllDescendants()`
 - **ECS queries**: `registry.view<ComponentA, ComponentB>()` for multi-component systems
 - **Render pass registration**: `SceneRenderer::RegisterRenderPass()` for extensible pipelines
+
+---
+
+## Git
+- Submodules are used for 3rd party dependencies
+- Use `git submodule update --init --recursive` after cloning
+- Commit changes to submodules carefully
+- Use `git submodule status` to check their state
+- Update with `git submodule update --recursive` if needed
+- Commit message convention: use type(scope): message format
+- Example: feat(engine): add new rendering pass
+- **DON'T** include "Co-authored-by: Copilot" in commits messages
+- Keep commit messages concise and clear

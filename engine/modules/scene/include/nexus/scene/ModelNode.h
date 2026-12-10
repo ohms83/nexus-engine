@@ -9,12 +9,10 @@ NXS_NAMESPACE
     class ModelNode : public SceneNode
     {
     public:
-        using Base = SceneNode;
-
         ModelNode(Ref<entt::registry> registry, std::string name = "");
         virtual ~ModelNode() override = default;
 
-        IMPLEMENT_NODE(ModelNode);
+        IMPLEMENT_NODE(ModelNode, SceneNode);
 
         NODISCARD Box GetBound() const override;
 

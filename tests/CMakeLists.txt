@@ -26,6 +26,7 @@ target_link_libraries(nexus-test PRIVATE
     nexus-engine
     GTest::gtest_main # Provides main() for Google Test
 )
+add_dependencies(nexus-test nexus-rhi-opengl)
 
 target_compile_definitions(nexus-test
     PRIVATE TEST_DATA_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/test_data"

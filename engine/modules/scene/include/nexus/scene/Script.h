@@ -9,7 +9,7 @@ NXS_NAMESPACE
 
     class Script : public IReflectable
     {
-        IMPLEMENT_REFLECTION(Script)
+        IMPLEMENT_REFLECTION(Script, IReflectable)
     public:
         Script();
         explicit Script(Ref<SceneNode> owner);

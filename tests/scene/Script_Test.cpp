@@ -8,7 +8,7 @@ namespace
     class ScriptProbe : public Script
     {
     public:
-        IMPLEMENT_REFLECTION(ScriptProbe);
+        IMPLEMENT_REFLECTION(ScriptProbe, Script);
 
         ScriptProbe() = default;
         explicit ScriptProbe(Ref<SceneNode> owner) : Script(owner) {}

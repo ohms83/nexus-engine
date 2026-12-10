@@ -42,7 +42,7 @@ void CameraController::OnBegin()
     auto camera = PTR_CAST<Camera>(GetOwner());
     NXS_ASSERT(camera);
 
-    auto& inputManager = nxs::InputManager::Instance();
+    auto inputManager = nxs::Engine::Instance().GetInputManager();
     nxs::KeyInputMap cameraMovementKeyInput = {
         {
             {SDLK_W, nxs::KeyInputMap::AxisMinusZ},
@@ -66,9 +66,9 @@ void CameraController::OnBegin()
         SDL_BUTTON_RIGHT,
         {0.25f, 0.25f}
     };
-    inputManager.RegisterAxisInputMap(s_MovementAxis, cameraMovementKeyInput);
-    inputManager.RegisterAxisInputMap(s_CameraTurnAxis, cameraTurnKeyInput);
-    inputManager.RegisterMouseAxisInputMap(s_CameraTurnAxis, cameraTurnMouseInput);
+    inputManager->RegisterAxisInputMap(s_MovementAxis, cameraMovementKeyInput);
+    inputManager->RegisterAxisInputMap(s_CameraTurnAxis, cameraTurnKeyInput);
+    inputManager->RegisterMouseAxisInputMap(s_CameraTurnAxis, cameraTurnMouseInput);
 
     m_pitchAngle = glm::degrees(glm::asin(glm::clamp(camera->Forward().y, -1.0f, 1.0f)));
 }
@@ -76,10 +76,10 @@ void CameraController::OnBegin()
 void CameraController::OnUpdate(float dt)
 {
     auto camera = PTR_CAST<Camera>(GetOwner());
-    const auto& inputManager = nxs::InputManager::Instance();
+    const auto inputManager = nxs::Engine::Instance().GetInputManager();
 
-    glm::vec3 turnVec = inputManager.GetAxisValue(s_CameraTurnAxis);
-    const glm::vec2 mouseTurnVec = inputManager.GetMouseAxisValue(s_CameraTurnAxis);
+    glm::vec3 turnVec = inputManager->GetAxisValue(s_CameraTurnAxis);
+    const glm::vec2 mouseTurnVec = inputManager->GetMouseAxisValue(s_CameraTurnAxis);
     m_turnVec = nxs::Vector::SafeNormalize(turnVec);
     
     auto& transform = *camera->GetComponent<nxs::TransformComponent>();
@@ -99,6 +99,6 @@ void CameraController::OnUpdate(float dt)
         transform.SetQuaternion(yaw * transform.GetQuaternion() * pitch);
     }
 
-    m_moveVec = nxs::Vector::SafeNormalize(camera->GetOrientation() * inputManager.GetAxisValue(s_MovementAxis));
+    m_moveVec = nxs::Vector::SafeNormalize(camera->GetOrientation() * inputManager->GetAxisValue(s_MovementAxis));
     transform.Translate(m_moveVec * moveSpeed * dt);
 }

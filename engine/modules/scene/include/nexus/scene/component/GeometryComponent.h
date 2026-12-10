@@ -8,8 +8,6 @@ NXS_NAMESPACE
 {
     struct BoxComponent : IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(BoxComponent);
 
         void AcceptReflector(IReflector& reflector) override
@@ -44,8 +42,6 @@ NXS_NAMESPACE
 
     struct SphereComponent : IComponent
     {
-        using Base = IComponent;
-
         IMPLEMENT_COMPONENT(SphereComponent);
 
         void AcceptReflector(IReflector& reflector) override

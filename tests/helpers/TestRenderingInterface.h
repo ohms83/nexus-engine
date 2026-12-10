@@ -10,8 +10,6 @@ USING_NAMESPACE_NXS;
 class FakdeVertexBuffer : public VertexBuffer
 {
 public:
-    using Super = VertexBuffer;
-
     FakdeVertexBuffer() {}
     ~FakdeVertexBuffer() override {}
 
@@ -33,8 +31,6 @@ protected:
 class FakeIndexBuffer : public IndexBuffer
 {
 public:
-    using Super = IndexBuffer;
-
     FakeIndexBuffer() {}
     ~FakeIndexBuffer() override {}
 
@@ -54,8 +50,6 @@ protected:
 class FakeTexture : public TextureProxy
 {
 public:
-    using Base = TextureProxy;
-
     FakeTexture() : TextureProxy(TextureDescription {}) { m_textureID = 1; }
     ~FakeTexture() override {}
 

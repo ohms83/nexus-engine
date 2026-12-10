@@ -37,7 +37,7 @@ NXS_NAMESPACE
         explicit DirectionalLight(Ref<entt::registry> registry, std::string name = "");
         ~DirectionalLight() override = default;
 
-        IMPLEMENT_NODE(DirectionalLight);
+        IMPLEMENT_NODE(DirectionalLight, SceneNode);
 
         NODISCARD LightProperties& Properties() override
         {
@@ -69,7 +69,7 @@ NXS_NAMESPACE
         explicit PointLight(Ref<entt::registry> registry, std::string  name = "");
         ~PointLight() override = default;
 
-        IMPLEMENT_NODE(PointLight);
+        IMPLEMENT_NODE(PointLight, SceneNode);
 
         NODISCARD LightProperties& Properties() override
         {

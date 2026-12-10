@@ -14,6 +14,48 @@ DEFINE_LOG(ShadowPass);
 
 #define LIGHT_SHADOW 1
 
+namespace
+{
+    void BindAlphaTestTextures(GpuProgram& shadowProgram, const Ref<Material>& material)
+    {
+        Ref<Texture> diffuseMap;
+        Ref<Texture> opacityMap;
+        if (material)
+        {
+            for (uint32_t slot = 0; slot < material->TextureCount(); ++slot)
+            {
+                const auto type = material->GetTextureType(slot);
+                const auto texture = material->GetTexture(slot);
+                if (type == TextureType::Diffuse)
+                {
+                    diffuseMap = texture;
+                }
+                else if (type == TextureType::Opacity)
+                {
+                    opacityMap = texture;
+                }
+            }
+        }
+
+        shadowProgram.SetUniformInt("_HasDiffuseMap", diffuseMap ? 1 : 0);
+        shadowProgram.SetUniformInt("_HasOpacityMap", opacityMap ? 1 : 0);
+        if (diffuseMap)
+        {
+            shadowProgram.SetUniformTexture2D(
+                "_DiffuseMap",
+                diffuseMap->GetProxy(),
+                0);
+        }
+        if (opacityMap)
+        {
+            shadowProgram.SetUniformTexture2D(
+                "_OpacityMap",
+                opacityMap->GetProxy(),
+                1);
+        }
+    }
+}
+
 ShadowPass::ShadowPass()
 {
     name = "Shadow Pass";
@@ -57,16 +99,39 @@ bool ShadowPass::CreateDirectShadowShader(const IGpuResourceFactory& factory)
     constexpr auto vertexSource = R"(
         #version 330 core
         layout (location = 0) in vec3 aPos;
+        layout (location = 6) in vec2 aTexCoord0;
         uniform mat4 _Model;
         uniform mat4 _LightSpaceMatrix;
+        out vec2 TexCoord0;
         void main()
         {
+            TexCoord0 = aTexCoord0;
             gl_Position = _LightSpaceMatrix * _Model * vec4(aPos, 1.0);
         }
     )";
     constexpr auto fragmentSource = R"(
         #version 330 core
-        void main() {}
+        in vec2 TexCoord0;
+        uniform sampler2D _DiffuseMap;
+        uniform sampler2D _OpacityMap;
+        uniform int _HasDiffuseMap;
+        uniform int _HasOpacityMap;
+        void main()
+        {
+            float alpha = 1.0;
+            if (_HasDiffuseMap != 0)
+            {
+                alpha *= texture(_DiffuseMap, TexCoord0).a;
+            }
+            if (_HasOpacityMap != 0)
+            {
+                alpha *= texture(_OpacityMap, TexCoord0).r;
+            }
+            if (alpha < 0.5)
+            {
+                discard;
+            }
+        }
     )";
     m_directShadowProgram->BeginCompile()
         .AddSource(vertexSource, GpuProgram::Type::Vertex)
@@ -88,9 +153,12 @@ bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
     constexpr auto vertexSource = R"(
         #version 330 core
         layout (location = 0) in vec3 aPos;
+        layout (location = 6) in vec2 aTexCoord0;
         uniform mat4 _Model;
+        out vec2 TexCoord0;
         void main()
         {
+            TexCoord0 = aTexCoord0;
             gl_Position = _Model * vec4(aPos, 1.0);
         }
     )";
@@ -102,6 +170,8 @@ bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
         uniform mat4 _ShadowMatrices[6];
 
         out vec4 FragPos; // FragPos from GS (output per emitvertex)
+        in vec2 TexCoord0[];
+        out vec2 ShadowTexCoord0;
 
         void main()
         {
@@ -111,6 +181,7 @@ bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
                 for(int i = 0; i < 3; ++i) // for each triangle vertex
                 {
                     FragPos = gl_in[i].gl_Position;
+                    ShadowTexCoord0 = TexCoord0[i];
                     gl_Position = _ShadowMatrices[face] * FragPos;
                     EmitVertex();
                 }    
@@ -121,12 +192,31 @@ bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
     constexpr auto fragmentSource = R"(
         #version 330 core
         in vec4 FragPos;
+        in vec2 ShadowTexCoord0;
 
         uniform vec3 _LightPos;
         uniform float _FarPlane;
+        uniform sampler2D _DiffuseMap;
+        uniform sampler2D _OpacityMap;
+        uniform int _HasDiffuseMap;
+        uniform int _HasOpacityMap;
 
         void main()
         {
+            float alpha = 1.0;
+            if (_HasDiffuseMap != 0)
+            {
+                alpha *= texture(_DiffuseMap, ShadowTexCoord0).a;
+            }
+            if (_HasOpacityMap != 0)
+            {
+                alpha *= texture(_OpacityMap, ShadowTexCoord0).r;
+            }
+            if (alpha < 0.5)
+            {
+                discard;
+            }
+
             // get distance between fragment and light source
             float lightDistance = length(FragPos.xyz - _LightPos);
             
@@ -216,7 +306,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
     const auto mainView = ISceneView::GetMainView();
     const auto viewFrustum = mainView ? mainView->GetViewFrustum() : Frustum {};
     {
-        ZoneScopedN("ShadowPass_CalculateLightBounds");
+        ZoneScopedN("ShadowPass_PopulateReceivers");
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
         {
@@ -259,6 +349,9 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
 
     for (auto* light : lights)
     {
+        ZoneScoped;
+        const auto& lightName = light->GetName();
+        ZoneName(lightName.c_str(), lightName.size());
         DirectionalLight* shadowLight = CAST<DirectionalLight*>(light);
         if (!shadowLight) continue;
 
@@ -284,13 +377,16 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
 
         glm::vec3 lightBoundsMin(std::numeric_limits<float>::max());
         glm::vec3 lightBoundsMax(std::numeric_limits<float>::lowest());
-        for (const auto& receiver : receivers)
         {
-            const glm::vec3 lightCenter =
-                glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
-            const glm::vec3 extent(receiver.radius);
-            lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
-            lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+            ZoneScopedN("ShadowPass_CalculateLightBounds");
+            for (const auto& receiver : receivers)
+            {
+                const glm::vec3 lightCenter =
+                    glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
+                const glm::vec3 extent(receiver.radius);
+                lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
+                lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+            }
         }
 
         Array<ShadowBounds> relevantCasters;
@@ -383,6 +479,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
                     "_Model",
                     shadowMesh.modelMatrix,
                     false);
+                BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial());
                 mesh->GetVertexBuffer()->Bind();
                 rs.DrawIndexed(indexBuffer);
             }
@@ -532,6 +629,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
                 "_Model",
                 shadowMesh.modelMatrix,
                 false);
+            BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial());
             mesh->GetVertexBuffer()->Bind();
             rs.DrawIndexed(mesh->GetIndexBuffer());
         }

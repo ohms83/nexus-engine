@@ -8,7 +8,7 @@ NXS_NAMESPACE
     class ConsoleMenuItem : public WidgetMenuItem
     {
     public:
-        using Base = WidgetMenuItem;
+        NXS_INHERIT(WidgetMenuItem);
 
         ConsoleMenuItem(
             uint32_t group,

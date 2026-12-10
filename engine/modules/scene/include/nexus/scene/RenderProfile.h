@@ -36,7 +36,7 @@ NXS_NAMESPACE
      */
     struct RenderProfile : public IReflectable
     {
-        IMPLEMENT_REFLECTION_STRUCT(RenderProfile);
+        IMPLEMENT_REFLECTION_STRUCT(RenderProfile, IReflectable);
 
         /**
          * @brief Serialize all profile settings to a VariantData map.

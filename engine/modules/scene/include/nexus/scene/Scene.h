@@ -20,9 +20,7 @@ NXS_NAMESPACE
     class Scene : public SceneNode
     {
     public:
-        using Base = SceneNode;
-
-        IMPLEMENT_REFLECTION(Scene);
+        IMPLEMENT_REFLECTION(Scene, SceneNode);
 
         explicit Scene(const std::string& name);
         virtual ~Scene() override;

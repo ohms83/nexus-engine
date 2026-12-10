@@ -111,8 +111,8 @@ protected:
             }
         };
 
-        auto& inputManager = nxs::InputManager::Instance();
-        inputManager.RegisterAxisInputMap("model_rotate", modelRotationInput);
+        auto inputManager = nxs::Engine::Instance().GetInputManager();
+        inputManager->RegisterAxisInputMap("model_rotate", modelRotationInput);
         return true;
     }
 
@@ -303,8 +303,8 @@ private:
     {
         if (!m_loadModel) return;
 
-        const auto& inputManager = nxs::InputManager::Instance();
-        const glm::vec2 euler = inputManager.GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
+        const auto inputManager = nxs::Engine::Instance().GetInputManager();
+        const glm::vec2 euler = inputManager->GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
         m_euler.x += euler.x;
         m_euler.y += euler.y;
 
