@@ -42,16 +42,15 @@ void InputManager::Cleanup()
 void InputManager::ClearKeyStates()
 {
     m_keys.clear();
-    for (auto& [keyAxisMap, keyState] : m_axisInputMap | std::views::values)
+    for (auto& keyInputMap : m_axisInputMap | std::views::values)
     {
-        keyState = 0;
+        keyInputMap.keyState = 0;
     }
 
     m_mouseButtons.clear();
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        auto& [mapping, pos, prevPos] = mouseAxisMap;
-        pos = prevPos = {0, 0};
+        mouseAxisMap.pos = mouseAxisMap.prevPos = {0, 0};
     }
 }
 
@@ -65,13 +64,13 @@ glm::vec3 InputManager::GetAxisValue(const std::string& actionName) const
     glm::vec3 axisValue{};
     if (const auto&  inputMap = m_axisInputMap.find(actionName); inputMap != m_axisInputMap.end())
     {
-        auto& [keyAxisMap, keyState] = inputMap->second;
-        if (keyState & KeyInputMap::AxisPlusX)  axisValue.x += 1.0f;
-        if (keyState & KeyInputMap::AxisMinusX) axisValue.x -= 1.0f;
-        if (keyState & KeyInputMap::AxisPlusY)  axisValue.y += 1.0f;
-        if (keyState & KeyInputMap::AxisMinusY) axisValue.y -= 1.0f;
-        if (keyState & KeyInputMap::AxisPlusZ)  axisValue.z += 1.0f;
-        if (keyState & KeyInputMap::AxisMinusZ) axisValue.z -= 1.0f;
+        const KeyInputMap& keyInputMap = inputMap->second;
+        if (keyInputMap.keyState & KeyInputMap::AxisPlusX)  axisValue.x += 1.0f;
+        if (keyInputMap.keyState & KeyInputMap::AxisMinusX) axisValue.x -= 1.0f;
+        if (keyInputMap.keyState & KeyInputMap::AxisPlusY)  axisValue.y += 1.0f;
+        if (keyInputMap.keyState & KeyInputMap::AxisMinusY) axisValue.y -= 1.0f;
+        if (keyInputMap.keyState & KeyInputMap::AxisPlusZ)  axisValue.z += 1.0f;
+        if (keyInputMap.keyState & KeyInputMap::AxisMinusZ) axisValue.z -= 1.0f;
     }
     return axisValue;
 }
@@ -85,16 +84,16 @@ glm::vec2 InputManager::GetMouseAxisValue(const std::string& actionName) const
 {
     if (const auto& itr = m_mouseAxisMappings.find(actionName); itr != m_mouseAxisMappings.end())
     {
-        const auto& [mapping, pos, prevPos] = itr->second;
+        const MovieAxisMapValue& mouseAxisMap = itr->second;
     #if 0
         // TODO: Remove dependency on Math::ToString()
         LOG_DEBUG(LogInputManager, std::format("actionName={} pos={} prevPos={} diff={}",
             actionName,
-            Math::ToString(pos),
-            Math::ToString(prevPos),
-            Math::ToString(prevPos - pos)));
+            Math::ToString(mouseAxisMap.pos),
+            Math::ToString(mouseAxisMap.prevPos),
+            Math::ToString(mouseAxisMap.prevPos - mouseAxisMap.pos)));
     #endif
-        return mapping.scale * (prevPos - pos);
+        return mouseAxisMap.mapping.scale * (mouseAxisMap.prevPos - mouseAxisMap.pos);
     }
     return glm::vec2{0, 0};
 }
@@ -131,10 +130,9 @@ void InputManager::OnMouseDown(const int32_t buttonId, const float x, const floa
 
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        auto& [mapping, pos, prevPos] = mouseAxisMap;
-        if (!mapping.down || mapping.buttonIndex != buttonId) continue;
+        if (!mouseAxisMap.mapping.down || mouseAxisMap.mapping.buttonIndex != buttonId) continue;
 
-        pos = prevPos = {x, y};
+        mouseAxisMap.pos = mouseAxisMap.prevPos = {x, y};
     }
 
     mouseDownEventCallback(buttonId, x, y);
@@ -147,10 +145,9 @@ void InputManager::OnMouseUp(const int32_t buttonId, const float x, const float 
 
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        auto& [mapping, pos, prevPos] = mouseAxisMap;
-        if (!mapping.down || mapping.buttonIndex != buttonId) continue;
+        if (!mouseAxisMap.mapping.down || mouseAxisMap.mapping.buttonIndex != buttonId) continue;
 
-        pos = prevPos = {0, 0};
+        mouseAxisMap.pos = mouseAxisMap.prevPos = {0, 0};
     }
 
     mouseUpEventCallback(buttonId, x, y);
@@ -162,14 +159,15 @@ void InputManager::OnMouseMove(const float x, const float y)
     LOG_DEBUG(LogInputManager, std::format("OnMouseMove x={} y={}", x, y));
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        auto& [mapping, pos, prevPos] = mouseAxisMap;
-        if (mapping.down && !IsMouseDown(mapping.buttonIndex)) continue;
+        if (mouseAxisMap.mapping.down && !IsMouseDown(mouseAxisMap.mapping.buttonIndex)) continue;
 
-        prevPos = pos;
-        pos = {x, y};
+        mouseAxisMap.prevPos = mouseAxisMap.pos;
+        mouseAxisMap.pos = {x, y};
 #if 0
         // TODO: Remove dependency on Math::ToString()
-        LOG_DEBUG(LogInputManager, std::format("OnMouseMove pos={} prevPos={}", Math::ToString(pos), Math::ToString(prevPos)));
+        LOG_DEBUG(LogInputManager, std::format("OnMouseMove pos={} prevPos={}",
+            Math::ToString(mouseAxisMap.pos),
+            Math::ToString(mouseAxisMap.prevPos)));
 #endif
     }
     mouseMotionEventCallback(x, y);
