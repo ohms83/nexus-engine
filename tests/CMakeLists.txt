@@ -36,7 +36,7 @@ target_compile_definitions(nexus-test
 # during CMake configure time. This creates individual CTest tests
 # for each TEST() or TEST_F() defined in the source files.
 include(GoogleTest)
-gtest_discover_tests(nexus-test)
+gtest_discover_tests(nexus-test DISCOVERY_MODE PRE_TEST)
 
 add_subdirectory(
     "${CMAKE_CURRENT_SOURCE_DIR}/../engine/plugins/rhi-gl/tests"

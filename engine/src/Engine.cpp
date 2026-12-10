@@ -26,15 +26,6 @@ USING_NAMESPACE_NXS;
 
 //! Singleton instance.
 static Ptr<Engine> s_engine;
-static bool s_shuttingDown = false;
-
-NXS_NAMESPACE
-{
-    bool IsShuttingDown()
-    {
-        return s_shuttingDown;
-    }
-}
 
 Engine& Engine::Initialize(WindowContext window, const GraphicsConfig& graphicsConfig)
 {
@@ -73,7 +64,7 @@ void Engine::Destroy()
 
 void Engine::BeginShutdown()
 {
-    s_shuttingDown = true;
+    detail::g_shuttingDown = true;
 }
 
 Engine& Engine::Instance()

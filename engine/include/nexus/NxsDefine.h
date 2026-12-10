@@ -150,5 +150,13 @@ NXS_NAMESPACE
         return D_CAST<T>(obj) != nullptr;
     }
 
-    bool IsShuttingDown();
+    namespace detail
+    {
+        inline bool g_shuttingDown = false;
+    }
+
+    inline bool IsShuttingDown()
+    {
+        return detail::g_shuttingDown;
+    }
 }
