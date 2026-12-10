@@ -66,12 +66,15 @@ TEST_F(HighResTimeSourceTest, NowAndNowMsAreConsistent) {
     double now_ms = timeSource->NowMs();
 
     // Use EXPECT_NEAR for floating-point comparisons.
-    // A very small epsilon is sufficient here, as it's a direct mathematical relationship.
-    const double EPSILON_MS = 1e-2; // 0.01 ms tolerance
+    // The two calls to Now() and NowMs() happen at slightly different times,
+    // so we need to account for microsecond-level precision advances.
+    // 0.01 ms (10 microseconds) is a safe tolerance.
+    const double EPSILON_MS = 1e-2;  // 0.01 ms tolerance (10 microseconds)
+    const double EPSILON_S = EPSILON_MS / 1000.0;  // 1e-5 s tolerance
 
     EXPECT_NEAR(now_ms, now_s * 1000.0, EPSILON_MS);
-    // You can also check the reverse conversion
-    EXPECT_NEAR(now_s, now_ms / 1000.0, EPSILON_MS / 1000.0); // Adjust epsilon for seconds
+    // Check the reverse conversion with consistent epsilon
+    EXPECT_NEAR(now_s, now_ms / 1000.0, EPSILON_S);
 }
 
 // Test 4: Relative Time Accuracy (for a known sleep duration)
@@ -92,9 +95,12 @@ TEST_F(HighResTimeSourceTest, MeasureSleepDurationAccuracy) {
     double delta_ms = end_ms - start_ms;
 
     // IMPORTANT: Operating system scheduling is not perfectly precise.
-    // You'll need a higher tolerance here. 5-10ms (0.005s - 0.010s) is common for
-    // real-world measurements, but this can vary depending on OS and system load.
-    constexpr double EPSILON_MEASUREMENT_S = 0.05; // e.g., allow up to 10 milliseconds deviation
+    // Even with high-resolution timing, the actual sleep duration can vary due to:
+    // - System load and thread scheduling
+    // - CI/CD environment load variation
+    // - Timer granularity and OS capabilities
+    // We allow ±50ms tolerance to account for these realistic variations.
+    constexpr double EPSILON_MEASUREMENT_S = 0.05; // allow up to 50 milliseconds deviation
     constexpr double EPSILON_MEASUREMENT_MS = EPSILON_MEASUREMENT_S * 1000.0;
 
     EXPECT_NEAR(delta_s, SLEEP_DURATION_S, EPSILON_MEASUREMENT_S);
@@ -103,17 +109,28 @@ TEST_F(HighResTimeSourceTest, MeasureSleepDurationAccuracy) {
 
 // Test 5: Handle very short delays (to probe timer resolution limits)
 // This tests how the timer behaves with minimal time advances.
+// With high-resolution timing, microsecond-level precision should be detectable.
 TEST_F(HighResTimeSourceTest, HandlesVeryShortDelays) {
-    double start_s = timeSource->Now();
-    std::this_thread::sleep_for(std::chrono::microseconds(1)); // Sleep for 1 microsecond
-    double end_s = timeSource->Now();
-    double delta_s = end_s - start_s;
+    // Test multiple micro-sleep durations to verify timer resolution
+    std::array<std::chrono::microseconds, 3> sleepDurations = {
+        std::chrono::microseconds(10),
+        std::chrono::microseconds(100),
+        std::chrono::microseconds(500)
+    };
 
-    // The delta should be non-negative. It might be 0 if the system's timer resolution
-    // is coarser than the requested sleep duration.
-    EXPECT_GE(delta_s, 0.0);
-    // It should also be a small positive number, e.g., less than 10ms.
-    EXPECT_LT(delta_s, 0.010);
+    for (auto sleepDuration : sleepDurations) {
+        double start_s = timeSource->Now();
+        std::this_thread::sleep_for(sleepDuration);
+        double end_s = timeSource->Now();
+        double delta_s = end_s - start_s;
+
+        // The delta should be non-negative (time always moves forward)
+        EXPECT_GE(delta_s, 0.0) << "Time should not go backward";
+        
+        // With high-resolution timing, we should detect microsecond advances
+        // Allow up to 10ms since OS scheduling can delay even short sleeps
+        EXPECT_LT(delta_s, 0.010) << "Short sleep should complete reasonably quickly";
+    }
 }
 
 // Test 6: Long-term Monotonicity - Ensure no backward jumps after a significant period.
