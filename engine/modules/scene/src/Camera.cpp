@@ -153,3 +153,37 @@ void Camera::AcceptReflector(IReflector& reflector)
     }
     reflector.onValueChangedEvent.disconnect(connection);
 }
+
+Ray Camera::ScreenPointToRay(float x, float y) const
+{
+    const auto& cameraProps = Properties();
+
+    // Normalize screen coordinates to NDC space [-1, 1]
+    float ndcX = (2.0f * x) / cameraProps.width - 1.0f;
+    float ndcY = 1.0f - (2.0f * y) / cameraProps.height;
+
+    // Create ray in clip space (near and far points on the ray)
+    glm::vec4 rayNear = glm::vec4(ndcX, ndcY, -1.0f, 1.0f);
+    glm::vec4 rayFar = glm::vec4(ndcX, ndcY, 1.0f, 1.0f);
+
+    // Transform from clip space to view space
+    glm::mat4 invProj = glm::inverse(GetProjectionMatrix());
+    glm::vec4 viewNear = invProj * rayNear;
+    glm::vec4 viewFar = invProj * rayFar;
+
+    // Normalize by w component
+    viewNear /= viewNear.w;
+    viewFar /= viewFar.w;
+
+    // Transform from view space to world space
+    glm::mat4 invView = glm::inverse(GetViewMatrix());
+    glm::vec4 worldNear = invView * viewNear;
+    glm::vec4 worldFar = invView * viewFar;
+    
+    // Create ray starting from camera position with direction toward far point
+    // The ray origin should always be the camera's world position
+    glm::vec3 rayOrigin = GetGlobalPosition();
+    glm::vec3 rayDirection = glm::normalize(glm::vec3(worldFar - worldNear));
+
+    return Ray(rayOrigin, rayDirection);
+}
