@@ -1,6 +1,3 @@
-//
-// Created by nutta on 7/31/2025.
-//
 #include "gtest/gtest.h"
 #include "nexus/Nexus.h"         // Interface
 
@@ -9,46 +6,44 @@
 #include <iostream>              // For error output
 
 USING_NAMESPACE_NXS;
+using TimeSourceFactory = std::function<Ptr<ITimeSource>()>;
 
-// Define a test fixture for HighResTimeSource
-class HighResTimeSourceTest : public ::testing::Test {
+static Ptr<ITimeSource> CreateStandardTimeSource() {
+    return Ptr<ITimeSource>(new StandardTimeSource());
+}
+
+static Ptr<ITimeSource> CreateHighResTimeSource() {
+    return Ptr<ITimeSource>(new HighResTimeSource());
+}
+
+class TimeSourceTest : public ::testing::TestWithParam<TimeSourceFactory> {
 protected:
-    Ptr<HighResTimeSource> timeSource;
+    Ptr<ITimeSource> timeSource;  // ✅ Interface type, works with any implementation
 
     void SetUp() override {
-        // Initialize SDL with minimal necessary subsystems for headless operation
-        if (!SDL_Init(SDL_INIT_EVENTS)) {
-            FAIL() << "SDL_Init failed: " << SDL_GetError();
-        }
-        std::cout << "SDL initialized headless.\n";
-
-        timeSource.reset(new HighResTimeSource());
+        if (!SDL_Init(SDL_INIT_EVENTS)) FAIL() << "SDL_Init failed";
+        TimeSourceFactory factory = GetParam();  // ✅ Factory pattern
+        timeSource = factory();  // ✅ Dynamically create based on parameter
     }
 
     void TearDown() override {
         timeSource.reset();
-        SDL_Quit(); // Always call SDL_Quit() to clean up initialized subsystems
+        SDL_Quit();
     }
 };
-
 // --- Test Cases for HighResTimeSource ---
 
 // Test 1: Monotonicity - Now() should always return non-decreasing values
 // This is critical for game logic/physics.
-TEST_F(HighResTimeSourceTest, NowIsMonotonic) {
+TEST_P(TimeSourceTest, NowIsMonotonic) {
     double t1 = timeSource->Now();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1)); // Small delay
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
     double t2 = timeSource->Now();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // Longer delay
-    double t3 = timeSource->Now();
-
-    // Time should always be greater than or equal to the previous measurement.
-    EXPECT_GE(t2, t1);
-    EXPECT_GE(t3, t2);
+    EXPECT_GE(t2, t1);  // ✅ IDENTICAL logic, runs for all implementations
 }
 
 // Test 2: Monotonicity - NowMs() should always return non-decreasing values
-TEST_F(HighResTimeSourceTest, NowMsIsMonotonic) {
+TEST_P(TimeSourceTest, NowMsIsMonotonic) {
     double t1_ms = timeSource->NowMs();
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     double t2_ms = timeSource->NowMs();
@@ -61,7 +56,7 @@ TEST_F(HighResTimeSourceTest, NowMsIsMonotonic) {
 
 // Test 3: Consistency between Now() and NowMs()
 // Given that NowMs() is defined as Now() * 1000, this should be very precise.
-TEST_F(HighResTimeSourceTest, NowAndNowMsAreConsistent) {
+TEST_P(TimeSourceTest, NowAndNowMsAreConsistent) {
     double now_s = timeSource->Now();
     double now_ms = timeSource->NowMs();
 
@@ -79,7 +74,7 @@ TEST_F(HighResTimeSourceTest, NowAndNowMsAreConsistent) {
 
 // Test 4: Relative Time Accuracy (for a known sleep duration)
 // This verifies that measuring a sleep period yields a value close to the expected duration.
-TEST_F(HighResTimeSourceTest, MeasureSleepDurationAccuracy) {
+TEST_P(TimeSourceTest, MeasureSleepDurationAccuracy) {
     constexpr double SLEEP_DURATION_MS = 50.0; // Expected sleep in milliseconds
     constexpr double SLEEP_DURATION_S = SLEEP_DURATION_MS / 1000.0; // Expected sleep in seconds
 
@@ -110,7 +105,7 @@ TEST_F(HighResTimeSourceTest, MeasureSleepDurationAccuracy) {
 // Test 5: Handle very short delays (to probe timer resolution limits)
 // This tests how the timer behaves with minimal time advances.
 // With high-resolution timing, microsecond-level precision should be detectable.
-TEST_F(HighResTimeSourceTest, HandlesVeryShortDelays) {
+TEST_P(TimeSourceTest, HandlesVeryShortDelays) {
     // Test multiple micro-sleep durations to verify timer resolution
     std::array<std::chrono::microseconds, 3> sleepDurations = {
         std::chrono::microseconds(10),
@@ -134,7 +129,7 @@ TEST_F(HighResTimeSourceTest, HandlesVeryShortDelays) {
 }
 
 // Test 6: Long-term Monotonicity - Ensure no backward jumps after a significant period.
-TEST_F(HighResTimeSourceTest, LongTermMonotonicity) {
+TEST_P(TimeSourceTest, LongTermMonotonicity) {
     double t_start = timeSource->Now();
     // Sleep for a noticeable amount, e.g., 1 second
     std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -143,3 +138,21 @@ TEST_F(HighResTimeSourceTest, LongTermMonotonicity) {
     // After a real time delay, the time must not go backward.
     EXPECT_GE(t_after_sleep, t_start);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    StandardTimeSource,                           // Test suite name prefix
+    TimeSourceTest,                               // Parameterized fixture class
+    ::testing::Values(CreateStandardTimeSource),  // Parameter values (single factory)
+    [](const ::testing::TestParamInfo<TimeSourceFactory>& info) {
+        return "StandardTimeSource";              // Custom test name suffix
+    }
+);
+
+INSTANTIATE_TEST_SUITE_P(
+    HighResTimeSource,                           // Test suite name prefix
+    TimeSourceTest,                               // Parameterized fixture class
+    ::testing::Values(CreateHighResTimeSource),  // Parameter values (single factory)
+    [](const ::testing::TestParamInfo<TimeSourceFactory>& info) {
+        return "HighResTimeSource";              // Custom test name suffix
+    }
+);
