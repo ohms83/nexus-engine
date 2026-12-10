@@ -4,6 +4,7 @@
 
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/graphics/RenderSystem.h"
+#include "nexus/geom/Intersect.h"
 
 #include "tracy/Tracy.hpp"
 
@@ -93,7 +94,14 @@ void Scene::RefreshPartition()
     });
 }
 
-Color3F& Scene::Ambient()
+Ref<SceneNode> Scene::Pick(const Ray &ray)
+{
+    Array<SceneNode*> results;
+    if (m_partition) m_partition->Query(ray, results);
+    return Ref<SceneNode>();
+}
+
+Color3F &Scene::Ambient()
 {
     return GetComponent<AmbientLightComponent>()->color;
 }

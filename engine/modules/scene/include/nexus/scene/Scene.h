@@ -39,6 +39,14 @@ NXS_NAMESPACE
         void RefreshPartition();
         Ref<IScenePartition> GetPartition() const { return m_partition; }
 
+        /**
+         * @brief 
+         * 
+         * @param ray 
+         * @return Ref<SceneNode> 
+         */
+        Ref<SceneNode> Pick(const Ray& ray);
+
         Color3F& Ambient();
         NODISCARD const Color3F& Ambient() const;
 
