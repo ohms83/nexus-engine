@@ -94,6 +94,7 @@ target_include_directories(nexus-3rdparty
 )
 
 target_link_libraries(nexus-3rdparty
+    PUBLIC SDL3::SDL3
     PUBLIC mimalloc-static
     PUBLIC nexus-profiler
 )

@@ -14,4 +14,4 @@ target_link_libraries(nexus-rhi-opengl-test PRIVATE
 )
 
 include(GoogleTest)
-gtest_discover_tests(nexus-rhi-opengl-test)
+gtest_discover_tests(nexus-rhi-opengl-test DISCOVERY_MODE PRE_TEST)
