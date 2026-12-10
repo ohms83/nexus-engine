@@ -4,6 +4,15 @@
 #include <cassert>
 
 #include "nexus/debug/Assert.h" 
+#include "nexus/debug/LogDispatcher.h"
+
+DEFINE_LOG_DLL(DebugTest);
+
+TEST(LogCategoryTest, ExportedCategoriesHaveExpectedNames)
+{
+    EXPECT_EQ(LogDebugTest, "DebugTest");
+    EXPECT_EQ(LogTemp, "Temp");
+}
 
 class AssertTest : public ::testing::Test
 {
