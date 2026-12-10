@@ -37,6 +37,13 @@ jobs:
       if: matrix.compiler == 'MSVC'
       run: cmake -S "${{ github.workspace }}" -B "${{ steps.strings.outputs.build-output-dir }}" -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
+    - name: Install LLVM/Clang for Windows
+      if: matrix.compiler == 'Clang'
+      uses: egor-tensin/setup-clang@v1
+      with:
+        version: latest
+        platform: x64
+
     - name: Configure CMake with Clang
       if: matrix.compiler == 'Clang'
       run: >
@@ -45,6 +52,7 @@ jobs:
         -G Ninja
         -DCMAKE_C_COMPILER=clang
         -DCMAKE_CXX_COMPILER=clang++
+        -DCMAKE_CXX_FLAGS="-fms-compatibility-version=19.4"
         -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
     - name: Configure CMake with GCC
