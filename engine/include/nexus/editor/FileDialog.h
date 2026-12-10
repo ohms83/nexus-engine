@@ -3,6 +3,9 @@
 #include "nexus/NxsDefine.h"
 #include "nexus/container/Array.h"
 #include "nexus/ApplicationContext.h"
+#include "nexus/debug/LogDispatcher.h"
+
+DECLARE_LOG_EXTERN(FileDialog);
 
 NXS_NAMESPACE
 {

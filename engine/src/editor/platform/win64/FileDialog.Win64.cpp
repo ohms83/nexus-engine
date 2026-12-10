@@ -1,16 +1,12 @@
 #ifdef NXS_PLATFORM_WINDOWS
 
 #include "nexus/editor/FileDialog.h"
-#include "nexus/container/Array.h"
-#include "nexus/debug/LogDispatcher.h"
 
 #include <filesystem>
 #include <Windows.h>
 #include <commdlg.h>
 
 #define FILTER_MAX 512
-
-DEFINE_LOG(FileDialog);
 
 namespace nxs
 {

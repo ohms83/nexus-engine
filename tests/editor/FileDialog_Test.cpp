@@ -5,7 +5,7 @@
 // To test the non-exported function ConstructFilterList, we include the implementation file.
 // This is a common testing technique for private/static functions.
 #if defined(NXS_PLATFORM_WINDOWS)
-#include "engine/src/editor/FileDialog.Win64.cpp"
+#include "engine/src/editor/platform/win64/FileDialog.Win64.cpp"
 #endif
 
 #include <string_view>
