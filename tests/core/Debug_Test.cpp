@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <string>
-#include <cassert>
 
 #include "nexus/debug/Assert.h" 
 #include "nexus/debug/LogDispatcher.h"
+
+#include "helpers/Define.h"
 
 DEFINE_LOG_DLL(DebugTest);
 
@@ -99,7 +100,7 @@ TEST_F(AssertTest, Macro_NXS_ASSERT_ContainsFileAndConditionOnFailure)
         int a = 5;
         int b = 10;
         NXS_ASSERT(a == b);
-    }, "LOG: Assertion Failed! \\(.*:\\d+\\) a == b");
+    }, "LOG: Assertion Failed! \\(.*:" NXS_DIGIT_RE "\\) a == b");
 }
 
 TEST_F(AssertTest, Macro_NXS_ASSERT_MSG_ContainsCustomMessage)
@@ -111,7 +112,7 @@ TEST_F(AssertTest, Macro_NXS_ASSERT_MSG_ContainsCustomMessage)
 
         bool isLoaded = false;
         NXS_ASSERT_MSG(isLoaded, "Resource failed to load from disk!");
-    }, "LOG: Assertion Failed! \\(.*:\\d+\\) isLoaded\\. Resource failed to load from disk!");
+    }, "LOG: Assertion Failed! \\(.*:" NXS_DIGIT_RE "\\) isLoaded\\. Resource failed to load from disk!");
 }
 
 TEST_F(AssertTest, Macro_EvaluatesExpressionWithSideEffectsOnce)
