@@ -23,9 +23,16 @@ protected:
     void Update() override;
 
 private:
+    void ReleaseSelectedNode();
+    void HighlightSelectedNode(nxs::SceneNode* node);
+
     //! Editor camera.
     nxs::Ref<nxs::Camera> m_camera;
     nxs::Ref<nxs::SceneGraphWidget> m_sceneGraphWidget;
     nxs::Ref<nxs::PropertyWindow> m_propertyWindow;
     glm::vec3 m_cameraMoveDir{};
+
+    // TODO: Change to a shared pointer.
+    nxs::SceneNode* m_selectedNode = nullptr;
+    sigslot::connection m_nodeSelectEvent;
 };
