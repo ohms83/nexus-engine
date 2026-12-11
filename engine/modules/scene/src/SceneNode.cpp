@@ -645,9 +645,8 @@ void SceneNode::GetAllDescendants(ChildList& childrenList, bool parentFirst) con
     for (auto child : m_children)
     {
         if (parentFirst) childrenList.push_back(child);
-        else childrenList.insert(childrenList.begin(), child);
-
         child->GetAllDescendants(childrenList, parentFirst);
+        if (!parentFirst) childrenList.push_back(child);
     }
 }
 
@@ -689,6 +688,15 @@ Ref<SceneNode> SceneNode::FindNodeWithName(const std::string& name)
     }
 
     return nullptr;
+}
+
+size_t SceneNode::GetAllAncestors(Array<Ref<SceneNode>>& outAncestors) const
+{
+    outAncestors.clear();
+    VisitAncestors([&outAncestors, this](SceneNode& node) {
+        outAncestors.push_back(node.GetSelf());
+    });
+    return outAncestors.size();
 }
 
 void SceneNode::RemoveFromParent(bool reparentDescendants)

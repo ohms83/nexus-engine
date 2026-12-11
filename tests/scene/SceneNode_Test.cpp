@@ -40,6 +40,12 @@ public:
     IMPLEMENT_REFLECTION(OtherSceneNodeScriptProbe, SceneNodeScriptProbe);
 };
 
+class DerivedSceneNodeProbe : public SceneNode
+{
+public:
+    using SceneNode::SceneNode;
+};
+
 TEST_F(SceneNodeTest, AddNode)
 {
     // The specified node shouldn't have already existed before adding.
@@ -625,9 +631,7 @@ TEST_F(SceneNodeTest, GetAllChildren)
     SceneNode::ChildList children;
     parent->GetAllChildren(children);
 
-    EXPECT_EQ(children.size(), 2);
-    EXPECT_TRUE(std::find(children.begin(), children.end(), child1) != children.end());
-    EXPECT_TRUE(std::find(children.begin(), children.end(), child2) != children.end());
+    EXPECT_EQ(children, (SceneNode::ChildList{child1, child2}));
 }
 
 TEST_F(SceneNodeTest, GetAllDescendants)
@@ -640,10 +644,54 @@ TEST_F(SceneNodeTest, GetAllDescendants)
     SceneNode::ChildList descendants;
     parent->GetAllDescendants(descendants, true); // parentFirst
 
-    EXPECT_EQ(descendants.size(), 3);
-    EXPECT_TRUE(std::find(descendants.begin(), descendants.end(), child2) != descendants.end());
-    EXPECT_TRUE(std::find(descendants.begin(), descendants.end(), child1) != descendants.end());
-    EXPECT_TRUE(std::find(descendants.begin(), descendants.end(), grandchild) != descendants.end());
+    EXPECT_EQ(descendants, (SceneNode::ChildList{child1, grandchild, child2}));
+
+    descendants.clear();
+    parent->GetAllDescendants(descendants, false); // childFirst
+
+    EXPECT_EQ(descendants, (SceneNode::ChildList{grandchild, child1, child2}));
+}
+
+TEST_F(SceneNodeTest, VisitDescendantsVisitsDepthFirstParentFirst)
+{
+    auto parent = scene->EmplaceChild<SceneNode>("Parent");
+    auto child1 = parent->EmplaceChild<SceneNode>("Child1");
+    auto grandchild = child1->EmplaceChild<SceneNode>("Grandchild");
+    auto child2 = parent->EmplaceChild<SceneNode>("Child2");
+    SceneNode::ChildList visited;
+
+    parent->VisitDescendants([&visited](SceneNode& node) {
+        visited.push_back(node.GetSelf());
+    });
+
+    EXPECT_EQ(visited, (SceneNode::ChildList{child1, grandchild, child2}));
+}
+
+TEST_F(SceneNodeTest, VisitAncestorsVisitsNearestFirstAndExcludesSelf)
+{
+    auto parent = scene->EmplaceChild<SceneNode>("Parent");
+    auto child = parent->EmplaceChild<SceneNode>("Child");
+    auto grandchild = child->EmplaceChild<SceneNode>("Grandchild");
+    SceneNode::ChildList visited;
+
+    grandchild->VisitAncestors([&visited](SceneNode& node) {
+        visited.push_back(node.GetSelf());
+    });
+
+    EXPECT_EQ(visited, (SceneNode::ChildList{child, parent, scene}));
+}
+
+TEST_F(SceneNodeTest, GetAllAncestorsClearsOutputAndReturnsNearestFirst)
+{
+    auto parent = scene->EmplaceChild<SceneNode>("Parent");
+    auto child = parent->EmplaceChild<SceneNode>("Child");
+    auto grandchild = child->EmplaceChild<SceneNode>("Grandchild");
+    SceneNode::ChildList ancestors{grandchild};
+
+    const auto ancestorCount = grandchild->GetAllAncestors(ancestors);
+
+    EXPECT_EQ(ancestorCount, 3u);
+    EXPECT_EQ(ancestors, (SceneNode::ChildList{child, parent, scene}));
 }
 
 TEST_F(SceneNodeTest, GetAllDescendantsOfTypeReturnsOrderedMatches)
@@ -666,6 +714,27 @@ TEST_F(SceneNodeTest, GetAllDescendantsOfTypeReturnsOrderedMatches)
     EXPECT_EQ(childFirst[1], plain.get());
     EXPECT_EQ(childFirst[2], first.get());
     EXPECT_EQ(childFirst[3], second.get());
+}
+
+TEST_F(SceneNodeTest, GetAllDescendantsOfTypeFiltersAndPreservesTraversalOrder)
+{
+    auto parent = scene->EmplaceChild<SceneNode>("Parent");
+    auto ordinaryChild = parent->EmplaceChild<SceneNode>("Ordinary");
+    auto firstDerived = ordinaryChild->EmplaceChild<DerivedSceneNodeProbe>("First Derived");
+    auto nestedDerived = firstDerived->EmplaceChild<DerivedSceneNodeProbe>("Nested Derived");
+    auto secondDerived = parent->EmplaceChild<DerivedSceneNodeProbe>("Second Derived");
+
+    const auto parentFirst = parent->GetAllDescendantsOfType<DerivedSceneNodeProbe>(true);
+    ASSERT_EQ(parentFirst.size(), 3u);
+    EXPECT_EQ(parentFirst[0], firstDerived.get());
+    EXPECT_EQ(parentFirst[1], nestedDerived.get());
+    EXPECT_EQ(parentFirst[2], secondDerived.get());
+
+    const auto childFirst = parent->GetAllDescendantsOfType<DerivedSceneNodeProbe>(false);
+    ASSERT_EQ(childFirst.size(), 3u);
+    EXPECT_EQ(childFirst[0], nestedDerived.get());
+    EXPECT_EQ(childFirst[1], firstDerived.get());
+    EXPECT_EQ(childFirst[2], secondDerived.get());
 }
 
 TEST_F(SceneNodeTest, FindNodeById)
