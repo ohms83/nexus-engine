@@ -5,9 +5,7 @@
 
 #include <filesystem>
 
-USING_NAMESPACE_NXS;
-
-namespace nxs
+NXS_NAMESPACE
 {
     namespace FileDialog
     {

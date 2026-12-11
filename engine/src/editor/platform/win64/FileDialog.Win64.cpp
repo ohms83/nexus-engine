@@ -8,7 +8,7 @@
 
 #define FILTER_MAX 512
 
-namespace nxs
+NXS_NAMESPACE
 {
     /**
      * @brief Constructs a filter string for the Windows OPENFILENAME structure.
