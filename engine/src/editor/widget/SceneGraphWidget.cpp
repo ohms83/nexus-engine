@@ -8,6 +8,51 @@
 
 USING_NAMESPACE_NXS;
 
+ContextMenu::ContextMenu(const char* name)
+    : m_name(name)
+{
+    // Initialize data as a map.
+    data = VariantData::Map {};
+}
+
+void ContextMenu::Open()
+{
+    m_state = State::ToOpen;
+    if (onOpen) onOpen(*this);
+}
+
+void ContextMenu::Close()
+{
+    m_state = State::None;
+    if (onClose) onClose(*this);
+}
+
+void ContextMenu::Update()
+{
+    if (m_state == State::None) return;
+
+    const auto menuId = m_name.c_str();
+    if (m_state == State::ToOpen) {
+        ImGui::OpenPopup(menuId);
+        m_state = State::Open;
+    }
+
+    if (ImGui::BeginPopup(menuId))
+    {
+        for (const auto& item : items)
+        {
+            if (ImGui::MenuItem(item.name.c_str())) {
+                item.handler(data);
+            }
+        }
+
+        ImGui::EndPopup();
+    }
+    if (!ImGui::IsPopupOpen(menuId)) {
+        Close();
+    }
+}
+
 static void ShowNewNodeMenu(Ref<SceneNode> parent)
 {
     Array<std::string> nodeTypes;
@@ -43,6 +88,33 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     m_nodePickingEvent = msgBus.Register(editor::PickNodeEvent, [&](Identifier id) {
         OnNodeSelected(id);
     });
+
+    m_contextMenu = NewPtr<ContextMenu>("Scene Graph Context Menu");
+    m_contextMenu->items.emplace_back(ContextMenu::Item {
+        .name = "Delete",
+        .handler = [&](VariantData& data) {
+            if (m_contextNode == NXS_INVALID_ID) return;
+            auto node = SceneNode::FindNode(m_contextNode);
+            if (!node) return;
+            DeleteNode(node->GetSelf());
+        }
+    });
+    m_contextMenu->items.emplace_back(ContextMenu::Item {
+        .name = "Delete All Children",
+        .handler = [&](VariantData& data) {
+            if (m_contextNode == NXS_INVALID_ID) return;
+            auto node = SceneNode::FindNode(m_contextNode);
+            if (!node) return;
+            node->RemoveAllChildren();
+        }
+    });
+    m_contextMenu->items.emplace_back(ContextMenu::Item {
+        .name = "Cancel",
+        .handler = [&](VariantData& data) {}
+    });
+    m_contextMenu->onClose = [&](ContextMenu& menu) {
+        m_contextNode = NXS_INVALID_ID;
+    };
 }
 
 SceneGraphWidget::~SceneGraphWidget()
@@ -66,7 +138,7 @@ void SceneGraphWidget::Draw_Internal(RenderSystem& renderSystem)
 {
     if (!m_scene) return;
     DrawSceneNode(m_scene);
-    ShowContextMenu();
+    m_contextMenu->Update();
 }
 
 void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
@@ -85,6 +157,16 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
         ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(127, 127, 80, 255));
         nodeFlags |= ImGuiTreeNodeFlags_Selected;
     }
+    else if (nodeId == m_contextNode)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(80, 80, 127, 255));
+        nodeFlags |= ImGuiTreeNodeFlags_Selected;
+    }
+
+    if (m_revealPending && m_revealAncestors.contains(nodeId))
+    {
+        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+    }
 
     const bool isOpen = ImGui::TreeNodeEx(treeNodeID, nodeFlags, "%s", node->GetName().c_str());
 
@@ -92,6 +174,18 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     if (nodeId == m_selectedNode)
     {
         ImGui::PopStyleColor();
+    }
+    else if (nodeId == m_contextNode)
+    {
+        ImGui::PopStyleColor();
+    }
+
+    if (m_revealPending && nodeId == m_selectedNode)
+    {
+        if (!ImGui::IsItemVisible()) {
+            ImGui::SetScrollHereY(0.5f);
+        }
+        m_revealPending = false;
     }
 
     HandleInput(node);
@@ -113,52 +207,67 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
 void SceneGraphWidget::DeleteNode(Ref<SceneNode> node)
 {
     if (!node) return;
-    SelectNode(NXS_INVALID_ID);
+
+    if (node->GetId() == m_selectedNode)
+    {
+        SelectNode(NXS_INVALID_ID);
+    }
     node->RemoveFromParent();
 }
 
 void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
 {
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right))
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
     {
         SelectNode(node->GetId());
+    }
+
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup) &&
+        ImGui::IsMouseReleased(ImGuiMouseButton_Right))
+    {
+        m_contextNode = node->GetId();
+        m_contextMenu->Open();
     }
 }
 
 void SceneGraphWidget::ShowContextMenu()
 {
-    if (m_selectedNode == NXS_INVALID_ID) return;
-    static const char* contexMenuID = "Scene Graph Context Menu";
+    // if (m_contextMenu->node == NXS_INVALID_ID) return;
+    // static const char* contexMenuID = "Scene Graph Context Menu";
 
-    auto node = m_scene->FindChild(m_selectedNode, true);
-    if (!node) return;
+    // auto node = m_scene->FindChild(m_contextMenu->node, true);
+    // if (!node) return;
 
-    bool closePopup = false;
+    // if (m_contextMenu->toOpen)
+    // {
+    //     ImGui::OpenPopup(contexMenuID);
+    //     m_contextMenu->toOpen = false;
+    // }
 
-    if (ImGui::BeginPopupContextWindow(contexMenuID, ImGuiPopupFlags_MouseButtonRight))
-    {
-        ShowNewNodeMenu(node);
-        if (ImGui::MenuItem("Delete"))
-        {
-            DeleteNode(node);
-            closePopup = true;
-        }
-        if (ImGui::MenuItem("Delete All Children"))
-        {
-            node->RemoveAllChildren();
-            closePopup = true;
-        }
-        if (ImGui::MenuItem("Cancel"))
-        {
-            closePopup = true;
-        }
-        ImGui::EndPopup();
-    }
+    // if (ImGui::BeginPopupContextWindow(contexMenuID, ImGuiPopupFlags_MouseButtonRight))
+    // {
+    //     ShowNewNodeMenu(node);
+    //     if (ImGui::MenuItem("Delete"))
+    //     {
+    //         DeleteNode(node);
+    //         closePopup = true;
+    //     }
+    //     if (ImGui::MenuItem("Delete All Children"))
+    //     {
+    //         node->RemoveAllChildren();
+    //         closePopup = true;
+    //     }
+    //     if (ImGui::MenuItem("Cancel"))
+    //     {
+    //         closePopup = true;
+    //     }
+    //     ImGui::EndPopup();
+    // }
     
-    if (closePopup)
-    {
-        SelectNode(NXS_INVALID_ID);
-    }
+    // if (closePopup)
+    // {
+    //     m_contextNode = NXS_INVALID_ID;
+    // }
 }
 
 void SceneGraphWidget::SelectNode(Identifier id)
@@ -172,4 +281,23 @@ void SceneGraphWidget::SelectNode(Identifier id)
 void SceneGraphWidget::OnNodeSelected(Identifier id)
 {
     m_selectedNode = id;
+    m_revealAncestors.clear();
+    m_revealPending = false;
+
+    if (!m_scene || id == NXS_INVALID_ID) return;
+
+    SceneNode* selected;
+    if (m_scene->GetId() == id) {
+        selected = m_scene.get();
+    }
+    else {
+        selected = SceneNode::FindNode(id);
+    }
+
+    if (!selected) return;
+
+    selected->VisitAncestors([&](SceneNode& node) {
+        m_revealAncestors.insert(node.GetId());
+    });
+    m_revealPending = true;
 }
