@@ -17,6 +17,8 @@
 #include "nexus/graphics/Model.h"
 #include "nexus/graphics/GpuResourceFactory.h"
 #include "nexus/editor/widget/PropertyWindow.h"
+#include "nexus/editor/EditorEvent.h"
+#include "nexus/pattern/MessageBus.h"
 
 #include "utils/CameraUtils.h"
 
@@ -139,6 +141,7 @@ int main()
 
 NexusEditor::~NexusEditor()
 {
+    m_nodeSelectEvent.disconnect();
 }
 
 void NexusEditor::InitModel()
@@ -298,6 +301,14 @@ bool NexusEditor::Init_Internal()
         m_camera = nxs::editor::CameraUtils::InitCamera(*scene);
     });
 
+    auto& msgBus = nxs::MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodeSelectEvent = msgBus.Register(nxs::editor::PickNodeEvent, [&](nxs::Identifier id) {
+        if (id != m_selectedNode) {
+            ReleaseSelectedNode();
+        }
+        HighlightSelectedNode(id);
+    });
+
     return true;
 }
 
@@ -339,4 +350,39 @@ void NexusEditor::Update()
 
     const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
     m_propertyWindow->SetSceneNode(selectedNode);
+}
+
+void NexusEditor::ReleaseSelectedNode()
+{
+    if (m_selectedNode == NXS_INVALID_ID) return;
+
+    auto node = nxs::SceneNode::FindNode(m_selectedNode);
+    if (node)
+    {
+        auto meshComp = node->GetComponent<nxs::MeshComponent>();
+        if (meshComp)
+        {
+            meshComp->showBoundingSphere = false;
+            meshComp->showBoundingBox = false;
+        }
+    }
+
+    m_selectedNode = NXS_INVALID_ID;
+}
+
+void NexusEditor::HighlightSelectedNode(nxs::Identifier id)
+{
+    if (id == NXS_INVALID_ID) return;
+
+    auto node = nxs::SceneNode::FindNode(id);
+    if (!node) return;
+
+    auto meshComp = node->GetComponent<nxs::MeshComponent>();
+    if (!meshComp) return;
+
+    meshComp->showBoundingSphere = true;
+    meshComp->showBoundingBox = true;
+
+    m_selectedNode = id;
+    LOG_DEBUG(LogNexusEditor, std::format("Picking {}", node->GetName()));
 }

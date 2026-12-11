@@ -23,6 +23,7 @@ NXS_NAMESPACE
         void DrawSceneNode(Ref<SceneNode> node);
         void HandleInput(Ref<SceneNode> node);
         void ShowContextMenu();
+        void SelectNode(Identifier id);
 
     private:
         void DeleteNode(Ref<SceneNode> node);

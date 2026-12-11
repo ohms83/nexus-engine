@@ -19,7 +19,6 @@ NXS_NAMESPACE
         void OnLeftMouseUp(float x, float y);
         void OnRightMouseUp(float x, float y);
         void OnMouseMove(float x, float y);
-        void ReleaseSelectedNode();
 
         WeakRef<SceneManager> m_sceneManager;
         WeakRef<InputManager> m_inputManager;

@@ -1,5 +1,8 @@
 #include "PickAndSelect.h"
 
+#include "nexus/pattern/MessageBus.h"
+#include "nexus/editor/EditorEvent.h"
+
 USING_NAMESPACE_NXS;
 
 DEFINE_LOG(PickAndSelect);
@@ -59,8 +62,6 @@ void PickAndSelect::OnLeftMouseUp(float x, float y)
 {
     if (m_mouseMove) return;
 
-    ReleaseSelectedNode();
-
     auto sceneManager = m_sceneManager.lock();
     if (!sceneManager) return;
 
@@ -97,33 +98,17 @@ void PickAndSelect::OnLeftMouseUp(float x, float y)
                 }
             }
         }
-        m_selectedNode = closetNode;
 
-        auto meshComp = m_selectedNode->GetComponent<MeshComponent>();
-        if (!meshComp) return;
-
-        meshComp->showBoundingSphere = true;
-        meshComp->showBoundingBox = true;
-
-        LOG_DEBUG(LogPickAndSelect, std::format("Picking {}", m_selectedNode->GetName()));
+        auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+        msgBus.Dispatch(editor::PickNodeEvent, closetNode->GetId());
     }
 }
 
 void PickAndSelect::OnRightMouseUp(float x, float y)
 {
     if (m_mouseMove) return;
-    ReleaseSelectedNode();
-}
 
-void PickAndSelect::ReleaseSelectedNode()
-{
-    if (!m_selectedNode) return;
-
-    auto meshComp = m_selectedNode->GetComponent<MeshComponent>();
-    if (meshComp)
-    {
-        meshComp->showBoundingSphere = false;
-        meshComp->showBoundingBox = false;
-    }
-    m_selectedNode = nullptr;
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    // Release the currently selected node.
+    msgBus.Dispatch(editor::PickNodeEvent, NXS_INVALID_ID);
 }
