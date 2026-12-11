@@ -5,6 +5,7 @@
 #include "nexus/scene/SceneManager.h"
 
 #include "entt/entt.hpp"
+#include "sigslot/signal.hpp"
 
 NXS_NAMESPACE
 {
@@ -23,12 +24,15 @@ NXS_NAMESPACE
         void DrawSceneNode(Ref<SceneNode> node);
         void HandleInput(Ref<SceneNode> node);
         void ShowContextMenu();
-        void SelectNode(Identifier id);
 
     private:
+        void SelectNode(Identifier id);
         void DeleteNode(Ref<SceneNode> node);
+
+        void OnNodeSelected(Identifier id);
 
         Ref<Scene> m_scene;
         Identifier m_selectedNode;
+        sigslot::connection m_nodePickingEvent;
     };
 }

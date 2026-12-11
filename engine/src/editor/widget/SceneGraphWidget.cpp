@@ -38,11 +38,17 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     sceneManager.sceneChangedCallback.connect([this] (Ref<Scene> prev, Ref<Scene> current) {
         SetCurrentScene(current);
     });
+
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodePickingEvent = msgBus.Register(editor::PickNodeEvent, [&](Identifier id) {
+        OnNodeSelected(id);
+    });
 }
 
 SceneGraphWidget::~SceneGraphWidget()
 {
     m_scene.reset();
+    m_nodePickingEvent.disconnect();
 }
 
 void SceneGraphWidget::SetCurrentScene(Ref<Scene> scene)
@@ -157,8 +163,13 @@ void SceneGraphWidget::ShowContextMenu()
 
 void SceneGraphWidget::SelectNode(Identifier id)
 {
-    m_selectedNode = id;
-
     static auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
     msgBus.Dispatch(editor::PickNodeEvent, id);
+
+    OnNodeSelected(id);
+}
+
+void SceneGraphWidget::OnNodeSelected(Identifier id)
+{
+    m_selectedNode = id;
 }

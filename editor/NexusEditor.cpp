@@ -149,7 +149,7 @@ void NexusEditor::InitModel()
     const auto engine = nxs::Engine::Instance();
     const auto taskScheduler = engine.GetTaskScheduler();
     const auto resourceManager = engine.GetResourceManager();
-    const auto assetPath = GetAssetPath("meshes/sponza/sponza.obj");
+    const auto assetPath = GetAssetPath("meshes/sponza-new/sponza.obj");
 #if LOAD_ASYNC
     auto loadResult = resourceManager->GetResourceAsync(typeid(nxs::Model), assetPath, *taskScheduler);
     auto waitingTask = std::make_shared<nxs::RepeatTask>(-1, [this, loadResult]() {
