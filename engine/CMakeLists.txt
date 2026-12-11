@@ -97,6 +97,7 @@ target_link_libraries(nexus-engine
     PUBLIC nexus-io
     PUBLIC nexus-geom
     PUBLIC nexus-graphics
+    PUBLIC nexus-pattern
     PUBLIC nexus-serialize
     PUBLIC nexus-scene
     PUBLIC nexus-3rdparty
