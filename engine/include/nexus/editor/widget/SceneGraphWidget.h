@@ -16,10 +16,11 @@ NXS_NAMESPACE
     public:
         struct Item
         {
-            using Handler = std::function<void(VariantData& data)>;
+            using Handler = std::function<void(const std::string&, VariantData& data)>;
 
             std::string name;
             Handler handler;
+            Array<Item> children;
         };
 
         explicit ContextMenu(const char* name);
@@ -46,7 +47,6 @@ NXS_NAMESPACE
     class SceneGraphWidget : public EditorWidget
     {
     public:
-        // TODO: Change parameter to SceneManager.
         SceneGraphWidget(SceneManager& sceneManager);
         ~SceneGraphWidget();
 
@@ -57,7 +57,7 @@ NXS_NAMESPACE
         void SetCurrentScene(Ref<Scene> scene);
         void DrawSceneNode(Ref<SceneNode> node);
         void HandleInput(Ref<SceneNode> node);
-        void ShowContextMenu();
+        Array<ContextMenu::Item> BuildAddChildSubmenu();
 
     private:
         void SelectNode(Identifier id);

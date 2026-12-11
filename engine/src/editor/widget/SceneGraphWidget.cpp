@@ -8,6 +8,25 @@
 
 USING_NAMESPACE_NXS;
 
+static void DrawItems(const Array<ContextMenu::Item>& items, VariantData& data)
+{
+    for (const auto& item : items)
+    {
+        if (!item.children.empty())
+        {
+            if (ImGui::BeginMenu(item.name.c_str()))
+            {
+                DrawItems(item.children, data);
+                ImGui::EndMenu();
+            }
+        }
+        else if (ImGui::MenuItem(item.name.c_str()))
+        {
+            if (item.handler) item.handler(item.name, data);
+        }
+    }
+}
+
 ContextMenu::ContextMenu(const char* name)
     : m_name(name)
 {
@@ -39,13 +58,7 @@ void ContextMenu::Update()
 
     if (ImGui::BeginPopup(menuId))
     {
-        for (const auto& item : items)
-        {
-            if (ImGui::MenuItem(item.name.c_str())) {
-                item.handler(data);
-            }
-        }
-
+        DrawItems(items, data);
         ImGui::EndPopup();
     }
     if (!ImGui::IsPopupOpen(menuId)) {
@@ -91,8 +104,13 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
 
     m_contextMenu = NewPtr<ContextMenu>("Scene Graph Context Menu");
     m_contextMenu->items.emplace_back(ContextMenu::Item {
+        .name = "Add Child",
+        .handler = [&](const std::string&, VariantData&) {},
+        .children = BuildAddChildSubmenu()
+    });
+    m_contextMenu->items.emplace_back(ContextMenu::Item {
         .name = "Delete",
-        .handler = [&](VariantData& data) {
+        .handler = [&](const std::string&, VariantData&) {
             if (m_contextNode == NXS_INVALID_ID) return;
             auto node = SceneNode::FindNode(m_contextNode);
             if (!node) return;
@@ -101,7 +119,7 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     });
     m_contextMenu->items.emplace_back(ContextMenu::Item {
         .name = "Delete All Children",
-        .handler = [&](VariantData& data) {
+        .handler = [&](const std::string&, VariantData&) {
             if (m_contextNode == NXS_INVALID_ID) return;
             auto node = SceneNode::FindNode(m_contextNode);
             if (!node) return;
@@ -110,7 +128,7 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     });
     m_contextMenu->items.emplace_back(ContextMenu::Item {
         .name = "Cancel",
-        .handler = [&](VariantData& data) {}
+        .handler = [&](const std::string&, VariantData&) {}
     });
     m_contextMenu->onClose = [&](ContextMenu& menu) {
         m_contextNode = NXS_INVALID_ID;
@@ -230,44 +248,28 @@ void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
     }
 }
 
-void SceneGraphWidget::ShowContextMenu()
+Array<ContextMenu::Item> SceneGraphWidget::BuildAddChildSubmenu()
 {
-    // if (m_contextMenu->node == NXS_INVALID_ID) return;
-    // static const char* contexMenuID = "Scene Graph Context Menu";
+    Array<std::string> nodeTypes;
+    SceneNode::GetRegisteredNodeTypes(nodeTypes);
+    if (nodeTypes.empty()) Array<ContextMenu::Item>();
 
-    // auto node = m_scene->FindChild(m_contextMenu->node, true);
-    // if (!node) return;
+    Array<ContextMenu::Item> subMenuItems;
+    auto addChildFunc = [&](const std::string& name, VariantData&) {
+        auto parent = SceneNode::FindNode(m_contextNode);
+        if (!parent) return;
+        auto child = SceneNode::CreateChild(parent->GetSelf(), name);
+        if (child) child->Validate();
+    };
 
-    // if (m_contextMenu->toOpen)
-    // {
-    //     ImGui::OpenPopup(contexMenuID);
-    //     m_contextMenu->toOpen = false;
-    // }
-
-    // if (ImGui::BeginPopupContextWindow(contexMenuID, ImGuiPopupFlags_MouseButtonRight))
-    // {
-    //     ShowNewNodeMenu(node);
-    //     if (ImGui::MenuItem("Delete"))
-    //     {
-    //         DeleteNode(node);
-    //         closePopup = true;
-    //     }
-    //     if (ImGui::MenuItem("Delete All Children"))
-    //     {
-    //         node->RemoveAllChildren();
-    //         closePopup = true;
-    //     }
-    //     if (ImGui::MenuItem("Cancel"))
-    //     {
-    //         closePopup = true;
-    //     }
-    //     ImGui::EndPopup();
-    // }
-    
-    // if (closePopup)
-    // {
-    //     m_contextNode = NXS_INVALID_ID;
-    // }
+    for (auto type : nodeTypes)
+    {
+        subMenuItems.emplace_back(ContextMenu::Item {
+            .name = type,
+            .handler = addChildFunc
+        });
+    }
+    return subMenuItems;
 }
 
 void SceneGraphWidget::SelectNode(Identifier id)
