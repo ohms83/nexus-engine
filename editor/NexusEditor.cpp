@@ -149,7 +149,7 @@ void NexusEditor::InitModel()
     const auto engine = nxs::Engine::Instance();
     const auto taskScheduler = engine.GetTaskScheduler();
     const auto resourceManager = engine.GetResourceManager();
-    const auto assetPath = GetAssetPath("meshes/sponza/sponza.obj");
+    const auto assetPath = GetAssetPath("meshes/sponza-new/sponza.obj");
 #if LOAD_ASYNC
     auto loadResult = resourceManager->GetResourceAsync(typeid(nxs::Model), assetPath, *taskScheduler);
     auto waitingTask = std::make_shared<nxs::RepeatTask>(-1, [this, loadResult]() {
@@ -301,14 +301,12 @@ bool NexusEditor::Init_Internal()
         m_camera = nxs::editor::CameraUtils::InitCamera(*scene);
     });
 
-    auto& msgBus = nxs::MessageBus<std::string_view, nxs::SceneNode*>::Instance();
-    m_nodeSelectEvent = msgBus.Register(nxs::editor::PickNodeEvent, [&](nxs::SceneNode* node) {
-        if (node != m_selectedNode) {
+    auto& msgBus = nxs::MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodeSelectEvent = msgBus.Register(nxs::editor::PickNodeEvent, [&](nxs::Identifier id) {
+        if (id != m_selectedNode) {
             ReleaseSelectedNode();
         }
-        if (node) {
-            HighlightSelectedNode(node);
-        }
+        HighlightSelectedNode(id);
     });
 
     return true;
@@ -356,26 +354,35 @@ void NexusEditor::Update()
 
 void NexusEditor::ReleaseSelectedNode()
 {
-    if (!m_selectedNode) return;
+    if (m_selectedNode == NXS_INVALID_ID) return;
 
-    auto meshComp = m_selectedNode->GetComponent<nxs::MeshComponent>();
-    if (meshComp)
+    auto node = nxs::SceneNode::FindNode(m_selectedNode);
+    if (node)
     {
-        meshComp->showBoundingSphere = false;
-        meshComp->showBoundingBox = false;
+        auto meshComp = node->GetComponent<nxs::MeshComponent>();
+        if (meshComp)
+        {
+            meshComp->showBoundingSphere = false;
+            meshComp->showBoundingBox = false;
+        }
     }
 
-    m_selectedNode = nullptr;
+    m_selectedNode = NXS_INVALID_ID;
 }
 
-void NexusEditor::HighlightSelectedNode(nxs::SceneNode* node)
+void NexusEditor::HighlightSelectedNode(nxs::Identifier id)
 {
+    if (id == NXS_INVALID_ID) return;
+
+    auto node = nxs::SceneNode::FindNode(id);
+    if (!node) return;
+
     auto meshComp = node->GetComponent<nxs::MeshComponent>();
     if (!meshComp) return;
 
     meshComp->showBoundingSphere = true;
     meshComp->showBoundingBox = true;
 
-    m_selectedNode = node;
+    m_selectedNode = id;
     LOG_DEBUG(LogNexusEditor, std::format("Picking {}", node->GetName()));
 }

@@ -24,7 +24,7 @@ protected:
 
 private:
     void ReleaseSelectedNode();
-    void HighlightSelectedNode(nxs::SceneNode* node);
+    void HighlightSelectedNode(nxs::Identifier id);
 
     //! Editor camera.
     nxs::Ref<nxs::Camera> m_camera;
@@ -32,7 +32,6 @@ private:
     nxs::Ref<nxs::PropertyWindow> m_propertyWindow;
     glm::vec3 m_cameraMoveDir{};
 
-    // TODO: Change to a shared pointer.
-    nxs::SceneNode* m_selectedNode = nullptr;
+    nxs::Identifier m_selectedNode = NXS_INVALID_ID;
     sigslot::connection m_nodeSelectEvent;
 };

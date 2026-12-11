@@ -141,7 +141,11 @@ NXS_NAMESPACE
         void VisitDescendants(TVisitor&& visitor) const
         {
             ZoneScopedN("SceneNode_VisitDescendants");
-            VisitDescendantsImpl(visitor);
+            for (const auto& child : m_children)
+            {
+                visitor(*child);
+                child->VisitDescendants(visitor);
+            }
         }
 
         NODISCARD Ref<SceneNode> FindChild(Identifier id, bool recursive = false);
@@ -163,7 +167,20 @@ NXS_NAMESPACE
         NODISCARD size_t GetNumChildren() const { return m_children.size(); }
 
         NODISCARD Ref<SceneNode> GetParent() const { return m_parent.lock(); }
+        MAYBE_UNUSED size_t GetAllAncestors(Array<Ref<SceneNode>>& outAncestors) const;
         void RemoveFromParent(bool reparentDescendants = true);
+
+        template<typename TVisitor>
+        void VisitAncestors(TVisitor&& visitor) const
+        {
+            ZoneScopedN("SceneNode_VisitAncestors");
+            auto ancestor = GetParent();
+            while (ancestor)
+            {
+                visitor(*ancestor);
+                ancestor = ancestor->GetParent();
+            }
+        }
 
         void SetPosition(const glm::vec3& position);
         void SetOrientation(const glm::quat& orientation);
@@ -257,17 +274,6 @@ NXS_NAMESPACE
 
     private:
         void InvalidateGlobalTransform();
-
-        template<typename TVisitor>
-        void VisitDescendantsImpl(TVisitor& visitor) const
-        {
-            for (const auto& child : m_children)
-            {
-                ZoneScopedN("SceneNode_VisitDescendants_Visitor");
-                visitor(*child);
-                child->VisitDescendantsImpl(visitor);
-            }
-        }
 
         template<typename T>
         void AppendAllDescendantsOfType(Array<T*>& children, bool parentFirst) const

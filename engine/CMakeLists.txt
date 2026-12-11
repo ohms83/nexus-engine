@@ -81,6 +81,8 @@ nexus_target_defaults(nexus-editor-module)
 target_link_libraries(nexus-editor-module
     PUBLIC nexus-scene
     PUBLIC nexus-3rdparty
+    
+    PRIVATE nexus-pattern
     PRIVATE assimp::assimp
 )
 

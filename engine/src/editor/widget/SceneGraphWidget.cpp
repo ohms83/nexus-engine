@@ -1,6 +1,8 @@
 #include "editor/widget/SceneGraphWidget.h"
 #include "nexus/container/Array.h"
 #include "nexus/scene/Camera.h"
+#include "nexus/editor/EditorEvent.h"
+#include "nexus/pattern/MessageBus.h"
 
 #include "imgui.h"
 
@@ -36,17 +38,23 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     sceneManager.sceneChangedCallback.connect([this] (Ref<Scene> prev, Ref<Scene> current) {
         SetCurrentScene(current);
     });
+
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodePickingEvent = msgBus.Register(editor::PickNodeEvent, [&](Identifier id) {
+        OnNodeSelected(id);
+    });
 }
 
 SceneGraphWidget::~SceneGraphWidget()
 {
     m_scene.reset();
+    m_nodePickingEvent.disconnect();
 }
 
 void SceneGraphWidget::SetCurrentScene(Ref<Scene> scene)
 {
     m_scene = scene;
-    m_selectedNode = m_scene ? m_scene->GetId() : NXS_INVALID_ID;
+    SelectNode(m_scene ? m_scene->GetId() : NXS_INVALID_ID);
 }
 
 Identifier SceneGraphWidget::GetSelectedNode() const
@@ -105,7 +113,7 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
 void SceneGraphWidget::DeleteNode(Ref<SceneNode> node)
 {
     if (!node) return;
-    m_selectedNode = NXS_INVALID_ID;
+    SelectNode(NXS_INVALID_ID);
     node->RemoveFromParent();
 }
 
@@ -113,7 +121,7 @@ void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
 {
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left) || ImGui::IsItemClicked(ImGuiMouseButton_Right))
     {
-        m_selectedNode = node->GetId();
+        SelectNode(node->GetId());
     }
 }
 
@@ -149,6 +157,19 @@ void SceneGraphWidget::ShowContextMenu()
     
     if (closePopup)
     {
-        m_selectedNode = NXS_INVALID_ID;
+        SelectNode(NXS_INVALID_ID);
     }
+}
+
+void SceneGraphWidget::SelectNode(Identifier id)
+{
+    static auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    msgBus.Dispatch(editor::PickNodeEvent, id);
+
+    OnNodeSelected(id);
+}
+
+void SceneGraphWidget::OnNodeSelected(Identifier id)
+{
+    m_selectedNode = id;
 }

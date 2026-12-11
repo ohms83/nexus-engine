@@ -99,8 +99,8 @@ void PickAndSelect::OnLeftMouseUp(float x, float y)
             }
         }
 
-        auto& msgBus = MessageBus<std::string_view, SceneNode*>::Instance();
-        msgBus.Dispatch(editor::PickNodeEvent, closetNode);
+        auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+        msgBus.Dispatch(editor::PickNodeEvent, closetNode->GetId());
     }
 }
 
@@ -108,6 +108,7 @@ void PickAndSelect::OnRightMouseUp(float x, float y)
 {
     if (m_mouseMove) return;
 
-    auto& msgBus = MessageBus<std::string_view, SceneNode*>::Instance();
-    msgBus.Dispatch(editor::PickNodeEvent, nullptr);
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    // Release the currently selected node.
+    msgBus.Dispatch(editor::PickNodeEvent, NXS_INVALID_ID);
 }
