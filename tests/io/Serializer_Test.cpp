@@ -30,7 +30,7 @@ TEST_P(SerializerTestFixture, HandlesBoolType) {
 // Test Integer type serialization/deserialization
 TEST_P(SerializerTestFixture, HandlesIntType) {
     nxs::VariantData original_int(12345);
-    nxs::VariantData original_large_int(987654321012345LL); // Ensure int64_t handling
+    nxs::VariantData original_large_int(INT64_CAST(987654321012345LL)); // Ensure int64_t handling
     nxs::VariantData original_negative_int(-54321);
 
     nxs::VariantData decoded_int = RoundTrip(original_int);
