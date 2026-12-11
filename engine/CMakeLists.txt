@@ -75,15 +75,6 @@ endif()
 add_subdirectory(modules)
 add_subdirectory(plugins)
 
-# Expose mimalloc include directories for headers that include mimalloc.h
-# This is needed because nexus-container/Array.h includes "mimalloc.h"
-# and modules that link to nexus-container need access to the mimalloc headers
-get_target_property(MIMALLOC_INCLUDE_DIR mimalloc-static INTERFACE_INCLUDE_DIRECTORIES)
-if(MIMALLOC_INCLUDE_DIR)
-    # Add to nexus-container's interface includes
-    target_include_directories(nexus-container INTERFACE ${MIMALLOC_INCLUDE_DIR})
-endif()
-
 file(GLOB_RECURSE ENGINE_EDITOR_MODULE_SOURCES CONFIGURE_DEPENDS src/editor/*.cpp)
 add_library(nexus-editor-module STATIC ${ENGINE_EDITOR_MODULE_SOURCES})
 nexus_target_defaults(nexus-editor-module)

@@ -14,8 +14,8 @@ target_include_directories(${TARGET_NAME}
 target_link_libraries(${TARGET_NAME}
     PUBLIC nexus-config
     PUBLIC nexus-container
-    PUBLIC mimalloc-static
 
+    PRIVATE mimalloc
     PRIVATE nexus-debug
     PRIVATE SDL3::SDL3
 )
