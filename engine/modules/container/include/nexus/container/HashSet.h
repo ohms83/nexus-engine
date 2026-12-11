@@ -8,10 +8,10 @@
 NXS_NAMESPACE
 {
     template<typename T>
-    class HashSet: public std::unordered_set<T, std::less<T>, mi_stl_allocator<T>>
+    class HashSet : public std::unordered_set<T, std::hash<T>, std::equal_to<T>, mi_stl_allocator<T>>
     {
     public:
-        using Base = std::unordered_set<T, std::less<T>, mi_stl_allocator<T>>;
+        using Base = std::unordered_set<T, std::hash<T>, std::equal_to<T>, mi_stl_allocator<T>>;
         using Base::Base;
 
         HashSet() = default;
