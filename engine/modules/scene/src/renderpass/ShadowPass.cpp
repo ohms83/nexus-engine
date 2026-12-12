@@ -279,7 +279,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         if (!lightNode)
         {
             LOG_ERROR(LogShadowPass, std::format(
-                "Directional shadow map light node {} was not found.", nodeComponent.id));
+                "Directional shadow map light node {} was not found.", nodeComponent.id.Value()));
             continue;
         }
         if (!lightNode->IsActive()) continue;
@@ -520,7 +520,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         if (!lightNode)
         {
             LOG_ERROR(LogShadowPass, std::format(
-                "Point shadow map light node {} was not found.", nodeComponent.id));
+                "Point shadow map light node {} was not found.", nodeComponent.id.Value()));
             continue;
         }
         if (!lightNode->IsActive()) continue;

@@ -82,8 +82,6 @@ constexpr char const* NXS_BUILD_CFG = "Unknown";
 
 NXS_NAMESPACE
 {
-    using Identifier = uint32_t;
-
     /**
      * Reference counting type. This is just an alias to @c std::shared_ptr.
      */

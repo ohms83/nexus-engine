@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nexus/core/Identifier.h"
 #include "EditorWidget.h"
 #include "nexus/scene/Scene.h"
 #include "nexus/scene/SceneManager.h"
@@ -32,7 +33,7 @@ NXS_NAMESPACE
         void OnNodeSelected(Identifier id);
 
         Ref<Scene> m_scene;
-        Identifier m_selectedNode;
+        Identifier m_selectedNode{};
         sigslot::connection m_nodePickingEvent;
     };
 }

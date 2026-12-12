@@ -230,7 +230,7 @@ void RenderPass::Render(RenderSystem& rs, const ViewContext& viewCtx, const Scen
                 SetCameraUniforms(*gpuProgram, viewCtx.position, viewCtx.viewMatrix, viewCtx.projectionMatrix);
                 SetAmbientLightParams(*gpuProgram, *scene.GetRegistry());
                 const Identifier shadowLightId = sceneCtx.shadowMaps.empty()
-                    ? NXS_INVALID_ID
+                    ? Identifier{}
                     : sceneCtx.shadowMaps.front().lightId;
                 SetDirectLightParams(*gpuProgram, scene, shadowLightId);
                 SetPointLightParams(*gpuProgram, scene);
@@ -256,7 +256,7 @@ bool RenderPass::IsNodeActive(const SceneNodeComponent& nodeComp)
     const auto* node = SceneNode::FindNode(nodeComp.id);
     if (!node)
     {
-        LOG_ERROR(LogRenderPass, std::format("Scene node {} was not found.", nodeComp.id));
+        LOG_ERROR(LogRenderPass, std::format("Scene node {} was not found.", nodeComp.id.Value()));
         return false;
     }
     return node->IsActive();
@@ -297,7 +297,7 @@ void RenderPass::SetDirectLightParams(
         SceneNode* nodePtr = SceneNode::FindNode(node.id);
         if (!nodePtr)
         {
-            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetDirectLightParams: SceneNode with ID {} not found.", node.id));
+            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetDirectLightParams: SceneNode with ID {} not found.", node.id.Value()));
             continue;
         }
         const auto direction = nodePtr->GetGlobalOrientation() * light.direction;
@@ -342,7 +342,7 @@ void RenderPass::SetPointLightParams(GpuProgram& gpuProgram, const SceneNode& sc
         ZoneScopedN("EmplaceUniformValues");
         SceneNode* nodePtr = SceneNode::FindNode(node.id);
         if (!nodePtr) {
-            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetPointLightParams: SceneNode with ID {} not found.", node.id));
+            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetPointLightParams: SceneNode with ID {} not found.", node.id.Value()));
             continue;
         }
         gpuProgram.SetUniformVector(uniformLocationPosition, nodePtr->GetGlobalPosition());

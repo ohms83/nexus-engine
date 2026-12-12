@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nexus/core/Identifier.h"
 #include "../ScenePartition.h"
 #include <array>
 

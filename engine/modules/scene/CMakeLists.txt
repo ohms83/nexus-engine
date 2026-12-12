@@ -12,7 +12,7 @@ target_include_directories(${TARGET_NAME}
 
 target_link_libraries(${TARGET_NAME}
     PRIVATE nexus-config
-    PRIVATE nexus-core
+    PUBLIC nexus-core
     PRIVATE nexus-debug
     PRIVATE nexus-time
     PUBLIC nexus-3rdparty

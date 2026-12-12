@@ -15,7 +15,7 @@ USING_NAMESPACE_NXS;
 
 DEFINE_LOG(SceneNode);
 
-static Identifier s_runningId = 0;
+static uint32_t s_runningId = 0;
 
 HashMap<std::string, SceneNode::Creator> SceneNode::s_factoryFunctions;
 HashMap<Identifier, SceneNode*> SceneNode::s_nodeRegistry;

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "nexus/NxsDefine.h"
+#include "nexus/core/Identifier.h"
 #include "nexus/ecs/Component.h"
 
 NXS_NAMESPACE
@@ -16,7 +17,9 @@ NXS_NAMESPACE
         void AcceptReflector(IReflector& reflector) override
         {
             reflector.SetReadOnlyFlag(true);
-            reflector.VisitUInt("ID", id);
+            auto value = id.Value();
+            reflector.VisitUInt("ID", value);
+            id = value;
             reflector.SetReadOnlyFlag(false);
 
             reflector.VisitString("Name", name);
@@ -34,12 +37,12 @@ NXS_NAMESPACE
         {
             if (!Base::Deserialize(data)) return false;
 
-            id = CAST<Identifier>(data["id"].GetInt());
+            id = CAST<uint32_t>(data["id"].GetInt());
             name = data["name"].GetString();
             return true;
         }
 
-        Identifier id = NXS_INVALID_ID;
+        Identifier id{};
         std::string name;
     };
 }

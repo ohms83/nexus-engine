@@ -54,7 +54,7 @@ SceneGraphWidget::~SceneGraphWidget()
 void SceneGraphWidget::SetCurrentScene(Ref<Scene> scene)
 {
     m_scene = scene;
-    SelectNode(m_scene ? m_scene->GetId() : NXS_INVALID_ID);
+    SelectNode(m_scene ? m_scene->GetId() : Identifier{});
 }
 
 Identifier SceneGraphWidget::GetSelectedNode() const
@@ -76,7 +76,7 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     ImGui::PushID(&node);
 
     const auto nodeId = node->GetId();
-    const void* treeNodeID = (void*)((intptr_t)nodeId);
+    const void* treeNodeID = R_CAST<const void*>(CAST<intptr_t>(nodeId));
     ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanAvailWidth;
     nodeFlags |= node->HasChild() ? ImGuiTreeNodeFlags_OpenOnArrow : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_Bullet;
 
@@ -113,7 +113,7 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
 void SceneGraphWidget::DeleteNode(Ref<SceneNode> node)
 {
     if (!node) return;
-    SelectNode(NXS_INVALID_ID);
+    SelectNode(Identifier{});
     node->RemoveFromParent();
 }
 
@@ -127,7 +127,7 @@ void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
 
 void SceneGraphWidget::ShowContextMenu()
 {
-    if (m_selectedNode == NXS_INVALID_ID) return;
+    if (!m_selectedNode.IsValid()) return;
     static const char* contexMenuID = "Scene Graph Context Menu";
 
     auto node = m_scene->FindChild(m_selectedNode, true);
@@ -157,7 +157,7 @@ void SceneGraphWidget::ShowContextMenu()
     
     if (closePopup)
     {
-        SelectNode(NXS_INVALID_ID);
+        SelectNode(Identifier{});
     }
 }
 
