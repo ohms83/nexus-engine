@@ -63,7 +63,7 @@ SceneGraphWidget::~SceneGraphWidget()
 void SceneGraphWidget::SetCurrentScene(Ref<Scene> scene)
 {
     m_scene = scene;
-    SelectNode(m_scene ? m_scene->GetId() : Identifier{});
+    SelectNode(Identifier{});
 }
 
 Identifier SceneGraphWidget::GetSelectedNode() const
@@ -74,8 +74,33 @@ Identifier SceneGraphWidget::GetSelectedNode() const
 void SceneGraphWidget::Draw_Internal(RenderSystem& renderSystem)
 {
     if (!m_scene) return;
+
+    m_treeItemHovered = false;
+    m_windowHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows |
+                                             ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+
     DrawSceneNode(m_scene);
     m_contextMenu->Update();
+
+    const bool mouseLeftOrRightClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
+                                         ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+    if (m_nameEdit && mouseLeftOrRightClicked)
+    {
+        if (!m_windowHovered || !m_treeItemHovered)
+        {
+            m_nameEdit = false;
+            m_editingName.clear();
+        }
+    }
+
+    if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && ImGui::IsWindowFocused())
+    {
+        if (auto editNode = SceneNode::FindNode(m_selectedNode); editNode)
+        {
+            m_nameEdit = true;
+            m_editingName = editNode->GetName();
+        }
+    }
 }
 
 void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
@@ -126,6 +151,8 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     if (editing) {
         DrawEditNode(node);
     }
+
+    m_treeItemHovered |= ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 
     if (isOpen)
     {
@@ -203,15 +230,6 @@ void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
     {
         m_contextNode = id;
         m_contextMenu->Open();
-    }
-    if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && (id == m_selectedNode))
-    {
-        if (auto editNode = SceneNode::FindNode(id); editNode)
-        {
-            m_nameEdit = true;
-            m_editingName = editNode->GetName();
-            SelectNode(id);
-        }
     }
 }
 

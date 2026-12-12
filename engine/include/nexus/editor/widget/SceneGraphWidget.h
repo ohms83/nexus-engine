@@ -46,5 +46,8 @@ NXS_NAMESPACE
         std::string m_editingName;
         bool m_revealPending = false;
         bool m_nameEdit = false;
+        bool m_treeItemHovered = false;
+        bool m_windowHovered = false;
+        int m_mouseClick = 0;
     };
 }
