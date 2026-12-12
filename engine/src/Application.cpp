@@ -97,7 +97,6 @@ Application::~Application()
 bool Application::Init(const ApplicationConfig& info)
 {
     m_config = info;
-    // TaskManager should be initialized before anything.
     LogDispatcher::Init();
     auto& logger = LogDispatcher::Instance();
     logger.AddLoggers({

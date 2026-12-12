@@ -1,49 +1,15 @@
 #pragma once
 
+#include "ContextMenu.h"
 #include "EditorWidget.h"
 #include "nexus/scene/Scene.h"
 #include "nexus/scene/SceneManager.h"
-#include "nexus/serialize/VariantData.h"
 #include "nexus/container/HashSet.h"
-#include "nexus/container/Array.h"
 
 #include "sigslot/signal.hpp"
 
 NXS_NAMESPACE
 {
-    class ContextMenu
-    {
-    public:
-        struct Item
-        {
-            using Handler = std::function<void(const std::string&, VariantData& data)>;
-
-            std::string name;
-            Handler handler;
-            Array<Item> children;
-        };
-
-        explicit ContextMenu(const char* name);
-        void Open();
-        void Close();
-        void Update();
-
-        VariantData data;
-        Array<Item> items;
-
-        std::function<void(ContextMenu&)> onOpen;
-        std::function<void(ContextMenu&)> onClose;
-    private:
-        enum class State
-        {
-            None,
-            ToOpen,
-            Open,
-        };
-        State m_state = State::None;
-        std::string m_name;
-    };
-
     class SceneGraphWidget : public EditorWidget
     {
     public:
