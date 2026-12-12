@@ -8,6 +8,7 @@
 #include "nexus/core/Identifier.h"
 
 #include "sigslot/signal.hpp"
+#include "imgui.h"
 
 NXS_NAMESPACE
 {
@@ -30,6 +31,10 @@ NXS_NAMESPACE
         void SelectNode(Identifier id);
         void DeleteNode(Ref<SceneNode> node);
 
+        void SetSelectedNodeStyle(Identifier id, ImGuiTreeNodeFlags& nodeFlags, bool& stylePushed);
+        void SetContextNodeStyle(Identifier id, ImGuiTreeNodeFlags& nodeFlags, bool& stylePushed);
+        void DrawEditNode(Ref<SceneNode> node);
+
         void OnNodeSelected(Identifier id);
 
         Ref<Scene> m_scene;
@@ -38,6 +43,8 @@ NXS_NAMESPACE
         Ptr<ContextMenu> m_contextMenu;
         sigslot::connection m_nodePickingEvent;
         HashSet<Identifier> m_revealAncestors;
+        std::string m_editingName;
         bool m_revealPending = false;
+        bool m_nameEdit = false;
     };
 }

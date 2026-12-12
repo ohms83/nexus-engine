@@ -65,6 +65,8 @@ set(IMGUI_SOURCES
     "${IMGUI_SOURCE_DIR}/imgui_demo.cpp"
     "${IMGUI_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
     "${IMGUI_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp"
+    "${IMGUI_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp"
+    "${IMGUI_SOURCE_DIR}/misc/fonts/binary_to_compressed_c.cpp"
 )
 set(IMPLOT_SOURCES
     "${IMPLOT_SOURCE_DIR}/implot.cpp"

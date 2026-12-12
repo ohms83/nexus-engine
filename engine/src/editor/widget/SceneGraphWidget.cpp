@@ -4,7 +4,7 @@
 #include "nexus/editor/EditorEvent.h"
 #include "nexus/pattern/MessageBus.h"
 
-#include "imgui.h"
+#include "imgui/misc/cpp/imgui_stdlib.h"
 
 USING_NAMESPACE_NXS;
 
@@ -89,15 +89,14 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanAvailWidth;
     nodeFlags |= node->HasChild() ? ImGuiTreeNodeFlags_OpenOnArrow : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_Bullet;
 
-    if (nodeId == m_selectedNode)
+    const bool editing = m_nameEdit && nodeId == m_selectedNode;
+    nodeFlags |= editing ? ImGuiTreeNodeFlags_AllowOverlap : 0;
+
+    bool stylePushed = false;
+    if (!editing)
     {
-        ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(127, 127, 80, 255));
-        nodeFlags |= ImGuiTreeNodeFlags_Selected;
-    }
-    else if (nodeId == m_contextNode)
-    {
-        ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(80, 80, 127, 255));
-        nodeFlags |= ImGuiTreeNodeFlags_Selected;
+        SetSelectedNodeStyle(nodeId, nodeFlags, stylePushed);
+        SetContextNodeStyle(nodeId, nodeFlags, stylePushed);
     }
 
     if (m_revealPending && m_revealAncestors.contains(nodeId))
@@ -105,14 +104,11 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
         ImGui::SetNextItemOpen(true, ImGuiCond_Always);
     }
 
-    const bool isOpen = ImGui::TreeNodeEx(treeNodeID, nodeFlags, "%s", node->GetName().c_str());
+    const char* name = editing ? "" : node->GetName().c_str();
+    const bool isOpen = ImGui::TreeNodeEx(treeNodeID, nodeFlags, "%s", name);
 
     // Pop the custom color immediately after drawing the node.
-    if (nodeId == m_selectedNode)
-    {
-        ImGui::PopStyleColor();
-    }
-    else if (nodeId == m_contextNode)
+    if (stylePushed)
     {
         ImGui::PopStyleColor();
     }
@@ -126,6 +122,10 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     }
 
     HandleInput(node);
+
+    if (editing) {
+        DrawEditNode(node);
+    }
 
     if (isOpen)
     {
@@ -152,18 +152,66 @@ void SceneGraphWidget::DeleteNode(Ref<SceneNode> node)
     node->RemoveFromParent();
 }
 
+void SceneGraphWidget::SetSelectedNodeStyle(const Identifier id, ImGuiTreeNodeFlags& nodeFlags, bool& stylePushed)
+{
+    // If the style has already changed, don't override it.
+    if (stylePushed || id != m_selectedNode) return;
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(127, 127, 80, 255));
+    nodeFlags |= ImGuiTreeNodeFlags_Selected;
+    stylePushed = true;
+}
+
+void SceneGraphWidget::SetContextNodeStyle(const Identifier id, ImGuiTreeNodeFlags& nodeFlags, bool& stylePushed)
+{
+    // If the style has already changed, don't override it.
+    if (stylePushed || id != m_contextNode) return;
+    ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(80, 80, 127, 255));
+    nodeFlags |= ImGuiTreeNodeFlags_Selected;
+    stylePushed = true;
+}
+
+void SceneGraphWidget::DrawEditNode(Ref<SceneNode> node)
+{
+    ImGui::SameLine();
+    // ImGui::SetCursorScreenPos(ImVec2(rowPos.x + ImGui::GetTreeNodeToLabelSpacing(), rowPos.y));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+    const auto flags = ImGuiInputTextFlags_AutoSelectAll |
+                       ImGuiInputTextFlags_EnterReturnsTrue;
+    if (ImGui::InputText("##Rename", &m_editingName, flags))
+    {
+        node->SetName(m_editingName);
+        m_nameEdit = false;
+    }
+    ImGui::PopStyleVar();
+}
+
 void SceneGraphWidget::HandleInput(Ref<SceneNode> node)
 {
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+    if (!node) return;
+
+    const auto id = node->GetId();
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && id != m_selectedNode && !ImGui::IsItemToggledOpen())
     {
-        SelectNode(node->GetId());
+        SelectNode(id);
+        m_nameEdit = false;
+        m_editingName.clear();
     }
 
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup) &&
-        ImGui::IsMouseReleased(ImGuiMouseButton_Right))
+    const bool itemHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+    if (itemHovered && ImGui::IsMouseReleased(ImGuiMouseButton_Right))
     {
-        m_contextNode = node->GetId();
+        m_contextNode = id;
         m_contextMenu->Open();
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && (id == m_selectedNode))
+    {
+        if (auto editNode = SceneNode::FindNode(id); editNode)
+        {
+            m_nameEdit = true;
+            m_editingName = editNode->GetName();
+            SelectNode(id);
+        }
     }
 }
 
