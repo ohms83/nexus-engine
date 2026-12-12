@@ -5,6 +5,7 @@
 #include "nexus/scene/Scene.h"
 #include "nexus/scene/SceneManager.h"
 #include "nexus/container/HashSet.h"
+#include "nexus/core/Identifier.h"
 
 #include "sigslot/signal.hpp"
 
@@ -32,8 +33,8 @@ NXS_NAMESPACE
         void OnNodeSelected(Identifier id);
 
         Ref<Scene> m_scene;
-        Identifier m_selectedNode = NXS_INVALID_ID;
-        Identifier m_contextNode = NXS_INVALID_ID;
+        Identifier m_selectedNode{};
+        Identifier m_contextNode{};
         Ptr<ContextMenu> m_contextMenu;
         sigslot::connection m_nodePickingEvent;
         HashSet<Identifier> m_revealAncestors;

@@ -1,5 +1,6 @@
 #include "PickAndSelect.h"
 
+#include "nexus/core/Identifier.h"
 #include "nexus/pattern/MessageBus.h"
 #include "nexus/editor/EditorEvent.h"
 
@@ -110,5 +111,5 @@ void PickAndSelect::OnRightMouseUp(float x, float y)
 
     auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
     // Release the currently selected node.
-    msgBus.Dispatch(editor::PickNodeEvent, NXS_INVALID_ID);
+    msgBus.Dispatch(editor::PickNodeEvent, Identifier{});
 }

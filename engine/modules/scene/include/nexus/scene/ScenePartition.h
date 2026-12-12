@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nexus/NxsDefine.h"
+#include "nexus/core/Identifier.h"
 #include "nexus/container/Array.h"
 #include "nexus/geom/Box.h"
 #include "nexus/geom/Frustum.h"
@@ -35,17 +36,17 @@ NXS_NAMESPACE
 
         Identifier Id() const {
             auto nodeRef = node.lock();
-            return nodeRef ? nodeRef->GetId() : NXS_INVALID_ID;
+            return nodeRef ? nodeRef->GetId() : Identifier{};
         }
 
         bool operator == (const PartitionEntry& rhs) const {
             const auto id = Id();
-            return id != NXS_INVALID_ID && id == rhs.Id();
+            return id.IsValid() && id == rhs.Id();
         }
 
         bool operator < (const PartitionEntry& rhs) const {
             const auto id = Id();
-            return id != NXS_INVALID_ID && id < rhs.Id();
+            return id.IsValid() && id < rhs.Id();
         }
 
         NODISCARD size_t GetNodeCount() const override { return node.lock() ? 1 : 0; }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nexus/NxsCommon.h"
+#include "nexus/core/Identifier.h"
 #include "nexus/graphics/RenderTarget.h"
 #include "nexus/graphics/Mesh.h"
 #include "nexus/container/Array.h"

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "nexus/Nexus.h"
+#include "nexus/core/Identifier.h"
 
 class NexusEditor final : public nxs::Application
 {
@@ -32,6 +33,6 @@ private:
     nxs::Ref<nxs::PropertyWindow> m_propertyWindow;
     glm::vec3 m_cameraMoveDir{};
 
-    nxs::Identifier m_selectedNode = NXS_INVALID_ID;
+    nxs::Identifier m_selectedNode{};
     sigslot::connection m_nodeSelectEvent;
 };

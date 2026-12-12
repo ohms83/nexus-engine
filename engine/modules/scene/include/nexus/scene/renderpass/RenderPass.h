@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nexus/core/Identifier.h"
 #include "nexus/graphics/GraphicsConst.h"
 #include "nexus/graphics/Material.h"
 #include "nexus/graphics/PipelineState.h"
@@ -120,7 +121,7 @@ NXS_NAMESPACE
         uint32_t layerMask = 0;
 
         // TODO: Refactor to support multiple shadow casters
-        Identifier shadowLightId = NXS_INVALID_ID;
+        Identifier shadowLightId{};
 
         /**< @brief Release all resources held by this render pass. */
         void ReleaseResources();
@@ -175,7 +176,7 @@ NXS_NAMESPACE
         static void SetDirectLightParams(
             GpuProgram& gpuProgram,
             const SceneNode& scene,
-            Identifier shadowLightId = NXS_INVALID_ID);
+            Identifier shadowLightId = Identifier{});
         static void SetPointLightParams(GpuProgram& gpuProgram, const SceneNode& scene);
         static void SetCameraUniforms(GpuProgram& gpuProgram, const glm::vec3& cameraPos, const glm::mat4& viewMtx, const glm::mat4& projectionMtx);
         static void SetShadowMapParams(GpuProgram& gpuProgram, const SceneRenderingContext& sceneCtx);

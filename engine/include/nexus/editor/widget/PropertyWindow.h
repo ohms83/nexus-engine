@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nexus/core/Identifier.h"
 #include "EditorWidget.h"
 #include "nexus/scene/SceneNode.h"
 #include "nexus/reflection/Reflection.h"
@@ -48,7 +49,7 @@ NXS_NAMESPACE
         void ChangeCurrentScene(Ref<Scene> scene);
 
     private:
-        Identifier m_sceneNodeId = NXS_INVALID_ID;
+        Identifier m_sceneNodeId{};
         Ref<Scene> m_currentScene;
         uint32_t m_currentCategory = 0;
     };

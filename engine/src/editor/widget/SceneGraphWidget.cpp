@@ -8,29 +8,6 @@
 
 USING_NAMESPACE_NXS;
 
-static void ShowNewNodeMenu(Ref<SceneNode> parent)
-{
-    Array<std::string> nodeTypes;
-    SceneNode::GetRegisteredNodeTypes(nodeTypes);
-    if (nodeTypes.empty()) return;
-
-    if (ImGui::BeginMenu("Add Child"))
-    {
-        for (const auto& type : nodeTypes)
-        {
-            Ref<SceneNode> child;
-            if (ImGui::MenuItem(type.c_str())) {
-                child = SceneNode::CreateChild(parent, type);
-            }
-
-            if (child) {
-                child->Validate();
-            }
-        }
-        ImGui::EndMenu();
-    }
-}
-
 SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     : EditorWidget("Scene Graph")
 {
@@ -53,7 +30,7 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     m_contextMenu->items.emplace_back(ContextMenu::Item {
         .name = "Delete",
         .handler = [&](const std::string&, VariantData&) {
-            if (m_contextNode == NXS_INVALID_ID) return;
+            if (!m_contextNode.IsValid()) return;
             auto node = SceneNode::FindNode(m_contextNode);
             if (!node) return;
             DeleteNode(node->GetSelf());
@@ -62,7 +39,7 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
     m_contextMenu->items.emplace_back(ContextMenu::Item {
         .name = "Delete All Children",
         .handler = [&](const std::string&, VariantData&) {
-            if (m_contextNode == NXS_INVALID_ID) return;
+            if (!m_contextNode.IsValid()) return;
             auto node = SceneNode::FindNode(m_contextNode);
             if (!node) return;
             node->RemoveAllChildren();
@@ -73,7 +50,7 @@ SceneGraphWidget::SceneGraphWidget(SceneManager& sceneManager)
         .handler = [&](const std::string&, VariantData&) {}
     });
     m_contextMenu->onClose = [&](ContextMenu& menu) {
-        m_contextNode = NXS_INVALID_ID;
+        m_contextNode.Invalidate();
     };
 }
 
@@ -86,7 +63,7 @@ SceneGraphWidget::~SceneGraphWidget()
 void SceneGraphWidget::SetCurrentScene(Ref<Scene> scene)
 {
     m_scene = scene;
-    SelectNode(m_scene ? m_scene->GetId() : NXS_INVALID_ID);
+    SelectNode(m_scene ? m_scene->GetId() : Identifier{});
 }
 
 Identifier SceneGraphWidget::GetSelectedNode() const
@@ -108,7 +85,7 @@ void SceneGraphWidget::DrawSceneNode(Ref<SceneNode> node)
     ImGui::PushID(&node);
 
     const auto nodeId = node->GetId();
-    const void* treeNodeID = (void*)((intptr_t)nodeId);
+    const void* treeNodeID = R_CAST<const void*>(CAST<intptr_t>(nodeId));
     ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanAvailWidth;
     nodeFlags |= node->HasChild() ? ImGuiTreeNodeFlags_OpenOnArrow : ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_Bullet;
 
@@ -170,7 +147,7 @@ void SceneGraphWidget::DeleteNode(Ref<SceneNode> node)
 
     if (node->GetId() == m_selectedNode)
     {
-        SelectNode(NXS_INVALID_ID);
+        SelectNode(Identifier{});
     }
     node->RemoveFromParent();
 }
@@ -194,7 +171,7 @@ Array<ContextMenu::Item> SceneGraphWidget::BuildAddChildSubmenu()
 {
     Array<std::string> nodeTypes;
     SceneNode::GetRegisteredNodeTypes(nodeTypes);
-    if (nodeTypes.empty()) Array<ContextMenu::Item>();
+    if (nodeTypes.empty()) return {};
 
     Array<ContextMenu::Item> subMenuItems;
     auto addChildFunc = [&](const std::string& name, VariantData&) {

@@ -43,7 +43,7 @@
   - `Ref<T>` = `std::shared_ptr<T>` (reference-counted)
   - `Ptr<T>` = `std::unique_ptr<T>` (auto-release)
 - **Casting**: Use convenience macros: `PTR_CAST` (dynamic_ptr), `D_CAST`, `CAST`, `C_CAST`, `R_CAST`
-- **Identifiers**: `Identifier` = `uint32_t`; `InvalidID = 0`, `MaxIdentifier = UINT32_MAX`
+- **Identifiers**: `Identifier` is a distinct `uint32_t` wrapper that defaults to `NXS_INVALID_ID` and provides `IsValid()`.
 
 ---
 

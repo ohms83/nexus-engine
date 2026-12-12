@@ -26,7 +26,7 @@
 
 DEFINE_LOG(NexusEditor);
 
-static nxs::Identifier selectedNode = NXS_INVALID_ID;
+static nxs::Identifier selectedNode{};
 
 #ifdef _WIN32
 namespace
@@ -354,7 +354,7 @@ void NexusEditor::Update()
 
 void NexusEditor::ReleaseSelectedNode()
 {
-    if (m_selectedNode == NXS_INVALID_ID) return;
+    if (!m_selectedNode.IsValid()) return;
 
     auto node = nxs::SceneNode::FindNode(m_selectedNode);
     if (node)
@@ -367,12 +367,12 @@ void NexusEditor::ReleaseSelectedNode()
         }
     }
 
-    m_selectedNode = NXS_INVALID_ID;
+    m_selectedNode.Invalidate();
 }
 
 void NexusEditor::HighlightSelectedNode(nxs::Identifier id)
 {
-    if (id == NXS_INVALID_ID) return;
+    if (!id.IsValid()) return;
 
     auto node = nxs::SceneNode::FindNode(id);
     if (!node) return;

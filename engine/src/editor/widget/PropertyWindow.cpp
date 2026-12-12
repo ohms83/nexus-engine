@@ -23,7 +23,7 @@ PropertyWindow::PropertyWindow(SceneManager& sceneManager)
 void PropertyWindow::ChangeCurrentScene(Ref<Scene> scene)
 {
     m_currentScene = scene;
-    m_sceneNodeId = m_currentScene ? m_currentScene->GetId() : NXS_INVALID_ID;
+    m_sceneNodeId = m_currentScene ? m_currentScene->GetId() : Identifier{};
 }
 
 void PropertyWindow::SetSceneNode(Identifier sceneNodeId)
@@ -33,12 +33,12 @@ void PropertyWindow::SetSceneNode(Identifier sceneNodeId)
 
 void PropertyWindow::Draw_Internal(RenderSystem& renderSystem)
 {
-    if (m_sceneNodeId == NXS_INVALID_ID || !m_currentScene) return;
+    if (!m_sceneNodeId.IsValid() || !m_currentScene) return;
 
     auto selectedNode = m_currentScene->GetId() == m_sceneNodeId ? m_currentScene : m_currentScene->FindChild(m_sceneNodeId, true);
     if (!selectedNode)
     {
-        m_sceneNodeId = NXS_INVALID_ID;
+        m_sceneNodeId.Invalidate();
         return;
     }
 

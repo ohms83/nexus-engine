@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nexus/NxsDefine.h"
+#include "nexus/core/Identifier.h"
 #include "nexus/container/Container.h"
 #include "nexus/serialize/Serializeable.h"
 #include "nexus/resource/ResourceManager.h"

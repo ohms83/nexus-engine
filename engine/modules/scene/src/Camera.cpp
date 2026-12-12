@@ -100,7 +100,7 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
     {
         SceneNode* sceneNode = SceneNode::FindNode(node.id);
         if (!sceneNode) {
-            LOG_ERROR(LogSceneRenderer, std::format("Camera::GetVisibleNodes: SceneNode with ID {} not found.", node.id));
+            LOG_ERROR(LogSceneRenderer, std::format("Camera::GetVisibleNodes: SceneNode with ID {} not found.", node.id.Value()));
             continue;
         }
         if (!sceneNode->IsActive()) continue;
