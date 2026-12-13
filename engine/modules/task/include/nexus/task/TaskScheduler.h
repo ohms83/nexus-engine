@@ -5,6 +5,8 @@
 #pragma once
 
 #include "nexus/NxsDefine.h"
+
+#include "nexus/container/Dict.h"
 #include "nexus/time/Timer.h"
 
 #include "Runnable.h"
@@ -56,14 +58,14 @@ NXS_NAMESPACE
 
         /**
          * @brief Constructs a new TaskScheduler object.
-         * @param timeSource A reference to the time source used by tasks for timing.
+         * The scheduler will register its task groups to the global task queues
          */
-        explicit TaskScheduler(const Ref<ITimeSource>& timeSource);
+        TaskScheduler() noexcept;
 
         /**
          * @brief Destructor.
          */
-        ~TaskScheduler() = default;
+        ~TaskScheduler();
 
         /**
          * @brief Schedules a new task to be managed by the scheduler.
@@ -86,27 +88,29 @@ NXS_NAMESPACE
          */
         void StopTask(uint64_t id);
 
+        void RemovePendingTask(uint64_t id);
+
         /**
          * @brief Executes all tasks scheduled for the PreUpdate phase.
          */
-        void PreUpdate();
+        static void PreUpdate();
 
         /**
          * @brief Executes all tasks scheduled for the main Update phase.
          */
-        void Update();
+        static void Update();
 
         /**
          * @brief Executes all tasks scheduled for the PostUpdate phase.
          */
-        void PostUpdate();
+        static void PostUpdate();
 
         /**
          * @brief Executes all tasks scheduled for the PostRender phase.
          */
-        void PostRender();
+        static void PostRender();
 
-        void TransferPendingTasks();
+        static void TransferPendingTasks();
 
         TaskList GetAllTasks(bool includePending = true) const;
         TaskList GetAllTasksFromGroup(UpdatePhase phase, bool includePending = true) const;
@@ -114,13 +118,13 @@ NXS_NAMESPACE
         size_t GetNumTask(bool includePending = true) const
         {
             size_t count = 0;
-            for (auto& keyValue : m_taskGroups) count += keyValue.second.GetTasks().size();
+            for (auto& keyValue : m_taskGroups) count += keyValue.second->GetTasks().size();
             return includePending ? count + GetNumPending() : count;
         }
 
         size_t GetNumTaskInGroup(UpdatePhase phase, bool includePending = true) const
         {
-            auto count = m_taskGroups.at(phase).GetTasks().size();
+            auto count = m_taskGroups.at(phase)->GetTasks().size();
             return includePending ? count + GetNumPendingFromGroup(phase) : count;
         }
 
@@ -128,29 +132,31 @@ NXS_NAMESPACE
         {
             const auto& itr = m_pendingTasks.find(phase);
             if (itr == m_pendingTasks.end()) return 0;
-            return itr->second.GetTasks().size();
+            return itr->second->GetTasks().size();
         }
         
         size_t GetNumPending() const
         {
             size_t count = 0;
-            for (auto& keyValue : m_pendingTasks) count += keyValue.second.GetTasks().size();
+            for (auto& keyValue : m_pendingTasks) count += keyValue.second->GetTasks().size();
             return count;
         }
 
     protected:
-        std::map<UpdatePhase, TaskGroup> m_taskGroups;
+        Dict<UpdatePhase, Ref<TaskGroup>> m_taskGroups;
         // A temporary task queue. All the tasks in this list will be transfered
         // to the main queue after the post update.
-        std::map<UpdatePhase, TaskGroup> m_pendingTasks;
+        Dict<UpdatePhase, Ref<TaskGroup>> m_pendingTasks;
         std::mutex m_mutex, m_pendingMutex;
+
+        static void StopTaskInGroup(uint64_t id, Dict<UpdatePhase, Ref<TaskGroup>> group);
 
     private:
         /**
          * @brief Internal helper to update a specific task group.
          * @param phase The update phase of the group to update.
          */
-        void UpdateTaskGroup(UpdatePhase phase);
+        static void UpdateTaskGroup(UpdatePhase phase);
 
         /**
          * @brief Callback function for when a task in a TaskGroup terminates.

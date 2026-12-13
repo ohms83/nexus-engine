@@ -200,17 +200,16 @@ int Application::BeginMainLoop()
 
         {
             ZoneScopedN("Update");
-            taskScheduler->PreUpdate();
+            TaskScheduler::PreUpdate();
 
             // Update input
             inputManager->Update();
 
             Update();
-            taskScheduler->Update();
+            TaskScheduler::Update();
 
             if (m_editor) m_editor->Update();
-            taskScheduler->PostUpdate();
-            taskScheduler->TransferPendingTasks();
+            TaskScheduler::PostUpdate();
         }
 
         {
@@ -220,7 +219,7 @@ int Application::BeginMainLoop()
 
             // Render the scene
             Render(*m_renderSystem);
-            taskScheduler->PostRender();
+            TaskScheduler::PostRender();
 
             BeginDrawUI();
 
@@ -230,6 +229,8 @@ int Application::BeginMainLoop()
 
             EndDrawUI();
             m_renderSystem->EndDraw();
+
+            TaskScheduler::TransferPendingTasks();
         }
     }
     return 0;

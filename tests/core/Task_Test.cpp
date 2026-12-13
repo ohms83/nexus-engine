@@ -28,15 +28,15 @@ private:
 class TaskSchedulerTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        mockTimeSource = std::make_shared<MockTimeSource>();
-        scheduler = std::make_unique<TaskScheduler>(mockTimeSource);
+        mockTimeSource = NewRef<MockTimeSource>();
+        scheduler = std::make_unique<TaskScheduler>();
     }
 
     void ScheduleTasks(nxs::TaskScheduler::UpdatePhase phase, size_t num)
     {
         std::vector<uint64_t>& ids = taskIds[phase];
         for (size_t i = 0; i < num; ++i) {
-            ids.push_back(scheduler->ScheduleTask(std::make_shared<OneshotTask>([&]() {}), phase));
+            ids.push_back(scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {}), phase));
         }
         scheduler->TransferPendingTasks();
     }
@@ -59,7 +59,7 @@ protected:
 // Delay Task
 // ============================================================================
 TEST(DelayTest, FinishesAfterSpecifiedTime) {
-    auto mockTimeSource = std::make_shared<MockTimeSource>();
+    auto mockTimeSource = NewRef<MockTimeSource>();
     mockTimeSource->SetTime(0.0);
     Delay delayTask(2.5, mockTimeSource);
 
@@ -83,7 +83,7 @@ TEST(DelayTest, FinishesAfterSpecifiedTime) {
 }
 
 TEST(DelayTest, RemainsActiveUntilTheDelayDeadline) {
-    auto mockTimeSource = std::make_shared<MockTimeSource>();
+    auto mockTimeSource = NewRef<MockTimeSource>();
     mockTimeSource->SetTime(0.0);
     Delay delayTask(1.0, mockTimeSource);
 
@@ -154,8 +154,8 @@ TEST(RepeatTaskTest, ZeroRepeatTerminatesImmediately) {
 // ============================================================================
 TEST(SequentialTaskTest, ExecutesTasksInOrder) {
     int counter = 0;
-    auto task1 = std::make_shared<OneshotTask>([&]() { counter = 1; });
-    auto task2 = std::make_shared<OneshotTask>([&]() { counter = 2; });
+    auto task1 = NewRef<OneshotTask>([&]() { counter = 1; });
+    auto task2 = NewRef<OneshotTask>([&]() { counter = 2; });
 
     SequentialTask sequentialTask;
     sequentialTask.Push(task1);
@@ -182,8 +182,8 @@ TEST(SequentialTaskTest, EmptySequenceTerminatesImmediately) {
 
 TEST(SequentialTaskTest, InitializerList) {
     int counter = 0;
-    auto task1 = std::make_shared<OneshotTask>([&]() { counter = 1; });
-    auto task2 = std::make_shared<OneshotTask>([&]() { counter = 2; });
+    auto task1 = NewRef<OneshotTask>([&]() { counter = 1; });
+    auto task2 = NewRef<OneshotTask>([&]() { counter = 2; });
 
     SequentialTask sequentialTask = { task1, task2 };
 
@@ -204,7 +204,7 @@ TEST(SequentialTaskTest, InitializerList) {
 // Interval Task
 // ============================================================================
 TEST(IntervalTaskTest, ExecutesWhenIntervalHasElapsed) {
-    auto mockTimeSource = std::make_shared<MockTimeSource>();
+    auto mockTimeSource = NewRef<MockTimeSource>();
     mockTimeSource->SetTime(0.0);
 
     int callCount = 0;
@@ -247,7 +247,7 @@ TEST(IntervalTaskTest, ExecutesWhenIntervalHasElapsed) {
 // Test that the IntervalTask executes its action even if the interval is set to zero or negative,
 // meaning it should execute on every update call.
 TEST(IntervalTaskTest, AlwaysExecutes) {
-    auto mockTimeSource = std::make_shared<MockTimeSource>();
+    auto mockTimeSource = NewRef<MockTimeSource>();
     mockTimeSource->SetTime(0.0);
 
     std::array<double, 2> testIntervals = { 0.0, -1.0 }; // Test both zero and negative intervals
@@ -275,7 +275,7 @@ TEST(IntervalTaskTest, AlwaysExecutes) {
 // ============================================================================
 TEST_F(TaskSchedulerTest, ScheduleAndStopTask) {
     bool taskExecuted = false;
-    auto task = std::make_shared<OneshotTask>([&]() {
+    auto task = NewRef<OneshotTask>([&]() {
         taskExecuted = true;
     });
 
@@ -301,15 +301,15 @@ TEST_F(TaskSchedulerTest, ScheduleToCorrectPhases) {
     bool updateRan = false;
     bool postUpdateRan = false;
 
-    scheduler->ScheduleTask(std::make_shared<OneshotTask>([&]() {
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
         preUpdateRan = true;
     }), TaskScheduler::UpdatePhase::PreUpdate);
 
-    scheduler->ScheduleTask(std::make_shared<OneshotTask>([&]() {
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
         updateRan = true;
     }), TaskScheduler::UpdatePhase::Update);
 
-    scheduler->ScheduleTask(std::make_shared<OneshotTask>([&]() {
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
         postUpdateRan = true;
     }), TaskScheduler::UpdatePhase::PostUpdate);
 
@@ -424,8 +424,8 @@ private:
 // ============================================================================
 TEST(TaskGroupTest, AddsAndUpdatesMultipleTasks) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -441,8 +441,8 @@ TEST(TaskGroupTest, AddsAndUpdatesMultipleTasks) {
 
 TEST(TaskGroupTest, RemovesTaskFromGroup) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -459,8 +459,8 @@ TEST(TaskGroupTest, RemovesTaskFromGroup) {
 
 TEST(TaskGroupTest, AutoRemovesTerminatedTasks) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>(true); // This task will terminate
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>(true); // This task will terminate
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -477,8 +477,8 @@ TEST(TaskGroupTest, AutoRemovesTerminatedTasks) {
 
 TEST(TaskGroupTest, SignalsWhenTaskTerminates) {
     TaskGroup group;
-    auto terminatedTask = std::make_shared<MockTask>(true);
-    auto ongoingTask = std::make_shared<MockTask>();
+    auto terminatedTask = NewRef<MockTask>(true);
+    auto ongoingTask = NewRef<MockTask>();
     Ref<IRunnable> receivedTask = nullptr;
 
     group.taskFinishedCallback.connect([&](Ref<IRunnable> task) {
@@ -498,8 +498,8 @@ TEST(TaskGroupTest, SignalsWhenTaskTerminates) {
 
 TEST(TaskGroupTest, FinishesWhenAllTasksTerminate) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>(true);
-    auto task2 = std::make_shared<MockTask>(true);
+    auto task1 = NewRef<MockTask>(true);
+    auto task2 = NewRef<MockTask>(true);
 
     group.Add(task1);
     group.Add(task2);
@@ -512,8 +512,8 @@ TEST(TaskGroupTest, FinishesWhenAllTasksTerminate) {
 
 TEST(TaskGroupTest, ClearsAllTasks) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -526,9 +526,9 @@ TEST(TaskGroupTest, ClearsAllTasks) {
 
 TEST(TaskGroupTest, RemovesTaskUsingPredicate) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
-    auto task3 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
+    auto task3 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -545,8 +545,8 @@ TEST(TaskGroupTest, RemovesTaskUsingPredicate) {
 
 TEST(TaskGroupTest, FindsTask) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -554,14 +554,14 @@ TEST(TaskGroupTest, FindsTask) {
     auto found = group.Find(task1);
     ASSERT_EQ(found, task1);
 
-    auto notFound = group.Find(std::make_shared<MockTask>());
+    auto notFound = group.Find(NewRef<MockTask>());
     ASSERT_EQ(notFound, nullptr);
 }
 
 TEST(TaskGroupTest, FindsTaskUsingPredicate) {
     TaskGroup group;
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     group.Add(task2);
@@ -579,10 +579,10 @@ TEST(TaskGroupTest, MergesTaskGroups) {
     TaskGroup group1;
     TaskGroup group2;
 
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
-    auto task3 = std::make_shared<MockTask>();
-    auto task4 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
+    auto task3 = NewRef<MockTask>();
+    auto task4 = NewRef<MockTask>();
 
     group1.Add(task1);
     group1.Add(task2);
@@ -609,8 +609,8 @@ TEST(TaskGroupTest, GetNumTaskReturnsCorrectCount) {
     TaskGroup group;
     ASSERT_EQ(group.GetNumTask(), 0);
 
-    auto task1 = std::make_shared<MockTask>();
-    auto task2 = std::make_shared<MockTask>();
+    auto task1 = NewRef<MockTask>();
+    auto task2 = NewRef<MockTask>();
 
     group.Add(task1);
     ASSERT_EQ(group.GetNumTask(), 1);
@@ -627,9 +627,9 @@ TEST(TaskGroupTest, GetNumTaskReturnsCorrectCount) {
 // ============================================================================
 
 TEST_F(TaskSchedulerTest, GetAllTasksIncludesPending) {
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
-    auto task3 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
+    auto task3 = NewRef<OneshotTask>([]() {});
 
     // Schedule tasks but do not transfer yet
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::PreUpdate);
@@ -652,8 +652,8 @@ TEST_F(TaskSchedulerTest, GetAllTasksIncludesPending) {
 }
 
 TEST_F(TaskSchedulerTest, GetAllTasksExcludesPending) {
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
 
     // Schedule tasks but do not transfer
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::PreUpdate);
@@ -674,9 +674,9 @@ TEST_F(TaskSchedulerTest, GetAllTasksExcludesPending) {
 }
 
 TEST_F(TaskSchedulerTest, GetAllTasksFromGroup) {
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
-    auto task3 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
+    auto task3 = NewRef<OneshotTask>([]() {});
 
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::Update);
     scheduler->ScheduleTask(task2, TaskScheduler::UpdatePhase::Update);
@@ -698,8 +698,8 @@ TEST_F(TaskSchedulerTest, GetAllTasksFromGroup) {
 TEST_F(TaskSchedulerTest, GetNumPending) {
     ASSERT_EQ(scheduler->GetNumPending(), 0);
 
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
 
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::PreUpdate);
     scheduler->ScheduleTask(task2, TaskScheduler::UpdatePhase::Update);
@@ -712,9 +712,9 @@ TEST_F(TaskSchedulerTest, GetNumPending) {
 }
 
 TEST_F(TaskSchedulerTest, GetNumPendingFromGroup) {
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
-    auto task3 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
+    auto task3 = NewRef<OneshotTask>([]() {});
 
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::PreUpdate);
     scheduler->ScheduleTask(task2, TaskScheduler::UpdatePhase::Update);
@@ -732,8 +732,8 @@ TEST_F(TaskSchedulerTest, GetNumPendingFromGroup) {
 }
 
 TEST_F(TaskSchedulerTest, TransferPendingTasksMovesToGroups) {
-    auto task1 = std::make_shared<OneshotTask>([]() {});
-    auto task2 = std::make_shared<OneshotTask>([]() {});
+    auto task1 = NewRef<OneshotTask>([]() {});
+    auto task2 = NewRef<OneshotTask>([]() {});
 
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::PreUpdate);
     scheduler->ScheduleTask(task2, TaskScheduler::UpdatePhase::Update);
