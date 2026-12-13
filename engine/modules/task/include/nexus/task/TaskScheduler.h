@@ -22,12 +22,13 @@ NXS_NAMESPACE
      * @brief A central manager for scheduling and executing tasks.
      *
      * The TaskScheduler provides a flexible system for managing and running tasks
-     * within a main game loop. Tasks can be scheduled to run on the main thread or
-     * worker threads, and can be organized into different update phases (pre-update,
-     * update, post-update) to ensure they run in the correct order.
+     * within a main game loop. Tasks can be organized into different update phases
+     * to ensure they run in the correct order. WorkerThread is currently not
+     * implemented; all tasks run on the thread invoking the phase methods.
      *
-     * It uses a combination of `TaskGroup` objects and a mutex to provide thread-safe
-     * scheduling and execution management.
+     * Each instance owns its tasks. The static phase methods run tasks from all
+     * live schedulers and must be called serially by the main loop, not recursively.
+     * Pending tasks become runnable after TransferPendingTasks().
      */
     class TaskScheduler
     {
@@ -39,7 +40,7 @@ NXS_NAMESPACE
         enum class TaskQueue
         {
             MainThread,   ///< The task is scheduled to run on the main thread.
-            WorkerThread, ///< The task is scheduled to run on a worker thread.
+            WorkerThread, ///< Reserved for future worker-thread execution.
             Num
         };
 
@@ -58,12 +59,16 @@ NXS_NAMESPACE
 
         /**
          * @brief Constructs a new TaskScheduler object.
-         * The scheduler will register its task groups to the global task queues
+         * The scheduler registers itself for global phase updates.
          */
         TaskScheduler() noexcept;
+        TaskScheduler(const TaskScheduler&) = delete;
+        TaskScheduler& operator=(const TaskScheduler&) = delete;
 
         /**
-         * @brief Destructor.
+         * @brief Unregisters the scheduler and discards its tasks.
+         * A task already selected for execution may finish after destruction;
+         * its captures must remain valid until it finishes.
          */
         ~TaskScheduler();
 
@@ -72,8 +77,8 @@ NXS_NAMESPACE
          *
          * @param task The task to be scheduled.
          * @param phase The update phase in which the task should run.
-         * @param queue The specific queue (MainThread or WorkerThread) for task execution.
-         * @return The unique ID assigned to the scheduled task.
+         * @param queue Reserved execution context; all tasks currently run on the calling thread.
+         * @return The task's ID, shared by registrations of the same task object.
          * @note This function is thread-safe.
          */
         MAYBE_UNUSED uint64_t ScheduleTask(Ref<IRunnable> task, UpdatePhase phase = UpdatePhase::Update, TaskQueue queue = TaskQueue::MainThread);
@@ -83,11 +88,13 @@ NXS_NAMESPACE
          *
          * This method removes the task from the scheduler, preventing it from being
          * updated in subsequent frames.
-         * @param id The unique ID of the task to stop.
-         * @note This function is thread-safe.
+         * @param id The ID of the task to stop in this scheduler.
+         * @note This function is thread-safe. A task already selected for execution
+         * may finish running after this function returns.
          */
         void StopTask(uint64_t id);
 
+        /// Removes a pending task without affecting already transferred tasks.
         void RemovePendingTask(uint64_t id);
 
         /**
@@ -110,58 +117,29 @@ NXS_NAMESPACE
          */
         static void PostRender();
 
+        /// Transfers pending tasks from all live schedulers to their phase groups.
         static void TransferPendingTasks();
 
         TaskList GetAllTasks(bool includePending = true) const;
         TaskList GetAllTasksFromGroup(UpdatePhase phase, bool includePending = true) const;
 
-        size_t GetNumTask(bool includePending = true) const
-        {
-            size_t count = 0;
-            for (auto& keyValue : m_taskGroups) count += keyValue.second->GetTasks().size();
-            return includePending ? count + GetNumPending() : count;
-        }
-
-        size_t GetNumTaskInGroup(UpdatePhase phase, bool includePending = true) const
-        {
-            auto count = m_taskGroups.at(phase)->GetTasks().size();
-            return includePending ? count + GetNumPendingFromGroup(phase) : count;
-        }
-
-        size_t GetNumPendingFromGroup(UpdatePhase phase) const
-        {
-            const auto& itr = m_pendingTasks.find(phase);
-            if (itr == m_pendingTasks.end()) return 0;
-            return itr->second->GetTasks().size();
-        }
-        
-        size_t GetNumPending() const
-        {
-            size_t count = 0;
-            for (auto& keyValue : m_pendingTasks) count += keyValue.second->GetTasks().size();
-            return count;
-        }
-
-    protected:
-        Dict<UpdatePhase, Ref<TaskGroup>> m_taskGroups;
-        // A temporary task queue. All the tasks in this list will be transfered
-        // to the main queue after the post update.
-        Dict<UpdatePhase, Ref<TaskGroup>> m_pendingTasks;
-        std::mutex m_mutex, m_pendingMutex;
-
-        static void StopTaskInGroup(uint64_t id, Dict<UpdatePhase, Ref<TaskGroup>> group);
+        size_t GetNumTask(bool includePending = true) const;
+        size_t GetNumTaskInGroup(UpdatePhase phase, bool includePending = true) const;
+        size_t GetNumPendingFromGroup(UpdatePhase phase) const;
+        size_t GetNumPending() const;
 
     private:
+        struct State;
+        struct Registry;
+        Ref<State> m_state;
+
+        static Registry& GetRegistry();
+        static std::vector<Ref<State>> GetSchedulers();
+
         /**
          * @brief Internal helper to update a specific task group.
          * @param phase The update phase of the group to update.
          */
         static void UpdateTaskGroup(UpdatePhase phase);
-
-        /**
-         * @brief Callback function for when a task in a TaskGroup terminates.
-         * @param task A reference to the terminated task.
-         */
-        void OnTaskTerminated(Ref<IRunnable> task);
     };
 }

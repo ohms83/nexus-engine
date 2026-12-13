@@ -12,6 +12,7 @@
 #include <future>
 #include <stdexcept>
 #include <cstdint>
+#include <thread>
 
 USING_NAMESPACE_NXS;
 
@@ -29,7 +30,7 @@ class TaskSchedulerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         mockTimeSource = NewRef<MockTimeSource>();
-        scheduler = std::make_unique<TaskScheduler>();
+        scheduler = NewPtr<TaskScheduler>();
     }
 
     void ScheduleTasks(nxs::TaskScheduler::UpdatePhase phase, size_t num)
@@ -38,7 +39,7 @@ protected:
         for (size_t i = 0; i < num; ++i) {
             ids.push_back(scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {}), phase));
         }
-        scheduler->TransferPendingTasks();
+        TaskScheduler::TransferPendingTasks();
     }
 
     void StopTasks(nxs::TaskScheduler::UpdatePhase phase)
@@ -281,10 +282,10 @@ TEST_F(TaskSchedulerTest, ScheduleAndStopTask) {
 
     // Schedule the task
     uint64_t id = scheduler->ScheduleTask(task);
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // Update the scheduler, task should run
-    scheduler->Update();
+    TaskScheduler::Update();
     ASSERT_TRUE(taskExecuted);
 
     // Reset the flag and stop the task
@@ -292,8 +293,190 @@ TEST_F(TaskSchedulerTest, ScheduleAndStopTask) {
     scheduler->StopTask(id);
 
     // Update again, task should not run
-    scheduler->Update();
+    TaskScheduler::Update();
     ASSERT_FALSE(taskExecuted);
+}
+
+TEST_F(TaskSchedulerTest, StopPendingTask) {
+    bool taskExecuted = false;
+    auto task = NewRef<OneshotTask>([&]() {
+        taskExecuted = true;
+    });
+
+    // Schedule the task
+    uint64_t id = scheduler->ScheduleTask(task);
+    // Immediately stop the task before execution
+    scheduler->StopTask(id);
+    TaskScheduler::TransferPendingTasks();
+
+    // Update the scheduler, task shouldn't run
+    TaskScheduler::Update();
+    ASSERT_FALSE(taskExecuted);
+}
+
+TEST_F(TaskSchedulerTest, RunsTasksFromMultipleSchedulersAndPhases) {
+    TaskScheduler other;
+    int first = 0;
+    int second = 0;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++first; }),
+                            TaskScheduler::UpdatePhase::Update);
+    other.ScheduleTask(NewRef<OneshotTask>([&]() { ++second; }),
+                       TaskScheduler::UpdatePhase::PostRender);
+
+    TaskScheduler::Update();
+    EXPECT_EQ(first, 0);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(first, 1);
+    EXPECT_EQ(second, 0);
+    TaskScheduler::PostRender();
+    EXPECT_EQ(second, 1);
+}
+
+TEST_F(TaskSchedulerTest, StopOnlyAffectsTheOwningScheduler) {
+    TaskScheduler other;
+    int runs = 0;
+    auto task = NewRef<OneshotTask>([&]() { ++runs; });
+    auto id = scheduler->ScheduleTask(task);
+    other.ScheduleTask(task);
+    TaskScheduler::TransferPendingTasks();
+
+    scheduler->StopTask(id);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
+}
+
+TEST_F(TaskSchedulerTest, StopsAnActiveRepeatingTask) {
+    int runs = 0;
+    auto task = NewRef<RepeatTask>(-1, [&]() {
+        ++runs;
+        return true;
+    });
+    auto id = scheduler->ScheduleTask(task);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    scheduler->StopTask(id);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
+}
+
+TEST_F(TaskSchedulerTest, DestroyedSchedulerDoesNotRunItsTasks) {
+    int runs = 0;
+    {
+        TaskScheduler other;
+        other.ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }));
+        TaskScheduler::TransferPendingTasks();
+        other.ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }));
+    }
+
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 0);
+}
+
+TEST_F(TaskSchedulerTest, CallbackCanStopTasksAndCreateSchedulers) {
+    int stoppedRuns = 0;
+    int newRuns = 0;
+    std::unique_ptr<TaskScheduler> other;
+    uint64_t stoppedId = 0;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        scheduler->StopTask(stoppedId);
+        other = NewPtr<TaskScheduler>();
+        other->ScheduleTask(NewRef<OneshotTask>([&]() { ++newRuns; }));
+        TaskScheduler::TransferPendingTasks();
+    }));
+    stoppedId = scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++stoppedRuns; }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(stoppedRuns, 0);
+    EXPECT_EQ(newRuns, 0);
+    TaskScheduler::Update();
+    EXPECT_EQ(newRuns, 1);
+}
+
+TEST_F(TaskSchedulerTest, CallbackCanDestroyItsScheduler) {
+    int runs = 0;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        ++runs;
+        scheduler.reset();
+    }));
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
+}
+
+TEST_F(TaskSchedulerTest, ReschedulingStoppedTaskDuringCallbackPreservesNewRegistration) {
+    int runs = 0;
+    uint64_t id = 0;
+    Ref<OneshotTask> task;
+    task = NewRef<OneshotTask>([&]() {
+        if (++runs == 1) {
+            scheduler->StopTask(id);
+            scheduler->ScheduleTask(task);
+            TaskScheduler::TransferPendingTasks();
+        }
+    });
+    id = scheduler->ScheduleTask(task);
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 2);
+}
+
+TEST_F(TaskSchedulerTest, RemovePendingTaskDoesNotRemoveTransferredTask) {
+    int runs = 0;
+    auto task = NewRef<OneshotTask>([&]() { ++runs; });
+    auto id = scheduler->ScheduleTask(task);
+    TaskScheduler::TransferPendingTasks();
+    scheduler->ScheduleTask(task);
+
+    scheduler->RemovePendingTask(id);
+    EXPECT_EQ(scheduler->GetNumPending(), 0);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
+}
+
+TEST_F(TaskSchedulerTest, ConcurrentSchedulerRegistration) {
+    constexpr int count = 16;
+    std::atomic<int> runs = 0;
+    std::vector<std::unique_ptr<TaskScheduler>> schedulers(count);
+    std::vector<std::thread> threads;
+    for (int i = 0; i < count; ++i) {
+        threads.emplace_back([&, i]() {
+            schedulers[i] = NewPtr<TaskScheduler>();
+            schedulers[i]->ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }));
+        });
+    }
+    for (auto& thread : threads) thread.join();
+
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), count);
+}
+
+TEST_F(TaskSchedulerTest, CallbackCanWaitForAnotherThreadToStopAndSchedule) {
+    int runs = 0;
+    uint64_t stoppedId = 0;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        std::thread worker([&]() {
+            scheduler->StopTask(stoppedId);
+            scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }));
+        });
+        worker.join();
+    }));
+    stoppedId = scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { runs += 10; }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 1);
 }
 
 TEST_F(TaskSchedulerTest, ScheduleToCorrectPhases) {
@@ -313,22 +496,22 @@ TEST_F(TaskSchedulerTest, ScheduleToCorrectPhases) {
         postUpdateRan = true;
     }), TaskScheduler::UpdatePhase::PostUpdate);
 
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // Run PreUpdate phase, only preUpdateRan should be true
-    scheduler->PreUpdate();
+    TaskScheduler::PreUpdate();
     ASSERT_TRUE(preUpdateRan);
     ASSERT_FALSE(updateRan);
     ASSERT_FALSE(postUpdateRan);
 
     // Run Update phase, now updateRan should also be true
-    scheduler->Update();
+    TaskScheduler::Update();
     ASSERT_TRUE(preUpdateRan);
     ASSERT_TRUE(updateRan);
     ASSERT_FALSE(postUpdateRan);
 
     // Run PostUpdate phase, all should be true
-    scheduler->PostUpdate();
+    TaskScheduler::PostUpdate();
     ASSERT_TRUE(preUpdateRan);
     ASSERT_TRUE(updateRan);
     ASSERT_TRUE(postUpdateRan);
@@ -355,7 +538,7 @@ TEST_F(TaskSchedulerTest, HandleTaskTermination) {
         // Schedules the tasks again and lets it stop by its own to check whether the scheduler
         // will handle task termination gracefully.
         ScheduleTasks(phase, numTask);
-        scheduler->PreUpdate();
+        TaskScheduler::PreUpdate();
 
         ASSERT_EQ(scheduler->GetNumTaskInGroup(phase), 0);
         ASSERT_EQ(scheduler->GetNumTask(), 0);
@@ -377,7 +560,7 @@ TEST_F(TaskSchedulerTest, HandleTaskTermination) {
         // Schedules the tasks again and lets it stop by its own to check whether the scheduler
         // will handle task termination gracefully.
         ScheduleTasks(phase, numTask);
-        scheduler->Update();
+        TaskScheduler::Update();
 
         ASSERT_EQ(scheduler->GetNumTaskInGroup(phase), 0);
         ASSERT_EQ(scheduler->GetNumTask(), 0);
@@ -398,7 +581,7 @@ TEST_F(TaskSchedulerTest, HandleTaskTermination) {
         // Schedules the tasks again and lets it stop by its own to check whether the scheduler
         // will handle task termination gracefully.
         ScheduleTasks(phase, numTask);
-        scheduler->PostUpdate();
+        TaskScheduler::PostUpdate();
 
         ASSERT_EQ(scheduler->GetNumTaskInGroup(phase), 0);
         ASSERT_EQ(scheduler->GetNumTask(), 0);
@@ -644,7 +827,7 @@ TEST_F(TaskSchedulerTest, GetAllTasksIncludesPending) {
     ASSERT_TRUE(std::find(allTasks.begin(), allTasks.end(), task3) != allTasks.end());
 
     // Transfer pending tasks
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // Now get all tasks should still include them
     allTasks = scheduler->GetAllTasks(true);
@@ -664,7 +847,7 @@ TEST_F(TaskSchedulerTest, GetAllTasksExcludesPending) {
     ASSERT_EQ(allTasks.size(), 0);
 
     // Transfer pending tasks
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // Now get all tasks excluding pending should include them
     allTasks = scheduler->GetAllTasks(false);
@@ -681,7 +864,7 @@ TEST_F(TaskSchedulerTest, GetAllTasksFromGroup) {
     scheduler->ScheduleTask(task1, TaskScheduler::UpdatePhase::Update);
     scheduler->ScheduleTask(task2, TaskScheduler::UpdatePhase::Update);
     scheduler->ScheduleTask(task3, TaskScheduler::UpdatePhase::PostUpdate);
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // Get tasks from Update phase
     auto updateTasks = scheduler->GetAllTasksFromGroup(TaskScheduler::UpdatePhase::Update, true);
@@ -706,7 +889,7 @@ TEST_F(TaskSchedulerTest, GetNumPending) {
 
     ASSERT_EQ(scheduler->GetNumPending(), 2);
 
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     ASSERT_EQ(scheduler->GetNumPending(), 0);
 }
@@ -724,7 +907,7 @@ TEST_F(TaskSchedulerTest, GetNumPendingFromGroup) {
     ASSERT_EQ(scheduler->GetNumPendingFromGroup(TaskScheduler::UpdatePhase::Update), 2);
     ASSERT_EQ(scheduler->GetNumPendingFromGroup(TaskScheduler::UpdatePhase::PostUpdate), 0);
 
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     ASSERT_EQ(scheduler->GetNumPendingFromGroup(TaskScheduler::UpdatePhase::PreUpdate), 0);
     ASSERT_EQ(scheduler->GetNumPendingFromGroup(TaskScheduler::UpdatePhase::Update), 0);
@@ -742,7 +925,7 @@ TEST_F(TaskSchedulerTest, TransferPendingTasksMovesToGroups) {
     ASSERT_EQ(scheduler->GetNumTaskInGroup(TaskScheduler::UpdatePhase::PreUpdate, false), 0);
     ASSERT_EQ(scheduler->GetNumTaskInGroup(TaskScheduler::UpdatePhase::Update, false), 0);
 
-    scheduler->TransferPendingTasks();
+    TaskScheduler::TransferPendingTasks();
 
     // After transfer, tasks should be in groups
     ASSERT_EQ(scheduler->GetNumTaskInGroup(TaskScheduler::UpdatePhase::PreUpdate, false), 1);

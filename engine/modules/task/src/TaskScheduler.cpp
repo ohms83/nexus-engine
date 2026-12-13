@@ -1,87 +1,138 @@
-//
-// Created by nutta on 9/5/2025.
-//
 #include "nexus/task/TaskScheduler.h"
 
 #include <algorithm>
+#include <mutex>
 
-#include "nexus/time/TimerManager.h"
-#include "nexus/container/Set.h"
 #include "tracy/Tracy.hpp"
 
 USING_NAMESPACE_NXS;
 
-// A global task queue where all the tasks will run. This removes the burden from each
-// scheduler from manually managing their own schedules
-static Dict<TaskScheduler::UpdatePhase, Ref<TaskGroup>> s_globalTaskQueues;
-// A list of task schedulers that have pending tasks to be transferred to the global
-// task queue.
-static Set<TaskScheduler*> s_havePendingTasks;
-
-static std::mutex s_mutex, s_pendingMutex;
-
-TaskScheduler::TaskScheduler() noexcept
+namespace
 {
-    std::lock_guard<std::mutex> lock(s_mutex);
+    class ScheduledTask final : public IRunnable
+    {
+    public:
+        explicit ScheduledTask(Ref<IRunnable> task) : m_task(std::move(task)) {}
+        bool Update() override { return m_task->Update(); }
+        const Ref<IRunnable>& GetTask() const { return m_task; }
+        bool IsRegistered() const { return m_registered; }
+        void Unregister() { m_registered = false; }
+
+    private:
+        Ref<IRunnable> m_task;
+        bool m_registered = true;
+    };
+
+    Ref<IRunnable> UnwrapTask(const Ref<IRunnable>& task)
+    {
+        return PTR_CAST<ScheduledTask>(task)->GetTask();
+    }
+}
+
+struct TaskScheduler::State
+{
+    Dict<UpdatePhase, Ref<TaskGroup>> taskGroups;
+    Dict<UpdatePhase, Ref<TaskGroup>> pendingTasks;
+    std::mutex mutex;
+    bool active = true;
+};
+
+struct TaskScheduler::Registry
+{
+    std::mutex mutex;
+    std::vector<Ref<State>> schedulers;
+};
+
+TaskScheduler::Registry& TaskScheduler::GetRegistry()
+{
+    static Registry registry;
+    return registry;
+}
+
+std::vector<Ref<TaskScheduler::State>> TaskScheduler::GetSchedulers()
+{
+    auto& registry = GetRegistry();
+    std::lock_guard lock(registry.mutex);
+    return registry.schedulers;
+}
+
+TaskScheduler::TaskScheduler() noexcept : m_state(NewRef<State>())
+{
     for (int i = 0; i < INT_CAST(UpdatePhase::Num); ++i)
     {
         const auto phase = CAST<UpdatePhase>(i);
-        auto taskGroup = NewRef<TaskGroup>();
-        taskGroup->taskFinishedCallback.connect([this](Ref<IRunnable> task) {
-            OnTaskTerminated(task);
-        });
-        m_taskGroups.emplace(phase, taskGroup);
-
-        auto& globalQueue = s_globalTaskQueues[phase];
-        globalQueue->Add(taskGroup);
+        m_state->taskGroups.emplace(phase, NewRef<TaskGroup>());
+        m_state->pendingTasks.emplace(phase, NewRef<TaskGroup>());
     }
+
+    auto& registry = GetRegistry();
+    std::lock_guard lock(registry.mutex);
+    registry.schedulers.push_back(m_state);
 }
 
 TaskScheduler::~TaskScheduler()
 {
-    std::scoped_lock lock(s_mutex, s_pendingMutex);
-    s_havePendingTasks.erase(this);
-    for (int i = 0; i < INT_CAST(UpdatePhase::Num); ++i)
     {
-        const auto phase = CAST<UpdatePhase>(i);
-        s_globalTaskQueues[phase]->Remove(m_taskGroups[phase]);
+        std::lock_guard lock(m_state->mutex);
+        m_state->active = false;
     }
+    auto& registry = GetRegistry();
+    std::lock_guard lock(registry.mutex);
+    std::erase(registry.schedulers, m_state);
 }
 
 uint64_t TaskScheduler::ScheduleTask(Ref<IRunnable> task, UpdatePhase phase, TaskQueue queue)
 {
     if (IsShuttingDown()) return 0;
 
-    std::lock_guard<std::mutex> lock(m_pendingMutex);
+    std::lock_guard lock(m_state->mutex);
     const uint64_t id = R_CAST<uint64_t>(task.get());
-    m_pendingTasks[phase]->Add(task);
+    m_state->pendingTasks.at(phase)->Add(NewRef<ScheduledTask>(task));
     return id;
-}
-
-
-void TaskScheduler::StopTaskInGroup(uint64_t id, Dict<UpdatePhase, Ref<TaskGroup>> group)
-{
-    for (auto& keyValue : group)
-    {
-        keyValue.second->RemoveIf([id](Ref<IRunnable> task) {
-            return R_CAST<uint64_t>(task.get()) == id;
-        });
-    }
 }
 
 void TaskScheduler::StopTask(uint64_t id)
 {
-    std::lock_guard<std::mutex> lock(s_mutex);
-
-    StopTaskInGroup(id, m_taskGroups);
-    StopTaskInGroup(id, s_globalTaskQueues);
-
-    RemovePendingTask(id);
+    // Keep removed tasks alive until after the lock is released.
+    TaskList retained;
+    {
+        std::lock_guard lock(m_state->mutex);
+        for (auto* groups : {&m_state->taskGroups, &m_state->pendingTasks})
+        {
+            for (auto& [phase, group] : *groups)
+            {
+                auto matches = [id](Ref<IRunnable> task) {
+                    return R_CAST<uint64_t>(UnwrapTask(task).get()) == id;
+                };
+                while (auto task = group->FindIf(matches))
+                {
+                    retained.push_back(task);
+                    PTR_CAST<ScheduledTask>(task)->Unregister();
+                    group->Remove(task);
+                }
+            }
+        }
+    }
 }
 
 void TaskScheduler::RemovePendingTask(uint64_t id)
 {
-
+    TaskList retained;
+    {
+        std::lock_guard lock(m_state->mutex);
+        for (auto& [phase, group] : m_state->pendingTasks)
+        {
+            auto matches = [id](Ref<IRunnable> task) {
+                return R_CAST<uint64_t>(UnwrapTask(task).get()) == id;
+            };
+            while (auto task = group->FindIf(matches))
+            {
+                retained.push_back(task);
+                PTR_CAST<ScheduledTask>(task)->Unregister();
+                group->Remove(task);
+            }
+        }
+    }
 }
 
 void TaskScheduler::PreUpdate()
@@ -110,46 +161,65 @@ void TaskScheduler::PostRender()
 
 void TaskScheduler::TransferPendingTasks()
 {
-    // Lock both mutexes simultaneously without deadlock risk
-    std::scoped_lock lock(s_pendingMutex, s_mutex);
-    // Safely transfer from m_pendingTasks to m_taskGroups
-    for (auto scheduler : s_havePendingTasks)
+    for (const auto& state : GetSchedulers())
     {
-        auto& taskGroups = scheduler->m_taskGroups;
-        auto& pendingTasks = scheduler->m_pendingTasks;
-        for (auto& [phase, tasks] : scheduler->m_pendingTasks)
-        {
-            taskGroups[phase]->Merge(*tasks);
-            pendingTasks[phase]->Clear();
-        }
+        std::lock_guard lock(state->mutex);
+        if (!state->active) continue;
+        for (auto& [phase, tasks] : state->pendingTasks)
+            state->taskGroups.at(phase)->Merge(*tasks);
     }
-    s_havePendingTasks.clear();
 }
 
 void TaskScheduler::UpdateTaskGroup(UpdatePhase phase)
 {
-    std::lock_guard<std::mutex> lock(s_mutex);
-    s_globalTaskQueues[phase]->Update();
-}
+    for (const auto& state : GetSchedulers())
+    {
+        TaskList tasks;
+        {
+            std::lock_guard lock(state->mutex);
+            if (!state->active) continue;
+            tasks = state->taskGroups.at(phase)->GetTasks();
+        }
 
-void TaskScheduler::OnTaskTerminated(Ref<IRunnable> task)
-{
+        for (const auto& task : tasks)
+        {
+            const auto scheduled = PTR_CAST<ScheduledTask>(task);
+            {
+                std::lock_guard lock(state->mutex);
+                if (!state->active) break;
+                if (!scheduled->IsRegistered()) continue;
+            }
+
+            if (!task->Update())
+            {
+                std::lock_guard lock(state->mutex);
+                if (scheduled->IsRegistered())
+                {
+                    scheduled->Unregister();
+                    state->taskGroups.at(phase)->Remove(task);
+                }
+            }
+        }
+    }
 }
 
 TaskList TaskScheduler::GetAllTasks(bool includePending) const
 {
+    std::lock_guard lock(m_state->mutex);
     TaskList tasks;
-    for (auto& keyValue : m_taskGroups)
+    for (const auto& [phase, group] : m_state->taskGroups)
     {
-        auto tasksInGroup = keyValue.second->GetTasks();
-        tasks.insert(tasks.end(), tasksInGroup.begin(), tasksInGroup.end());
+        for (const auto& task : group->GetTasks()) {
+            tasks.push_back(UnwrapTask(task));
+        }
     }
     if (includePending)
     {
-        for (auto& keyValue : m_pendingTasks)
+        for (const auto& [phase, group] : m_state->pendingTasks)
         {
-            auto tasksInGroup = keyValue.second->GetTasks();
-            tasks.insert(tasks.end(), tasksInGroup.begin(), tasksInGroup.end());
+            for (const auto& task : group->GetTasks()) {
+                tasks.push_back(UnwrapTask(task));
+            }
         }
     }
     return tasks;
@@ -157,17 +227,60 @@ TaskList TaskScheduler::GetAllTasks(bool includePending) const
 
 TaskList TaskScheduler::GetAllTasksFromGroup(UpdatePhase phase, bool includePending) const
 {
+    std::lock_guard lock(m_state->mutex);
     TaskList tasks;
-
-    const auto& itr = m_taskGroups.find(phase);
-    auto tasksInGroup = itr->second->GetTasks();
-    tasks.insert(tasks.end(), tasksInGroup.begin(), tasksInGroup.end());
-
+    for (const auto& task : m_state->taskGroups.at(phase)->GetTasks()) {
+        tasks.push_back(UnwrapTask(task));
+    }
     if (includePending)
     {
-        const auto& pendingItr = m_pendingTasks.find(phase);
-        tasksInGroup = pendingItr->second->GetTasks();
-        tasks.insert(tasks.end(), tasksInGroup.begin(), tasksInGroup.end());
+        for (const auto& task : m_state->pendingTasks.at(phase)->GetTasks()) {
+            tasks.push_back(UnwrapTask(task));
+        }
     }
     return tasks;
+}
+
+size_t TaskScheduler::GetNumTask(bool includePending) const
+{
+    std::lock_guard lock(m_state->mutex);
+    size_t count = 0;
+    for (const auto& [phase, group] : m_state->taskGroups) {
+        count += group->GetNumTask();
+    }
+    if (includePending)
+    {
+        for (const auto& [phase, group] : m_state->pendingTasks) {
+            count += group->GetNumTask();
+        }
+    }
+    return count;
+}
+
+size_t TaskScheduler::GetNumTaskInGroup(UpdatePhase phase, bool includePending) const
+{
+    std::lock_guard lock(m_state->mutex);
+    auto count = m_state->taskGroups.at(phase)->GetNumTask();
+    if (includePending)
+    {
+        count += m_state->pendingTasks.at(phase)->GetNumTask();
+    }
+    return count;
+}
+
+size_t TaskScheduler::GetNumPendingFromGroup(UpdatePhase phase) const
+{
+    std::lock_guard lock(m_state->mutex);
+    const auto it = m_state->pendingTasks.find(phase);
+    return it == m_state->pendingTasks.end() ? 0 : it->second->GetNumTask();
+}
+
+size_t TaskScheduler::GetNumPending() const
+{
+    std::lock_guard lock(m_state->mutex);
+    size_t count = 0;
+    for (const auto& [phase, group] : m_state->pendingTasks) {
+        count += group->GetNumTask();
+    }
+    return count;
 }
