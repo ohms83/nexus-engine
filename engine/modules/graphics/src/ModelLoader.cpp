@@ -3,6 +3,7 @@
 //
 #include "nexus/graphics/ModelLoader.h"
 #include "nexus/graphics/GpuResourceFactory.h"
+#include "nexus/task/TaskScheduler.h"
 
 #include "nexus/container/Array.h"
 #include "nexus/debug/LogDispatcher.h"

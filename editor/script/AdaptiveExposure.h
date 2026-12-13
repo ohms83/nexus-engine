@@ -27,6 +27,6 @@ NXS_NAMESPACE
         float m_sampleRate = 1.0f;
         float m_averageLuminance = 0;
         WeakRef<const RenderTarget> m_screenBuffer;
-        TaskID m_sampleLuminanceTask = NXS_INVALID_ID;
+        uint64_t m_sampleLuminanceTask = NXS_INVALID_ID;
     };
 }

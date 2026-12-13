@@ -1,6 +1,7 @@
 #include "nexus/graphics/TextureLoader.h"
 #include "nexus/memory/CopyBuffer.h"
 #include "nexus/task/FutureWaitingTask.h"
+#include "nexus/task/TaskScheduler.h"
 
 #include <future>
 #include <ostream>

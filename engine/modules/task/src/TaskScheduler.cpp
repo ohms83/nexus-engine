@@ -22,31 +22,31 @@ TaskScheduler::TaskScheduler(const Ref<ITimeSource>& timeSource)
     }
 }
 
-TaskID TaskScheduler::ScheduleTask(Ref<IRunnable> task, UpdatePhase phase, TaskQueue queue)
+uint64_t TaskScheduler::ScheduleTask(Ref<IRunnable> task, UpdatePhase phase, TaskQueue queue)
 {
     if (IsShuttingDown()) return 0;
 
     std::lock_guard<std::mutex> lock(m_pendingMutex);
-    const TaskID id = R_CAST<TaskID>(task.get());
+    const uint64_t id = R_CAST<uint64_t>(task.get());
     m_pendingTasks[phase].Add(task);
     return id;
 }
 
-void TaskScheduler::StopTask(TaskID id)
+void TaskScheduler::StopTask(uint64_t id)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
     
     for (auto& keyValue : m_taskGroups)
     {
         keyValue.second.RemoveIf([id](Ref<IRunnable> task) {
-            return R_CAST<TaskID>(task.get()) == id;
+            return R_CAST<uint64_t>(task.get()) == id;
         });
     }
     
     for (auto& keyValue : m_pendingTasks)
     {
         keyValue.second.RemoveIf([id](Ref<IRunnable> task) {
-            return R_CAST<TaskID>(task.get()) == id;
+            return R_CAST<uint64_t>(task.get()) == id;
         });
     }
 }

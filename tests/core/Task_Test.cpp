@@ -34,7 +34,7 @@ protected:
 
     void ScheduleTasks(nxs::TaskScheduler::UpdatePhase phase, size_t num)
     {
-        std::vector<TaskID>& ids = taskIds[phase];
+        std::vector<uint64_t>& ids = taskIds[phase];
         for (size_t i = 0; i < num; ++i) {
             ids.push_back(scheduler->ScheduleTask(std::make_shared<OneshotTask>([&]() {}), phase));
         }
@@ -43,7 +43,7 @@ protected:
 
     void StopTasks(nxs::TaskScheduler::UpdatePhase phase)
     {
-        std::vector<TaskID>& ids = taskIds[phase];
+        std::vector<uint64_t>& ids = taskIds[phase];
         for (const auto id : ids) {
             scheduler->StopTask(id);
         }
@@ -52,7 +52,7 @@ protected:
 
     Ref<MockTimeSource> mockTimeSource;
     std::unique_ptr<TaskScheduler> scheduler;
-    std::map<nxs::TaskScheduler::UpdatePhase, std::vector<TaskID>> taskIds;
+    std::map<nxs::TaskScheduler::UpdatePhase, std::vector<uint64_t>> taskIds;
 };
 
 // ============================================================================
@@ -280,7 +280,7 @@ TEST_F(TaskSchedulerTest, ScheduleAndStopTask) {
     });
 
     // Schedule the task
-    TaskID id = scheduler->ScheduleTask(task);
+    uint64_t id = scheduler->ScheduleTask(task);
     scheduler->TransferPendingTasks();
 
     // Update the scheduler, task should run

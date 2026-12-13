@@ -31,6 +31,8 @@
 
 NXS_NAMESPACE
 {
+    class TaskScheduler;
+
     /**
      * @brief Hierarchical scene object that owns an ECS entity and manages its transform,
      * child nodes, scripts, and simulation systems.
@@ -317,6 +319,8 @@ NXS_NAMESPACE
             ECS::SimulationSystem system;
         };
         Array<Simulation> m_simulations;
+
+        Ptr<TaskScheduler> m_taskScheduler;
 
         static HashMap<std::string, Creator> s_factoryFunctions;
         static HashMap<Identifier, SceneNode*> s_nodeRegistry;

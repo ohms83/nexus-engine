@@ -1,4 +1,5 @@
 #include "nexus/resource/ResourceManager.h"
+#include "nexus/task/TaskScheduler.h"
 
 USING_NAMESPACE_NXS;
 

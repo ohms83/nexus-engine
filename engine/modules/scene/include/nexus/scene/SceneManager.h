@@ -2,7 +2,6 @@
 
 #include "nexus/NxsDefine.h"
 #include "nexus/graphics/RenderSystem.h"
-#include "nexus/task/TaskScheduler.h"
 #include "Scene.h"
 
 #include "nexus/container/Array.h"
@@ -13,6 +12,7 @@
 NXS_NAMESPACE
 {
     class SceneRenderer;
+    class TaskScheduler;
 
     class SceneManager
     {

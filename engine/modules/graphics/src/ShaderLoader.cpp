@@ -1,5 +1,6 @@
 #include "nexus/graphics/ShaderLoader.h"
 #include "nexus/debug/LogDispatcher.h"
+#include "nexus/task/TaskScheduler.h"
 
 #include <format>
 

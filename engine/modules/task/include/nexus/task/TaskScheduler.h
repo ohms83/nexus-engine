@@ -16,12 +16,6 @@
 NXS_NAMESPACE
 {
     /**
-     * @typedef TaskID
-     * @brief A unique identifier for a scheduled task.
-     */
-    using TaskID = std::uint64_t;
-
-    /**
      * @class TaskScheduler
      * @brief A central manager for scheduling and executing tasks.
      *
@@ -80,7 +74,7 @@ NXS_NAMESPACE
          * @return The unique ID assigned to the scheduled task.
          * @note This function is thread-safe.
          */
-        MAYBE_UNUSED TaskID ScheduleTask(Ref<IRunnable> task, UpdatePhase phase = UpdatePhase::Update, TaskQueue queue = TaskQueue::MainThread);
+        MAYBE_UNUSED uint64_t ScheduleTask(Ref<IRunnable> task, UpdatePhase phase = UpdatePhase::Update, TaskQueue queue = TaskQueue::MainThread);
 
         /**
          * @brief Stops and removes a task by its ID.
@@ -90,7 +84,7 @@ NXS_NAMESPACE
          * @param id The unique ID of the task to stop.
          * @note This function is thread-safe.
          */
-        void StopTask(TaskID id);
+        void StopTask(uint64_t id);
 
         /**
          * @brief Executes all tasks scheduled for the PreUpdate phase.

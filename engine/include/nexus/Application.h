@@ -9,7 +9,6 @@
 
 #include <concepts>
 #include <string>
-#include <cassert>
 #include <filesystem>
 
 #include <glm/glm.hpp>
@@ -155,7 +154,7 @@ NXS_NAMESPACE
 
         Ref<SceneManager> m_sceneManager;
         /// @brief Task ID for the scheduled task to flush logs automatically. This is used to ensure that logs are flushed at regular intervals during the application's runtime.
-        TaskID m_flushTask{};
+        uint64_t m_flushTask{};
     };
 
     template<typename T>

@@ -4,7 +4,6 @@
 #pragma once
 
 #include <memory>
-#include "nexus/container/Array.h"
 #include <string>
 #include <unordered_map>
 #include <typeindex>
@@ -13,6 +12,8 @@
 
 #include "nexus/NxsDefine.h"
 #include "nexus/core/Hasher.h"
+#include "nexus/container/Array.h"
+#include "nexus/container/Dict.h"
 
 #include "Resource.h"
 #include "ResourceLoader.h"
@@ -20,6 +21,8 @@
 
 NXS_NAMESPACE
 {
+    class TaskScheduler;
+
     class ResourceManager
     {
     public:
@@ -27,7 +30,7 @@ NXS_NAMESPACE
         using ResourceMap = std::unordered_map<uint32_t, Ref<Resource>>;
         using ResourceMapIterator = ResourceMap::iterator;
         using ResourceMapConstIterator = ResourceMap::const_iterator;
-        using ResourceMapList = std::map<std::type_index, ResourceMap>;
+        using ResourceMapList = Dict<std::type_index, ResourceMap>;
         using CacheResult = std::pair<ResourceMapIterator, bool>;
         /**
          * @brief A mapping of resource type to their respective loaders.
@@ -219,6 +222,6 @@ NXS_NAMESPACE
         //! A list of resources that are currently loading.
         Array<Ref<IResourceLoader::LoadResult>> m_loadingResources;
         //! Mutex for thread-safe access to the resource mapes
-        mutable std::map<std::type_index, std::mutex> m_mutexMap;
+        mutable Dict<std::type_index, std::mutex> m_mutexMap;
     };
 }

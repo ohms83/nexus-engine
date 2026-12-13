@@ -5,10 +5,9 @@
 #include <string>
 #include <atomic>
 
-#include "nexus/task/TaskScheduler.h"
-
 NXS_NAMESPACE
 {
+    class TaskScheduler;
     /**
      * @brief Base interface for all resource loaders.
      * Each concrete loader (e.g., TextureLoader, ModelLoader) implements this to

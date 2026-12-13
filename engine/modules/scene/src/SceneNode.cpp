@@ -1,12 +1,13 @@
 #include "nexus/scene/SceneNode.h"
-#include "nexus/container/Array.h"
 
+#include "nexus/container/Array.h"
+#include "nexus/core/Hasher.h"
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/ecs/Component.h"
-#include "nexus/core/Hasher.h"
 #include "nexus/math/Matrix.h"
 #include "nexus/scene/component/TransformComponent.h"
 #include "nexus/scene/component/MeshComponent.h"
+#include "nexus/task/TaskScheduler.h"
 
 #include <utility>
 #include <chrono>
