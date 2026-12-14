@@ -90,9 +90,7 @@ void Console::Draw_Internal(RenderSystem& renderSystem)
         ImGui::PopTextWrapPos();
     }
 
-    const float scrollY = ImGui::GetScrollY();
-    const float maxScrollY = ImGui::GetScrollMaxY();
-    if (m_scrollToBottom && scrollY < maxScrollY)
+    if (m_scrollToBottom)
     {
         ImGui::SetScrollHereY(1.0f);
         m_scrollToBottom = false;

@@ -75,6 +75,20 @@ namespace
             Draw();
         }
 
+        void ClickScrollToBottom()
+        {
+            ImGuiWindow* window = ImGui::FindWindowByName("Log - Console");
+            ASSERT_NE(window, nullptr);
+            const auto& style = ImGui::GetStyle();
+            auto& io = ImGui::GetIO();
+            io.AddMousePosEvent(window->Pos.x + window->Size.x - style.WindowPadding.x - 5.0f,
+                window->Pos.y + window->TitleBarHeight + style.WindowPadding.y + ImGui::GetFrameHeight() * 0.5f);
+            io.AddMouseButtonEvent(0, true);
+            Draw();
+            io.AddMouseButtonEvent(0, false);
+            Draw();
+        }
+
         std::unique_ptr<nxs::Console> console;
         std::unique_ptr<nxs::RenderSystem> renderSystem;
     };
@@ -106,7 +120,7 @@ TEST_F(ConsoleTest, WrappingUsesVisibleWidthAndTreatsMessagesAsLiteralText)
     EXPECT_FLOAT_EQ(region->ContentSize.y, unwrappedHeight);
 }
 
-TEST_F(ConsoleTest, AutoScrollRespectsUserPositionAndDisabledSetting)
+TEST_F(ConsoleTest, AutoScrollFollowsMessagesAndRespectsDisabledSetting)
 {
     for (int i = 0; i < 60; ++i)
         console->Log(nxs::LogLevel::Info, "log line");
@@ -120,14 +134,12 @@ TEST_F(ConsoleTest, AutoScrollRespectsUserPositionAndDisabledSetting)
 
     ImGui::SetScrollY(region, 0.0f);
     Draw();
-    console->Log(nxs::LogLevel::Info, "while reading");
+    console->Log(nxs::LogLevel::Info, "while scrolled up");
     Draw();
     Draw();
-    EXPECT_FLOAT_EQ(region->Scroll.y, 0.0f);
+    EXPECT_FLOAT_EQ(region->Scroll.y, region->ScrollMax.y);
 
-    ImGui::SetScrollY(region, region->ScrollMax.y);
-    Draw();
-    console->Log(nxs::LogLevel::Info, "following");
+    console->Log(nxs::LogLevel::Info, "while at the bottom");
     Draw();
     Draw();
     EXPECT_FLOAT_EQ(region->Scroll.y, region->ScrollMax.y);
@@ -156,5 +168,17 @@ TEST_F(ConsoleTest, AutoScrollRespectsUserPositionAndDisabledSetting)
     io.AddKeyEvent(ImGuiKey_Enter, false);
     Draw();
     Draw();
+    EXPECT_FLOAT_EQ(region->Scroll.y, previousScroll);
+    EXPECT_LT(region->Scroll.y, region->ScrollMax.y);
+
+    ClickScrollToBottom();
+    Draw();
     EXPECT_FLOAT_EQ(region->Scroll.y, region->ScrollMax.y);
+
+    ClickScrollToBottom();
+    Draw();
+    ImGui::SetScrollY(region, 0.0f);
+    Draw();
+    Draw();
+    EXPECT_FLOAT_EQ(region->Scroll.y, 0.0f);
 }
