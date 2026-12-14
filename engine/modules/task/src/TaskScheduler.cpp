@@ -91,8 +91,10 @@ uint64_t TaskScheduler::ScheduleTask(Ref<IRunnable> task, UpdatePhase phase, Tas
     return id;
 }
 
-void TaskScheduler::StopTask(uint64_t id)
+void TaskScheduler::StopTask(const uint64_t id)
 {
+    if (id == NXS_INVALID_ID) return;
+
     // Keep removed tasks alive until after the lock is released.
     TaskList retained;
     {
