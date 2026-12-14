@@ -24,22 +24,6 @@ namespace nxs
         template <>
         inline constexpr bool is_vector<glm::vec4> = true;
 
-        template <typename T>
-        requires std::is_floating_point_v<T>
-        T Lerp(T a, T b, float t)
-        {
-            return a + (b - a) * t;
-        }
-
-        template <typename T>
-        requires is_vector<T> ||
-            std::derived_from<T, glm::vec2> || std::derived_from<T, glm::vec3> ||
-            std::derived_from<T, glm::vec4>
-        T VLerp(const T& a, const T& b, float t)
-        {
-            return T (a + (b - a) * t);
-        }
-
         //! Compare whether the two float are approximately equal
         inline bool Approx(float a, float b, float epsilon = FLT_EPSILON)
         {
