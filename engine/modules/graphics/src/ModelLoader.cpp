@@ -13,6 +13,7 @@
 #include "assimp/scene.h"
 #include "assimp/postprocess.h"
 #include "assimp/mesh.h"
+#include "assimp/config.h"
 
 #include <glm/vec3.hpp>
 #include <glm/geometric.hpp>
@@ -25,6 +26,24 @@
 #include "nexus/task/FutureWaitingTask.h"
 #include "nexus/task/RepeatTask.h"
 #include "nexus/resource/ResourceManager.h"
+
+namespace nxs::detail
+{
+    const aiScene* ReadModelScene(Assimp::Importer& importer, const std::string& path)
+    {
+        // Models store flat meshes; retain the hierarchy to avoid pretransform mesh merging.
+        importer.SetPropertyInteger(AI_CONFIG_PP_PTV_KEEP_HIERARCHY, 1);
+        return importer.ReadFile(path,
+            aiProcess_Triangulate |
+            aiProcess_GenSmoothNormals |
+            aiProcess_FlipUVs |
+            aiProcess_CalcTangentSpace |
+            aiProcess_JoinIdenticalVertices |
+            aiProcess_RemoveRedundantMaterials |
+            aiProcess_OptimizeMeshes |
+            aiProcess_PreTransformVertices);
+    }
+}
 
 USING_NAMESPACE_NXS;
 
@@ -123,17 +142,7 @@ ModelLoader::ModelLoader(const Ref<ResourceManager>& resourceManager)
 Ref<Resource> ModelLoader::Load(const std::string &path, uint32_t id)
 {
     Assimp::Importer importer;
-    // The ReadFile method returns an aiScene object.
-    // It's crucial to specify post-processing flags for desired data.
-    const aiScene* scene = importer.ReadFile(path,
-        aiProcess_Triangulate             | // Convert all faces to triangles
-        aiProcess_GenSmoothNormals        | // Generate smooth normals if not present
-        aiProcess_FlipUVs                 | // Flip UVs (often needed for OpenGL)
-        aiProcess_CalcTangentSpace        | // Calculate tangent and bitangent vectors
-        aiProcess_JoinIdenticalVertices   | // Join identical vertices for optimization
-        aiProcess_RemoveRedundantMaterials| // Remove redundant materials
-        aiProcess_OptimizeMeshes            // Optimize meshes for better performance
-    );
+    const aiScene* scene = detail::ReadModelScene(importer, path);
 
     // Check for errors
     if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
@@ -175,17 +184,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
 
         LOG_DEBUG(LogModelLoader, std::format("Parsing resource file: {}...", path));
         Assimp::Importer importer;
-        // The ReadFile method returns an aiScene object.
-        // It's crucial to specify post-processing flags for desired data.
-        importer.ReadFile(path,
-            aiProcess_Triangulate             | // Convert all faces to triangles
-            aiProcess_GenSmoothNormals        | // Generate smooth normals if not present
-            aiProcess_FlipUVs                 | // Flip UVs (often needed for OpenGL)
-            aiProcess_CalcTangentSpace        | // Calculate tangent and bitangent vectors
-            aiProcess_JoinIdenticalVertices   | // Join identical vertices for optimization
-            aiProcess_RemoveRedundantMaterials| // Remove redundant materials
-            aiProcess_OptimizeMeshes            // Optimize meshes for better performance
-        );
+        detail::ReadModelScene(importer, path);
         auto scene = std::make_shared<aiScene>();
         scene.reset(importer.GetOrphanedScene());
 

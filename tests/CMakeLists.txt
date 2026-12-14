@@ -24,6 +24,7 @@ target_include_directories(nexus-test
 # googletest::gtest_main provides the main() function that runs all tests.
 target_link_libraries(nexus-test PRIVATE
     nexus-engine
+    assimp::assimp
     GTest::gtest_main # Provides main() for Google Test
 )
 add_dependencies(nexus-test nexus-rhi-opengl)

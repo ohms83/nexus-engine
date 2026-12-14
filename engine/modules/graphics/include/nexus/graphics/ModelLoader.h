@@ -13,6 +13,17 @@
 #include "Mesh.h"
 
 #include <filesystem>
+#include <string>
+
+#include <string>
+
+namespace Assimp { class Importer; }
+struct aiScene;
+
+namespace nxs::detail
+{
+    const aiScene* ReadModelScene(Assimp::Importer& importer, const std::string& path);
+}
 
 NXS_NAMESPACE
 {

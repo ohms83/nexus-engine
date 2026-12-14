@@ -13,6 +13,7 @@ static const nxs::Array<std::string> modelPaths = {
     "meshes/bunny/stanford-bunny.obj",
     "meshes/cube/cube_textured.obj",
     "meshes/barrel/wine_barrel_01_4k.gltf",
+    "meshes/scatter-plant/glTF/ScatterPlant.gltf",
 };
 static const nxs::Array<std::string> modelLabels = {
     "Apple",
@@ -20,11 +21,13 @@ static const nxs::Array<std::string> modelLabels = {
     "Bunny",
     "Crate",
     "Wine Barrel",
+    "Scatter Plant",
 };
 static const nxs::Array<glm::vec3> modelScales = {
     glm::vec3(3),
     glm::vec3(0.01),
     glm::vec3(3),
+    glm::vec3(1),
     glm::vec3(1),
     glm::vec3(1),
 };
