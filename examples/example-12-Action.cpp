@@ -100,7 +100,7 @@ public:
                 "QuinticEaseOut",
                 "QuinticEaseInOut",
             };
-            ImGui::Combo("Ease Function", R_CAST<int32_t*>(&m_easeFunc), items.data(), CAST<int>(items.size()));
+            ImGui::Combo("Ease Mode", R_CAST<int32_t*>(&m_easeFunc), items.data(), CAST<int>(items.size()));
         }
         ImGui::End();
 
@@ -291,7 +291,7 @@ protected:
     nxs::Random m_rand;
     glm::vec3 m_moveDest{0};
     float m_moveTime = 1;
-    nxs::Math::EaseFunc m_easeFunc = nxs::Math::EaseFunc::Linear;
+    nxs::Math::EasingMode m_easeFunc = nxs::Math::EasingMode::Linear;
     sigslot::connection m_mouseEvent;
 };
 
