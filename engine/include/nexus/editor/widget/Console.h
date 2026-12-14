@@ -56,5 +56,7 @@ NXS_NAMESPACE
         std::map<std::string, CommandHandler> m_commands;
         sigslot::connection m_logConnection;
         bool m_scrollToBottom = false;
+        bool m_autoScroll = true;
+        bool m_textWrap = false;
     };
 }

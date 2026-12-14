@@ -50,9 +50,27 @@ Console::~Console()
 
 void Console::Draw_Internal(RenderSystem& renderSystem)
 {
+    ImGui::Checkbox("Wrap Text", &m_textWrap);
+    ImGui::SameLine();
+    ImGui::Checkbox("Auto Scroll", &m_autoScroll);
+
+    // Align the button to the right
+    {
+        ImGui::SameLine();
+        const float buttonWidth = ImGui::CalcTextSize("Scroll To Bottom").x
+            + ImGui::GetStyle().FramePadding.x * 2.0f;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX()
+            + std::max(0.0f, ImGui::GetContentRegionAvail().x - buttonWidth));
+        if (ImGui::Button("Scroll To Bottom")) {
+            m_scrollToBottom =  true;
+        }
+    }
+    ImGui::Separator();
+
     // Message log
     const float footer_height_to_reserve = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-    ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footer_height_to_reserve), false, ImGuiWindowFlags_HorizontalScrollbar);
+    const ImGuiWindowFlags scrollFlags = m_textWrap ? ImGuiWindowFlags_None : ImGuiWindowFlags_HorizontalScrollbar;
+    ImGui::BeginChild("ScrollingRegion", ImVec2(0, -footer_height_to_reserve), false, scrollFlags);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4, 1)); // Tighter spacing
 
     if (ImGui::BeginPopupContextWindow("Console Context Menu", ImGuiPopupFlags_MouseButtonRight)) {
@@ -62,11 +80,20 @@ void Console::Draw_Internal(RenderSystem& renderSystem)
         ImGui::EndPopup();
     }
 
+    if (m_textWrap) {
+        ImGui::PushTextWrapPos(0.0f);
+    }
     for (const auto& message : m_messages) {
         ImGui::TextUnformatted(message.c_str());
     }
+    if (m_textWrap) {
+        ImGui::PopTextWrapPos();
+    }
 
-    if (m_scrollToBottom && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
+    const float scrollY = ImGui::GetScrollY();
+    const float maxScrollY = ImGui::GetScrollMaxY();
+    if (m_scrollToBottom && scrollY < maxScrollY)
+    {
         ImGui::SetScrollHereY(1.0f);
         m_scrollToBottom = false;
     }
@@ -150,7 +177,7 @@ void Console::HandleCommand()
 
     // Reset input buffer
     memset(m_inputBuffer, 0, sizeof(m_inputBuffer));
-    m_scrollToBottom = true;
+    m_scrollToBottom = m_autoScroll;
 }
 
 int Console::InputCallback(ImGuiInputTextCallbackData* data)
@@ -161,5 +188,5 @@ int Console::InputCallback(ImGuiInputTextCallbackData* data)
 void Console::AddMessage(const std::string& message)
 {
     m_messages.push_back(message);
-    m_scrollToBottom = true;
+    m_scrollToBottom = m_autoScroll;
 }
