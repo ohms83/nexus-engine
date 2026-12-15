@@ -39,6 +39,21 @@ TEST(ColliderTest, PointInsideSphereIncludesBoundary)
     EXPECT_FALSE(Geom::IsInside(glm::vec3(0.0f), Sphere(glm::vec3(0.0f), -1.0f)));
 }
 
+TEST(ColliderTest, SphereClosestPointHandlesInteriorExteriorAndCenterPoints)
+{
+    const Sphere sphere(glm::vec3(1.0f, 2.0f, 3.0f), 2.0f);
+
+    EXPECT_EQ(sphere.GetClosetPoint(glm::vec3(7.0f, 2.0f, 3.0f)), glm::vec3(3.0f, 2.0f, 3.0f));
+    EXPECT_EQ(sphere.GetClosetPoint(glm::vec3(1.0f, 3.0f, 3.0f)), glm::vec3(1.0f, 4.0f, 3.0f));
+    EXPECT_EQ(sphere.GetClosetPoint(glm::vec3(3.0f, 2.0f, 3.0f)), glm::vec3(3.0f, 2.0f, 3.0f));
+    EXPECT_EQ(sphere.GetClosetPoint(sphere.center), glm::vec3(3.0f, 2.0f, 3.0f));
+
+    const glm::vec3 offAxis = sphere.GetClosetPoint(glm::vec3(4.0f, 6.0f, 3.0f));
+    EXPECT_NEAR(offAxis.x, 2.2f, 1e-6f);
+    EXPECT_NEAR(offAxis.y, 3.6f, 1e-6f);
+    EXPECT_NEAR(offAxis.z, 3.0f, 1e-6f);
+}
+
 TEST(ColliderTest, PointInsideFrustumIncludesBoundary)
 {
     const auto frustum = MakeColliderTestFrustum();
