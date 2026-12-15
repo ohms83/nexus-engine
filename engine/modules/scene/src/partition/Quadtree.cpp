@@ -253,6 +253,8 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
     int top = 0;
     stack[top++] = 0;
 
+    Geom::IntersectResult intersection{};
+
     while (top > 0)
     {
         uint32_t currIndex = stack[--top];
@@ -261,7 +263,6 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
         for (const auto& item : node.nodeList)
         {
             ZoneScopedN("QueryIntersectNode");
-            Geom::IntersectResult intersection{};
             // Cull on the bound first; locking the weak_ptr is an atomic op.
             const bool intersect = info ? Geom::IsIntersect(item.bound, bound, &intersection) :
                 Geom::IsIntersect(item.bound, bound);
@@ -287,6 +288,7 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
 
         if (!node.quadrants.empty())
         {
+            ZoneScopedN("QueryIntersectQuadrants");
             uint32_t firstChild = 4 * currIndex + 1;
             for (uint32_t q = 0; q < 4; ++q)
             {

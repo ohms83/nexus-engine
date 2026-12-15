@@ -43,7 +43,7 @@ NXS_NAMESPACE
 
         namespace
         {
-            void ClearResult(IntersectResult* outResult)
+            inline void ClearResult(IntersectResult* outResult)
             {
                 if (!outResult) return;
                 outResult->distance = 0.0f;
@@ -241,11 +241,7 @@ NXS_NAMESPACE
         bool IsIntersect(const Ray& ray, const Sphere& sphere, IntersectResult* outResult)
         {
             ZoneScopedN("IsIntersect_RaySphere");
-            if (outResult)
-            {
-                outResult->distance = 0.0f;
-                outResult->points.clear();
-            }
+            ClearResult(outResult);
 
             if (sphere.radius <= 0.0f
                 || glm::length(ray.direction) <= std::numeric_limits<float>::epsilon())
@@ -277,11 +273,7 @@ NXS_NAMESPACE
         bool IsIntersect(const Ray& ray, const Plane& plane, IntersectResult* outResult)
         {
             ZoneScopedN("IsIntersect_RayPlane");
-            if (outResult)
-            {
-                outResult->distance = 0.0f;
-                outResult->points.clear();
-            }
+            ClearResult(outResult);
 
             if (glm::length(ray.direction) <= std::numeric_limits<float>::epsilon())
             {
@@ -311,11 +303,7 @@ NXS_NAMESPACE
         bool IsIntersect(const Ray& ray, const Box& box, IntersectResult* outResult)
         {
             ZoneScopedN("IsIntersect_RayBox");
-            if (outResult)
-            {
-                outResult->distance = 0.0f;
-                outResult->points.clear();
-            }
+            ClearResult(outResult);
 
             if (glm::any(glm::lessThan(box.extent, glm::vec3(0.0f))))
             {
@@ -422,11 +410,7 @@ NXS_NAMESPACE
         bool IsIntersect(const Ray& ray, const Frustum& frustum, IntersectResult* outResult)
         {
             ZoneScopedN("IsIntersect_RayFrustum");
-            if (outResult)
-            {
-                outResult->distance = 0.0f;
-                outResult->points.clear();
-            }
+            ClearResult(outResult);
 
             if (frustum.planes.empty()
                 || glm::length(ray.direction) <= std::numeric_limits<float>::epsilon())
