@@ -243,7 +243,7 @@ void Quadtree::RemoveAllNodes()
  * @param results Output collection of intersecting scene nodes.
  */
 template<typename T>
-void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array<SceneNode*>& results)
+void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array<QueryResult>& results)
 {
     ZoneScopedN("Quadtree_QueryInternal");
     if (tree.empty() || !tree[0].create) return;
@@ -262,13 +262,14 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array
 
         for (const auto& item : node.nodeList)
         {
+            Geom::IntersectResult intersection{};
             // Cull on the bound first; locking the weak_ptr is an atomic op.
-            if (!Geom::IsIntersect(item.bound, bound)) continue;
+            if (!Geom::IsIntersect(item.bound, bound, &intersection)) continue;
             if (auto itemNode = item.node.lock())
             {
                 if (itemNode->IsActive())
                 {
-                    results.push_back(itemNode.get());
+                    results.push_back(QueryResult { itemNode, intersection });
                 }
             }
         }
@@ -293,32 +294,32 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array
     if (results.size() > startIndex)
     {
         auto range = std::span(results.data() + startIndex, results.size() - startIndex);
-        std::ranges::sort(range);
-        auto [first, last] = std::ranges::unique(range);
+        std::sort(range.begin(), range.end());
+        auto first = std::unique(range.begin(), range.end());
         const auto newSize = startIndex + std::distance(range.begin(), first);
         results.resize(newSize);
     }
 }
 
-void Quadtree::Query(const Frustum& frustum, Array<SceneNode*>& results) const
+void Quadtree::Query(const Frustum& frustum, Array<QueryResult>& results) const
 {
     ZoneScopedN("Quadtree_QueryFrustum");
     Query_Internal(frustum, m_tree, results);
 }
 
-void Quadtree::Query(const Box& bound, Array<SceneNode*>& results) const
+void Quadtree::Query(const Box& bound, Array<QueryResult>& results) const
 {
     ZoneScopedN("Quadtree_QueryBox");
     Query_Internal(bound, m_tree, results);
 }
 
-void Quadtree::Query(const Sphere& sphere, Array<SceneNode*>& results) const
+void Quadtree::Query(const Sphere& sphere, Array<QueryResult>& results) const
 {
     ZoneScopedN("Quadtree_QuerySphere");
     Query_Internal(sphere, m_tree, results);
 }
 
-void Quadtree::Query(const Ray& ray, Array<SceneNode*>& results) const
+void Quadtree::Query(const Ray& ray, Array<QueryResult>& results) const
 {
     ZoneScopedN("Quadtree_QueryRay");
     Query_Internal(ray, m_tree, results);

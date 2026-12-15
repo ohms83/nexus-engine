@@ -85,50 +85,58 @@ void DefaultScenePartition::RemoveAllNodes()
     m_bound = Box();
 }
 
-void DefaultScenePartition::Query(const Frustum& frustum, Array<SceneNode*>& results) const
+void DefaultScenePartition::Query(const Frustum& frustum, Array<QueryResult>& results) const
 {
     for (auto& entry : m_nodes)
     {
-        if (auto node = entry.node.lock()) {
+        if (auto node = entry.node.lock())
+        {
+            Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), frustum)) continue;
-            results.push_back(node.get());
+            if (!Geom::IsIntersect(node->GetBoundingBox(), frustum, &intersection)) continue;
+            results.emplace_back( QueryResult {node, intersection} );
         }
     }
 }
 
-void DefaultScenePartition::Query(const Sphere& sphere, Array<SceneNode*>& results) const
+void DefaultScenePartition::Query(const Sphere& sphere, Array<QueryResult>& results) const
 {
     for (auto& entry : m_nodes)
     {
-        if (auto node = entry.node.lock()) {
+        if (auto node = entry.node.lock())
+        {
+            Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), sphere)) continue;
-            results.push_back(node.get());
+            if (!Geom::IsIntersect(node->GetBoundingBox(), sphere, &intersection)) continue;
+            results.emplace_back( QueryResult {node, intersection} );
         }
     }
 }
 
-void DefaultScenePartition::Query(const Box& box, Array<SceneNode*>& results) const
+void DefaultScenePartition::Query(const Box& box, Array<QueryResult>& results) const
 {
     for (auto& entry : m_nodes)
     {
-        if (auto node = entry.node.lock()) {
+        if (auto node = entry.node.lock())
+        {
+            Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), box)) continue;
-            results.push_back(node.get());
+            if (!Geom::IsIntersect(node->GetBoundingBox(), box, &intersection)) continue;
+            results.emplace_back( QueryResult {node, intersection} );
         }
     }
 }
 
-void DefaultScenePartition::Query(const Ray& ray, Array<SceneNode*>& results) const
+void DefaultScenePartition::Query(const Ray& ray, Array<QueryResult>& results) const
 {
     for (auto& entry : m_nodes)
     {
-        if (auto node = entry.node.lock()) {
+        if (auto node = entry.node.lock())
+        {
+            Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(ray, node->GetBoundingBox())) continue;
-            results.push_back(node.get());
+            if (!Geom::IsIntersect(ray, node->GetBoundingBox(), &intersection)) continue;
+            results.emplace_back( QueryResult {node, intersection} );
         }
     }
 }

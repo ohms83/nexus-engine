@@ -90,7 +90,12 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
     if (partition)
     {
         ZoneNamedN(camera_query_partition_zone, "Camera_QueryPartition", true);
-        partition->Query(viewFrustum, visibleNodes);
+        Array<QueryResult> queryResults;
+        partition->Query(viewFrustum, queryResults);
+        visibleNodes.reserve(queryResults.size());
+        for (const auto& result : queryResults) {
+            visibleNodes.push_back(result.node.get());
+        }
         return context;
     }
 

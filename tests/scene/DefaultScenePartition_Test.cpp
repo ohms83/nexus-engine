@@ -46,7 +46,7 @@ protected:
 TEST_F(DefaultScenePartitionTest, StartsEmpty)
 {
     DefaultScenePartition partition;
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
 
     partition.Query(MakePartitionTestFrustum(glm::vec3(-10), glm::vec3(10)), results);
 
@@ -97,14 +97,14 @@ TEST_F(DefaultScenePartitionTest, QueryUsesCurrentMeshTransform)
 
     node->SetPosition(glm::vec3(-10, 0, 0));
 
-    Array<SceneNode*> outsideResults;
+    Array<QueryResult> outsideResults;
     partition.Query(MakePartitionTestFrustum(glm::vec3(8, -2, -2), glm::vec3(12, 2, 2)), outsideResults);
     EXPECT_TRUE(outsideResults.empty());
 
-    Array<SceneNode*> insideResults;
+    Array<QueryResult> insideResults;
     partition.Query(MakePartitionTestFrustum(glm::vec3(-12, -2, -2), glm::vec3(-8, 2, 2)), insideResults);
     ASSERT_EQ(insideResults.size(), 1u);
-    EXPECT_EQ(insideResults[0], node.get());
+    EXPECT_EQ(insideResults[0].node, node);
 }
 
 TEST_F(DefaultScenePartitionTest, BoxAndSphereQueriesCullInactiveNodes)
@@ -117,12 +117,14 @@ TEST_F(DefaultScenePartitionTest, BoxAndSphereQueriesCullInactiveNodes)
     partition.AddNode(active, active->GetBoundingBox());
     partition.AddNode(inactive, inactive->GetBoundingBox());
 
-    Array<SceneNode*> boxResults;
+    Array<QueryResult> boxResults;
     partition.Query(Box(glm::vec3(5, 0, 0), glm::vec3(2)), boxResults);
     ASSERT_EQ(boxResults.size(), 1u);
-    EXPECT_EQ(boxResults[0], active.get());
+    EXPECT_EQ(boxResults[0].node, active);
+    ASSERT_EQ(boxResults[0].intersection.points.size(), 1u);
+    EXPECT_GT(boxResults[0].intersection.distance, 0.0f);
 
-    Array<SceneNode*> sphereResults;
+    Array<QueryResult> sphereResults;
     partition.Query(Sphere(glm::vec3(-5, 0, 0), 2.0f), sphereResults);
     EXPECT_TRUE(sphereResults.empty());
 }

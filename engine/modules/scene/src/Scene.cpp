@@ -94,11 +94,22 @@ void Scene::RefreshPartition()
     });
 }
 
-Array<SceneNode*> Scene::Pick(const Ray &ray)
+Array<QueryResult> Scene::Pick(const Ray &ray)
 {
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     if (m_partition) m_partition->Query(ray, results);
     return results;
+}
+
+Ref<SceneNode> Scene::PickCloset(const Ray& ray)
+{
+    auto results = Pick(ray);
+    if (results.empty()) return nullptr;
+
+    std::ranges::sort(results, [](const QueryResult& a, const QueryResult& b) {
+        return a.intersection.distance < b.intersection.distance;
+    });
+    return results[0].node;
 }
 
 Color3F &Scene::Ambient()

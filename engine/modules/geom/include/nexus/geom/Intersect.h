@@ -46,16 +46,24 @@ NXS_NAMESPACE
         /// Tests whether a point is inside all frustum half-spaces.
         NODISCARD extern bool IsInside(const glm::vec3& point, const Frustum& frustum);
 
+        /**
+         * Shape/shape overlap tests optionally report a contact in `outResult`
+         * (cleared on every call): `distance` is the penetration depth, and
+         * `points` holds one contact point with a unit normal. The normal points
+         * from the first shape toward the second; for frustum overloads it is the
+         * inward normal of the least-penetrated plane.
+         */
+
         /// Tests whether two axis-aligned boxes overlap.
-        NODISCARD extern bool IsIntersect(const Box& a, const Box& b);
+        NODISCARD extern bool IsIntersect(const Box& a, const Box& b, IntersectResult* outResult = nullptr);
         /// Tests whether an axis-aligned box overlaps a sphere.
-        NODISCARD extern bool IsIntersect(const Box& box, const Sphere& sphere);
+        NODISCARD extern bool IsIntersect(const Box& box, const Sphere& sphere, IntersectResult* outResult = nullptr);
         /// Tests whether an axis-aligned box overlaps a frustum.
-        NODISCARD extern bool IsIntersect(const Box& box, const Frustum& frustum);
+        NODISCARD extern bool IsIntersect(const Box& box, const Frustum& frustum, IntersectResult* outResult = nullptr);
         /// Tests whether two spheres overlap.
-        NODISCARD extern bool IsIntersect(const Sphere& a, const Sphere& b);
+        NODISCARD extern bool IsIntersect(const Sphere& a, const Sphere& b, IntersectResult* outResult = nullptr);
         /// Tests whether a sphere overlaps a frustum.
-        NODISCARD extern bool IsIntersect(const Sphere& sphere, const Frustum& frustum);
+        NODISCARD extern bool IsIntersect(const Sphere& sphere, const Frustum& frustum, IntersectResult* outResult = nullptr);
 
         /**
          * @brief Finds a ray/sphere intersection.

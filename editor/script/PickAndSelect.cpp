@@ -73,33 +73,9 @@ void PickAndSelect::OnLeftMouseUp(float x, float y)
     if (!camera) return;
     
     Ray ray = camera->ScreenPointToRay(x, y);
-    auto results = scene->Pick(ray);
-    if (!results.empty())
+    auto closetNode = scene->PickCloset(ray);
+    if (closetNode)
     {
-        SceneNode* closetNode = nullptr;
-        float closetDist = std::numeric_limits<float>::max();
-        for (const auto node : results)
-        {
-            if (!node) continue;
-
-            if (!closetNode) {
-                closetNode = node;
-                continue;
-            }
-
-            Geom::IntersectResult intersect {};
-            (void)Geom::IsIntersect(ray, node->GetBoundingBox(), &intersect);
-
-            for (const auto& intPoint : intersect.points)
-            {
-                if (auto dist = glm::distance(intPoint.point, ray.origin); dist < closetDist)
-                {
-                    closetDist = dist;
-                    closetNode = node;
-                }
-            }
-        }
-
         auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
         msgBus.Dispatch(editor::PickNodeEvent, closetNode->GetId());
     }

@@ -37,7 +37,7 @@ protected:
 TEST_F(QuadtreeTest, EmptyTreeQueryReturnsNoResults)
 {
     Quadtree tree(4, 2, Box(glm::vec3(0.0f), glm::vec3(100.0f)));
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-50.0f), glm::vec3(50.0f));
 
     tree.Query(frustum, results);
@@ -51,12 +51,12 @@ TEST_F(QuadtreeTest, SingleNodeInsideFrustumIsReturned)
 
     tree.AddNode(node, Box(glm::vec3(10.0f, 0.0f, 10.0f), glm::vec3(2.0f)));
 
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(0.0f, -10.0f, 0.0f), glm::vec3(20.0f, 10.0f, 20.0f));
 
     tree.Query(frustum, results);
     ASSERT_EQ(results.size(), 1u);
-    EXPECT_EQ(results[0], node.get());
+    EXPECT_EQ(results[0].node, node);
 }
 
 TEST_F(QuadtreeTest, SingleNodeOutsideFrustumIsCulled)
@@ -66,7 +66,7 @@ TEST_F(QuadtreeTest, SingleNodeOutsideFrustumIsCulled)
 
     tree.AddNode(node, Box(glm::vec3(80.0f, 0.0f, 80.0f), glm::vec3(2.0f)));
 
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-50.0f), glm::vec3(0.0f));
 
     tree.Query(frustum, results);
@@ -81,7 +81,7 @@ TEST_F(QuadtreeTest, InactiveNodeIsCulled)
 
     tree.AddNode(node, Box(glm::vec3(10.0f, 0.0f, 10.0f), glm::vec3(2.0f)));
 
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-50.0f), glm::vec3(50.0f));
 
     tree.Query(frustum, results);
@@ -115,12 +115,12 @@ TEST_F(QuadtreeTest, SubdivisionOnCapacityExceeded)
     EXPECT_EQ(tree.GetNodeCount(), 0u); // Parent nodeList cleared after subdivision
 
     // Query only the PlusXPlusZ quadrant
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(20.0f, -50.0f, 20.0f), glm::vec3(80.0f, 50.0f, 80.0f));
     tree.Query(frustum, results);
 
     ASSERT_EQ(results.size(), 1u);
-    EXPECT_EQ(results[0], node1.get());
+    EXPECT_EQ(results[0].node, node1);
 }
 
 TEST_F(QuadtreeTest, MaxDepthPreventsInfiniteSubdivision)
@@ -167,7 +167,7 @@ TEST_F(QuadtreeTest, SpanningNodeDoesNotProduceDuplicateQueryResults)
     EXPECT_EQ(tree.GetQuadrants().size(), 4u);
 
     // Query with a large frustum that intersects all 4 quadrants
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-80.0f), glm::vec3(80.0f));
     tree.Query(frustum, results);
 
@@ -175,9 +175,9 @@ TEST_F(QuadtreeTest, SpanningNodeDoesNotProduceDuplicateQueryResults)
     EXPECT_EQ(results.size(), 3u);
 
     size_t spanningCount = 0;
-    for (auto* n : results)
+    for (const auto& [n, intersection] : results)
     {
-        if (n == nodeSpanning.get()) ++spanningCount;
+        if (n == nodeSpanning) ++spanningCount;
     }
     EXPECT_EQ(spanningCount, 1u);
 }
@@ -195,7 +195,7 @@ TEST_F(QuadtreeTest, RemoveNodeRemovesFromLeavesAndQuadrants)
     tree.AddNode(node3, Box(glm::vec3(50.0f, 0.0f, -50.0f), glm::vec3(5.0f)));
 
     // Verify all 3 returned initially
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-100.0f), glm::vec3(100.0f));
     tree.Query(frustum, results);
     EXPECT_EQ(results.size(), 3u);
@@ -207,9 +207,9 @@ TEST_F(QuadtreeTest, RemoveNodeRemovesFromLeavesAndQuadrants)
     tree.Query(frustum, results);
     EXPECT_EQ(results.size(), 2u);
 
-    for (auto* n : results)
+    for (const auto& [n, intersection] : results)
     {
-        EXPECT_NE(n, node2.get());
+        EXPECT_NE(n, node2);
     }
 }
 
@@ -229,13 +229,13 @@ TEST_F(QuadtreeTest, UpdateNodeMovesNodeToNewQuadrant)
     tree.UpdateNode(node2->GetId(), Box(glm::vec3(70.0f, 0.0f, 70.0f), glm::vec3(5.0f)));
 
     // Query MinusXMinusZ: node2 should NO LONGER be there
-    Array<SceneNode*> resultsMinus;
+    Array<QueryResult> resultsMinus;
     Frustum frustumMinus = MakeTestFrustum(glm::vec3(-90.0f, -50.0f, -90.0f), glm::vec3(-10.0f, 50.0f, -10.0f));
     tree.Query(frustumMinus, resultsMinus);
     EXPECT_EQ(resultsMinus.size(), 0u);
 
     // Query PlusXPlusZ: both node1 and node2 should be there
-    Array<SceneNode*> resultsPlus;
+    Array<QueryResult> resultsPlus;
     Frustum frustumPlus = MakeTestFrustum(glm::vec3(10.0f, -50.0f, 10.0f), glm::vec3(90.0f, 50.0f, 90.0f));
     tree.Query(frustumPlus, resultsPlus);
     EXPECT_EQ(resultsPlus.size(), 2u);
@@ -259,7 +259,7 @@ TEST_F(QuadtreeTest, RemoveAllNodesResetsTree)
     EXPECT_EQ(tree.GetQuadrants().size(), 0u);
     EXPECT_EQ(tree.GetNodeCount(), 0u);
 
-    Array<SceneNode*> results;
+    Array<QueryResult> results;
     Frustum frustum = MakeTestFrustum(glm::vec3(-100.0f), glm::vec3(100.0f));
     tree.Query(frustum, results);
     EXPECT_TRUE(results.empty());

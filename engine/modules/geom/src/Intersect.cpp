@@ -39,21 +39,57 @@ NXS_NAMESPACE
             return true;
         }
 
-        bool IsIntersect(const Box& a, const Box& b)
+        namespace
         {
+            void ClearResult(IntersectResult* outResult)
+            {
+                if (!outResult) return;
+                outResult->distance = 0.0f;
+                outResult->points.clear();
+            }
+        }
+
+        bool IsIntersect(const Box& a, const Box& b, IntersectResult* outResult)
+        {
+            ClearResult(outResult);
             if (glm::any(glm::lessThanEqual(a.extent, glm::vec3(0.0f)))
                 || glm::any(glm::lessThanEqual(b.extent, glm::vec3(0.0f))))
             {
                 return false;
             }
 
-            const auto centerDistance = glm::abs(a.center - b.center);
+            const auto offset = b.center - a.center;
+            const auto centerDistance = glm::abs(offset);
             const auto combinedExtent = a.extent + b.extent;
-            return glm::all(glm::lessThanEqual(centerDistance, combinedExtent));
+            if (!glm::all(glm::lessThanEqual(centerDistance, combinedExtent)))
+            {
+                return false;
+            }
+
+            if (outResult)
+            {
+                const glm::vec3 penetration = combinedExtent - centerDistance;
+                int axis = 0;
+                for (int i = 1; i < 3; ++i)
+                {
+                    if (penetration[i] < penetration[axis]) axis = i;
+                }
+
+                glm::vec3 normal(0.0f);
+                normal[axis] = offset[axis] >= 0.0f ? 1.0f : -1.0f;
+
+                const glm::vec3 overlapMin = glm::max(a.GetMin(), b.GetMin());
+                const glm::vec3 overlapMax = glm::min(a.GetMax(), b.GetMax());
+                outResult->distance = penetration[axis];
+                outResult->points.push_back({(overlapMin + overlapMax) * 0.5f, normal});
+            }
+
+            return true;
         }
 
-        bool IsIntersect(const Box& box, const Sphere& sphere)
+        bool IsIntersect(const Box& box, const Sphere& sphere, IntersectResult* outResult)
         {
+            ClearResult(outResult);
             if (sphere.radius < 0.0f || glm::any(glm::lessThan(box.extent, glm::vec3(0.0f))))
             {
                 return false;
@@ -61,15 +97,54 @@ NXS_NAMESPACE
 
             const auto closestPoint = glm::clamp(sphere.center, box.GetMin(), box.GetMax());
             const auto offset = sphere.center - closestPoint;
-            return glm::dot(offset, offset) <= sphere.RadiusSquare();
+            const float distanceSquared = glm::dot(offset, offset);
+            if (distanceSquared > sphere.RadiusSquare())
+            {
+                return false;
+            }
+
+            if (outResult)
+            {
+                if (distanceSquared > 0.0f)
+                {
+                    const float distance = std::sqrt(distanceSquared);
+                    outResult->distance = sphere.radius - distance;
+                    outResult->points.push_back({closestPoint, offset / distance});
+                }
+                else
+                {
+                    // Sphere center is inside the box: exit through the nearest face.
+                    const glm::vec3 local = sphere.center - box.center;
+                    const glm::vec3 faceDistance = box.extent - glm::abs(local);
+                    int axis = 0;
+                    for (int i = 1; i < 3; ++i)
+                    {
+                        if (faceDistance[i] < faceDistance[axis]) axis = i;
+                    }
+
+                    const float sign = local[axis] >= 0.0f ? 1.0f : -1.0f;
+                    glm::vec3 normal(0.0f);
+                    normal[axis] = sign;
+                    glm::vec3 point = sphere.center;
+                    point[axis] = box.center[axis] + sign * box.extent[axis];
+                    outResult->distance = sphere.radius + faceDistance[axis];
+                    outResult->points.push_back({point, normal});
+                }
+            }
+
+            return true;
         }
 
-        bool IsIntersect(const Box& box, const Frustum& frustum)
+        bool IsIntersect(const Box& box, const Frustum& frustum, IntersectResult* outResult)
         {
+            ClearResult(outResult);
             if (glm::any(glm::lessThan(box.extent, glm::vec3(0.0f)))) return false;
 
             const auto min = box.GetMin();
             const auto max = box.GetMax();
+            float leastPenetration = std::numeric_limits<float>::infinity();
+            glm::vec3 contactPoint(0.0f);
+            glm::vec3 contactNormal(0.0f);
             for (const auto& plane : frustum.planes)
             {
                 const glm::vec3 positiveVertex(
@@ -77,31 +152,75 @@ NXS_NAMESPACE
                     plane.normal.y >= 0.0f ? max.y : min.y,
                     plane.normal.z >= 0.0f ? max.z : min.z);
 
-                if (glm::dot(plane.normal, positiveVertex) + plane.distance < 0.0f)
+                const float penetration = glm::dot(plane.normal, positiveVertex) + plane.distance;
+                if (penetration < 0.0f)
                 {
                     return false;
                 }
+
+                if (penetration < leastPenetration)
+                {
+                    leastPenetration = penetration;
+                    contactPoint = positiveVertex;
+                    contactNormal = plane.normal;
+                }
+            }
+
+            if (outResult && std::isfinite(leastPenetration))
+            {
+                outResult->distance = leastPenetration;
+                outResult->points.push_back({contactPoint, contactNormal});
             }
 
             return true;
         }
 
-        bool IsIntersect(const Sphere& a, const Sphere& b)
+        bool IsIntersect(const Sphere& a, const Sphere& b, IntersectResult* outResult)
         {
+            ClearResult(outResult);
             if (a.radius < 0.0f || b.radius < 0.0f) return false;
             const auto combinedRadius = a.radius + b.radius;
-            const auto centerOffset = a.center - b.center;
-            return glm::dot(centerOffset, centerOffset) <= combinedRadius * combinedRadius;
+            const auto centerOffset = b.center - a.center;
+            const float distanceSquared = glm::dot(centerOffset, centerOffset);
+            if (distanceSquared > combinedRadius * combinedRadius) return false;
+
+            if (outResult)
+            {
+                const float distance = std::sqrt(distanceSquared);
+                const glm::vec3 normal = distance > std::numeric_limits<float>::epsilon()
+                    ? centerOffset / distance
+                    : glm::vec3(0.0f, 1.0f, 0.0f);
+                const float penetration = combinedRadius - distance;
+                outResult->distance = penetration;
+                outResult->points.push_back({a.center + normal * (a.radius - penetration * 0.5f), normal});
+            }
+
+            return true;
         }
 
-        bool IsIntersect(const Sphere& sphere, const Frustum& frustum)
+        bool IsIntersect(const Sphere& sphere, const Frustum& frustum, IntersectResult* outResult)
         {
+            ClearResult(outResult);
             if (sphere.radius <= 0.0f) return false;
 
+            float leastDistance = std::numeric_limits<float>::infinity();
+            glm::vec3 contactNormal(0.0f);
             for (const auto& plane : frustum.planes)
             {
                 const auto signedDistance = glm::dot(plane.normal, sphere.center) + plane.distance;
                 if (signedDistance < -sphere.radius) return false;
+
+                if (signedDistance < leastDistance)
+                {
+                    leastDistance = signedDistance;
+                    contactNormal = plane.normal;
+                }
+            }
+
+            if (outResult && std::isfinite(leastDistance))
+            {
+                outResult->distance = sphere.radius + leastDistance;
+                outResult->points.push_back({sphere.center - contactNormal * leastDistance, contactNormal});
             }
 
             return true;

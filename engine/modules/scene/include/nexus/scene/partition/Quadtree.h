@@ -137,10 +137,10 @@ NXS_NAMESPACE
          * @param frustum Camera viewing frustum used for visibility culling.
          * @param results Output array populated with pointers to intersecting scene nodes.
          */
-        void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
-        void Query(const Box& bound, Array<SceneNode*>& results) const override;
-        void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
-        void Query(const Ray& ray, Array<SceneNode*>& results) const override;
+        void Query(const Frustum& frustum, Array<QueryResult>& results) const override;
+        void Query(const Box& bound, Array<QueryResult>& results) const override;
+        void Query(const Sphere& sphere, Array<QueryResult>& results) const override;
+        void Query(const Ray& ray, Array<QueryResult>& results) const override;
         void GetAllSceneNodes(Array<SceneNode*>& results) const override;
 
         void SetBound(const Box& bound) override;

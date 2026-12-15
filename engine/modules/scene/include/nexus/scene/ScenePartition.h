@@ -7,6 +7,7 @@
 #include "nexus/geom/Frustum.h"
 #include "nexus/geom/Sphere.h"
 #include "nexus/geom/Ray.h"
+#include "nexus/geom/Intersect.h"
 
 #include "SceneNode.h"
 
@@ -54,6 +55,21 @@ NXS_NAMESPACE
         NODISCARD virtual const Array<IPartitionNode*>& GetChildren() const override { static Array<IPartitionNode*> empty; return empty; }
     };
 
+    struct QueryResult
+    {
+        Ref<SceneNode> node;
+        Geom::IntersectResult intersection;
+
+        bool operator == (const QueryResult& rhs) const {
+            return node && rhs.node && node->GetId() == rhs.node->GetId();
+        }
+
+        bool operator < (const QueryResult& rhs) const {
+            if (!node || !rhs.node) return !node && rhs.node;
+            return node->GetId() < rhs.node->GetId();
+        }
+    };
+
     class IScenePartition
     {
     public:
@@ -63,10 +79,10 @@ NXS_NAMESPACE
         virtual void UpdateNode(Identifier id, const Box& bound) = 0;
         virtual void RemoveNode(Identifier id) = 0;
         virtual void RemoveAllNodes() = 0;
-        virtual void Query(const Frustum& frustum, Array<SceneNode*>& results) const = 0;
-        virtual void Query(const Box& bound, Array<SceneNode*>& results) const = 0;
-        virtual void Query(const Sphere& sphere, Array<SceneNode*>& results) const = 0;
-        virtual void Query(const Ray& ray, Array<SceneNode*>& results) const = 0;
+        virtual void Query(const Frustum& frustum, Array<QueryResult>& results) const = 0;
+        virtual void Query(const Box& bound, Array<QueryResult>& results) const = 0;
+        virtual void Query(const Sphere& sphere, Array<QueryResult>& results) const = 0;
+        virtual void Query(const Ray& ray, Array<QueryResult>& results) const = 0;
         virtual void GetAllSceneNodes(Array<SceneNode*>& results) const = 0;
 
         virtual void SetBound(const Box& bound) = 0;
@@ -87,10 +103,10 @@ NXS_NAMESPACE
         void UpdateNode(Identifier id, const Box& bound) override;
         void RemoveNode(Identifier id) override;
         void RemoveAllNodes() override;
-        void Query(const Frustum& frustum, Array<SceneNode*>& results) const override;
-        void Query(const Box& bound, Array<SceneNode*>& results) const override;
-        void Query(const Sphere& sphere, Array<SceneNode*>& results) const override;
-        void Query(const Ray& ray, Array<SceneNode*>& results) const override;
+        void Query(const Frustum& frustum, Array<QueryResult>& results) const override;
+        void Query(const Box& bound, Array<QueryResult>& results) const override;
+        void Query(const Sphere& sphere, Array<QueryResult>& results) const override;
+        void Query(const Ray& ray, Array<QueryResult>& results) const override;
         void GetAllSceneNodes(Array<SceneNode*>& results) const override;
         uint32_t GetDepth() const override { return 1; }
         uint32_t GetMaxDepth() const override { return 1; }
