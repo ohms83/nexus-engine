@@ -85,7 +85,7 @@ void DefaultScenePartition::RemoveAllNodes()
     m_bound = Box();
 }
 
-void DefaultScenePartition::Query(const Frustum& frustum, Array<QueryResult>& results) const
+void DefaultScenePartition::Query(const Frustum& frustum, HashSet<SceneNode*>& nodes, QueryInfo* info) const
 {
     for (auto& entry : m_nodes)
     {
@@ -93,13 +93,18 @@ void DefaultScenePartition::Query(const Frustum& frustum, Array<QueryResult>& re
         {
             Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), frustum, &intersection)) continue;
-            results.emplace_back( QueryResult {node, intersection} );
+            
+            bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), frustum, &intersection) :
+                Geom::IsIntersect(node->GetBoundingBox(), frustum);
+            if (!intersect) continue;
+
+            nodes.emplace(node.get());
+            if (info) info->emplace(node->GetId(), intersection);
         }
     }
 }
 
-void DefaultScenePartition::Query(const Sphere& sphere, Array<QueryResult>& results) const
+void DefaultScenePartition::Query(const Sphere& sphere, HashSet<SceneNode*>& nodes, QueryInfo* info) const
 {
     for (auto& entry : m_nodes)
     {
@@ -107,13 +112,18 @@ void DefaultScenePartition::Query(const Sphere& sphere, Array<QueryResult>& resu
         {
             Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), sphere, &intersection)) continue;
-            results.emplace_back( QueryResult {node, intersection} );
+            
+            bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), sphere, &intersection) :
+                Geom::IsIntersect(node->GetBoundingBox(), sphere);
+            if (!intersect) continue;
+
+            nodes.emplace(node.get());
+            if (info) info->emplace(node->GetId(), intersection);
         }
     }
 }
 
-void DefaultScenePartition::Query(const Box& box, Array<QueryResult>& results) const
+void DefaultScenePartition::Query(const Box& box, HashSet<SceneNode*>& nodes, QueryInfo* info) const
 {
     for (auto& entry : m_nodes)
     {
@@ -121,13 +131,18 @@ void DefaultScenePartition::Query(const Box& box, Array<QueryResult>& results) c
         {
             Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(node->GetBoundingBox(), box, &intersection)) continue;
-            results.emplace_back( QueryResult {node, intersection} );
+            
+            bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), box, &intersection) :
+                Geom::IsIntersect(node->GetBoundingBox(), box);
+            if (!intersect) continue;
+
+            nodes.emplace(node.get());
+            if (info) info->emplace(node->GetId(), intersection);
         }
     }
 }
 
-void DefaultScenePartition::Query(const Ray& ray, Array<QueryResult>& results) const
+void DefaultScenePartition::Query(const Ray& ray, HashSet<SceneNode*>& nodes, QueryInfo* info) const
 {
     for (auto& entry : m_nodes)
     {
@@ -135,8 +150,13 @@ void DefaultScenePartition::Query(const Ray& ray, Array<QueryResult>& results) c
         {
             Geom::IntersectResult intersection{};
             if (!node->IsActive()) continue;
-            if (!Geom::IsIntersect(ray, node->GetBoundingBox(), &intersection)) continue;
-            results.emplace_back( QueryResult {node, intersection} );
+            
+            bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), ray, &intersection) :
+                Geom::IsIntersect(node->GetBoundingBox(), ray);
+            if (!intersect) continue;
+
+            nodes.emplace(node.get());
+            if (info) info->emplace(node->GetId(), intersection);
         }
     }
 }

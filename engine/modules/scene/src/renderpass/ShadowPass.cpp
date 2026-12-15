@@ -556,10 +556,14 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         Sphere lightBound(ld.pos, ld.farPlane);
         if (partition)
         {
-            Array<QueryResult> queryResults;
+            HashSet<SceneNode*> queryResults;
             partition->Query(lightBound, queryResults);
             nodes.reserve(queryResults.size());
-            for (const auto& result : queryResults) nodes.push_back(result.node.get());
+            for (const auto node : queryResults)
+            {
+                if (!node) continue;
+                nodes.push_back(node);
+            }
         }
         else
         {

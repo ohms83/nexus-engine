@@ -94,22 +94,30 @@ void Scene::RefreshPartition()
     });
 }
 
-Array<QueryResult> Scene::Pick(const Ray &ray)
+HashSet<SceneNode*> Scene::Pick(const Ray &ray, HashMap<Identifier, Geom::IntersectResult>* info)
 {
-    Array<QueryResult> results;
-    if (m_partition) m_partition->Query(ray, results);
+    HashSet<SceneNode*> results;
+    if (m_partition) m_partition->Query(ray, results, info);
     return results;
 }
 
-Ref<SceneNode> Scene::PickCloset(const Ray& ray)
+SceneNode* Scene::PickCloset(const Ray& ray, Geom::IntersectResult* info)
 {
-    auto results = Pick(ray);
+    HashMap<Identifier, Geom::IntersectResult> queryInfo;
+    auto results = Pick(ray, &queryInfo);
     if (results.empty()) return nullptr;
-
-    std::ranges::sort(results, [](const QueryResult& a, const QueryResult& b) {
-        return a.intersection.distance < b.intersection.distance;
-    });
-    return results[0].node;
+    
+    Identifier closetNode;
+    float closetDist = std::numeric_limits<float>::max();
+    const auto& origin = ray.origin;
+    for (auto info : queryInfo)
+    {
+        if (closetDist > info.second.distance) {
+            closetNode = info.first;
+            closetDist = info.second.distance;
+        }
+    }
+    return SceneNode::FindNode(closetNode);
 }
 
 Color3F &Scene::Ambient()

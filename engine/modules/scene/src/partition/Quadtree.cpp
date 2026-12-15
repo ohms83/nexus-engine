@@ -243,13 +243,11 @@ void Quadtree::RemoveAllNodes()
  * @param results Output collection of intersecting scene nodes.
  */
 template<typename T>
-void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array<QueryResult>& results)
+void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashSet<SceneNode*>& nodes, IScenePartition::QueryInfo* info)
 {
     ZoneScopedN("Quadtree_QueryInternal");
     if (tree.empty() || !tree[0].create) return;
     if (!Geom::IsIntersect(tree[0].bound, bound)) return;
-    
-    const size_t startIndex = results.size();
 
     std::array<uint32_t, 128> stack;
     int top = 0;
@@ -262,14 +260,27 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array
 
         for (const auto& item : node.nodeList)
         {
+            ZoneScopedN("QueryIntersectNode");
             Geom::IntersectResult intersection{};
             // Cull on the bound first; locking the weak_ptr is an atomic op.
-            if (!Geom::IsIntersect(item.bound, bound, &intersection)) continue;
-            if (auto itemNode = item.node.lock())
+            const bool intersect = info ? Geom::IsIntersect(item.bound, bound, &intersection) :
+                Geom::IsIntersect(item.bound, bound);
+            if (!intersect) {
+                continue;
+            }
             {
-                if (itemNode->IsActive())
+                ZoneScopedN("Populate_ResultList");
+                if (auto itemNode = item.node.lock())
                 {
-                    results.push_back(QueryResult { itemNode, intersection });
+                    // Make sure not to return duplicate results.
+                    if (nodes.find(itemNode.get()) == nodes.end() && itemNode->IsActive())
+                    {
+                        nodes.emplace(itemNode.get());
+                        if (info) {
+                            ZoneScopedN("Populate_IntersectionInfo");
+                            info->emplace(itemNode->GetId(), intersection);
+                        }
+                    }
                 }
             }
         }
@@ -290,39 +301,30 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, Array
             }
         }
     }
-
-    if (results.size() > startIndex)
-    {
-        auto range = std::span(results.data() + startIndex, results.size() - startIndex);
-        std::sort(range.begin(), range.end());
-        auto first = std::unique(range.begin(), range.end());
-        const auto newSize = startIndex + std::distance(range.begin(), first);
-        results.resize(newSize);
-    }
 }
 
-void Quadtree::Query(const Frustum& frustum, Array<QueryResult>& results) const
+void Quadtree::Query(const Frustum& frustum, HashSet<SceneNode*>& nodes, IScenePartition::QueryInfo* info) const
 {
     ZoneScopedN("Quadtree_QueryFrustum");
-    Query_Internal(frustum, m_tree, results);
+    Query_Internal(frustum, m_tree, nodes, info);
 }
 
-void Quadtree::Query(const Box& bound, Array<QueryResult>& results) const
+void Quadtree::Query(const Box& bound, HashSet<SceneNode*>& nodes, IScenePartition::QueryInfo* info) const
 {
     ZoneScopedN("Quadtree_QueryBox");
-    Query_Internal(bound, m_tree, results);
+    Query_Internal(bound, m_tree, nodes, info);
 }
 
-void Quadtree::Query(const Sphere& sphere, Array<QueryResult>& results) const
+void Quadtree::Query(const Sphere& sphere, HashSet<SceneNode*>& nodes, IScenePartition::QueryInfo* info) const
 {
     ZoneScopedN("Quadtree_QuerySphere");
-    Query_Internal(sphere, m_tree, results);
+    Query_Internal(sphere, m_tree, nodes, info);
 }
 
-void Quadtree::Query(const Ray& ray, Array<QueryResult>& results) const
+void Quadtree::Query(const Ray& ray, HashSet<SceneNode*>& nodes, IScenePartition::QueryInfo* info) const
 {
     ZoneScopedN("Quadtree_QueryRay");
-    Query_Internal(ray, m_tree, results);
+    Query_Internal(ray, m_tree, nodes, info);
 }
 
 void Quadtree::GetAllSceneNodes(Array<SceneNode*>& results) const

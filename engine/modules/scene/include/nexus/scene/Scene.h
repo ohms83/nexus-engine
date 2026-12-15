@@ -45,8 +45,8 @@ NXS_NAMESPACE
          * @param ray 
          * @return Ref<SceneNode> 
          */
-        Array<QueryResult> Pick(const Ray& ray);
-        Ref<SceneNode> PickCloset(const Ray& ray);
+        HashSet<SceneNode*> Pick(const Ray& ray, HashMap<Identifier, Geom::IntersectResult>* info = nullptr);
+        SceneNode* PickCloset(const Ray& ray, Geom::IntersectResult* info = nullptr);
 
         Color3F& Ambient();
         NODISCARD const Color3F& Ambient() const;

@@ -11,6 +11,8 @@
 #include <cmath>
 #include <limits>
 
+#include "tracy/Tracy.hpp"
+
 NXS_NAMESPACE
 {
     namespace Geom
@@ -51,6 +53,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Box& a, const Box& b, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_BoxBox");
             ClearResult(outResult);
             if (glm::any(glm::lessThanEqual(a.extent, glm::vec3(0.0f)))
                 || glm::any(glm::lessThanEqual(b.extent, glm::vec3(0.0f))))
@@ -68,6 +71,7 @@ NXS_NAMESPACE
 
             if (outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 const glm::vec3 penetration = combinedExtent - centerDistance;
                 int axis = 0;
                 for (int i = 1; i < 3; ++i)
@@ -89,6 +93,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Box& box, const Sphere& sphere, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_BoxSphere");
             ClearResult(outResult);
             if (sphere.radius < 0.0f || glm::any(glm::lessThan(box.extent, glm::vec3(0.0f))))
             {
@@ -105,6 +110,7 @@ NXS_NAMESPACE
 
             if (outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 if (distanceSquared > 0.0f)
                 {
                     const float distance = std::sqrt(distanceSquared);
@@ -137,6 +143,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Box& box, const Frustum& frustum, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_BoxFrustum");
             ClearResult(outResult);
             if (glm::any(glm::lessThan(box.extent, glm::vec3(0.0f)))) return false;
 
@@ -168,6 +175,7 @@ NXS_NAMESPACE
 
             if (outResult && std::isfinite(leastPenetration))
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 outResult->distance = leastPenetration;
                 outResult->points.push_back({contactPoint, contactNormal});
             }
@@ -177,6 +185,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Sphere& a, const Sphere& b, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_SphereSphere");
             ClearResult(outResult);
             if (a.radius < 0.0f || b.radius < 0.0f) return false;
             const auto combinedRadius = a.radius + b.radius;
@@ -186,6 +195,7 @@ NXS_NAMESPACE
 
             if (outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 const float distance = std::sqrt(distanceSquared);
                 const glm::vec3 normal = distance > std::numeric_limits<float>::epsilon()
                     ? centerOffset / distance
@@ -200,6 +210,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Sphere& sphere, const Frustum& frustum, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_SphereFrustum");
             ClearResult(outResult);
             if (sphere.radius <= 0.0f) return false;
 
@@ -219,6 +230,7 @@ NXS_NAMESPACE
 
             if (outResult && std::isfinite(leastDistance))
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 outResult->distance = sphere.radius + leastDistance;
                 outResult->points.push_back({sphere.center - contactNormal * leastDistance, contactNormal});
             }
@@ -228,6 +240,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Ray& ray, const Sphere& sphere, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_RaySphere");
             if (outResult)
             {
                 outResult->distance = 0.0f;
@@ -251,6 +264,7 @@ NXS_NAMESPACE
 
             if (found && outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 const glm::vec3 point = ray.origin + direction * distance;
                 const glm::vec3 normal = glm::normalize(point - sphere.center);
                 outResult->distance = distance;
@@ -262,6 +276,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Ray& ray, const Plane& plane, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_RayPlane");
             if (outResult)
             {
                 outResult->distance = 0.0f;
@@ -285,6 +300,7 @@ NXS_NAMESPACE
 
             if (found && outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 outResult->distance = distance;
                 outResult->points.push_back({ray.origin + direction * distance, plane.normal});
             }
@@ -294,6 +310,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Ray& ray, const Box& box, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_RayBox");
             if (outResult)
             {
                 outResult->distance = 0.0f;
@@ -389,6 +406,7 @@ NXS_NAMESPACE
             const glm::vec3 point = ray.origin + direction * distance;
             if (outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 outResult->distance = distance;
                 outResult->points.push_back({point, normal});
             }
@@ -403,6 +421,7 @@ NXS_NAMESPACE
 
         bool IsIntersect(const Ray& ray, const Frustum& frustum, IntersectResult* outResult)
         {
+            ZoneScopedN("IsIntersect_RayFrustum");
             if (outResult)
             {
                 outResult->distance = 0.0f;
@@ -493,6 +512,7 @@ NXS_NAMESPACE
 
             if (outResult)
             {
+                ZoneScopedN("PopulateIntersectionPoints");
                 outResult->distance = distance;
                 outResult->points.push_back({point, normal});
             }
