@@ -9,7 +9,6 @@ namespace nxs
     namespace Console
     {
         static Dict<std::string_view, ConsoleCommand*> s_commands;
-        static Dict<std::string_view, ConsoleVarriable*> s_variables;
 
         bool Execute(std::string_view name, const Array<std::string>& params)
         {
@@ -28,15 +27,21 @@ namespace nxs
             return Execute(functionName, StrUtil::Split(paramStr, ' '));
         }
 
-        const ConsoleVarriable& GetCVar(std::string_view name)
+        ConsoleVarriable& GetCVar(std::string_view name)
         {
-            static ConsoleVarriable empty("");
+            static ConsoleVarriable empty("", "INVALID");
             const auto lower = StrUtil::ToLower(name);
-            if (!s_variables.contains(lower)) {
+            if (!s_commands.contains(lower)) {
                 LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
                 return empty;
             }
-            return *s_variables.at(StrUtil::ToLower(name));
+
+            auto var = s_commands.at(StrUtil::ToLower(name));
+            if (!var) {
+                LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
+                return empty;
+            }
+            return *D_CAST<ConsoleVarriable*>(var);
         }
         
         Array<std::reference_wrapper<const ConsoleCommand>> GetAllCommands()
@@ -47,32 +52,24 @@ namespace nxs
             }
             return commands;
         }
-
-        Array<std::reference_wrapper<const ConsoleVarriable>> GetAllCVars()
-        {
-            Array<std::reference_wrapper<const ConsoleVarriable>> variables;
-            for (const auto var : s_variables) {
-                variables.push_back(*var.second);
-            }
-            return variables;
-        }
     }
 }
 
 USING_NAMESPACE_NXS;
 
-ConsoleEntry::ConsoleEntry(const std::string& name) noexcept
-{
-    m_name = StrUtil::ToLower(name);
-}
-
-ConsoleCommand::ConsoleCommand(const std::string& name, Handler handler) noexcept
-    : ConsoleEntry(name)
+ConsoleCommand::ConsoleCommand(
+    const std::string& name,
+    Handler handler,
+    const std::string& shortDesc,
+    const std::string& desc) noexcept
+    : m_name(StrUtil::ToLower(name))
     , m_handler(handler)
+    , m_shortDesc(shortDesc)
+    , m_description(desc)
 {
     NXS_ASSERT_MSG(
         !Console::s_commands.contains(GetName()),
-        std::format("A console command with the name \"{}\" was already registered!!", name));
+        std::format("A command with the name \"{}\" was already registered!!", name));
     Console::s_commands.emplace(GetName(), this);
 }
 
@@ -88,18 +85,30 @@ ConsoleCommand::~ConsoleCommand()
     if (!result.has_value()) LOG_WARNING(LogConsole, CVAR_ERROR_MSG(type)); \
     return *result;
 
-ConsoleVarriable::ConsoleVarriable(const std::string& name) noexcept
-    : ConsoleEntry(name)
+ConsoleVarriable::ConsoleVarriable(
+    const std::string& name,
+    const std::string& defaultValue,
+    const std::string& shortDesc,
+    const std::string& desc) noexcept
+    : ConsoleCommand(name, [this](const Array<std::string>& params) {
+        SetArgs(params);
+    }, shortDesc, desc),
+    m_args(defaultValue)
 {
-    NXS_ASSERT_MSG(
-        !Console::s_variables.contains(GetName()),
-        std::format("A console variable with the name {} was already registered!!", name));
-    Console::s_variables.emplace(GetName(), this);
 }
 
-ConsoleVarriable::~ConsoleVarriable()
+void ConsoleVarriable::SetArgs(const Array<std::string>& args)
 {
-    Console::s_variables.erase(GetName());
+    if (args.empty()) {
+        LOG_WARNING(LogConsole, std::format("Empty arguments. Var={}", GetName()));
+        return;
+    }
+    m_args = StrUtil::Join(args, " ");
+}
+
+void ConsoleVarriable::SetArgs(const std::string& args)
+{
+    m_args = args;
 }
 
 int32_t ConsoleVarriable::GetInt() const

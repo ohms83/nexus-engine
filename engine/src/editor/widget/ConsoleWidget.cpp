@@ -14,6 +14,10 @@
 
 USING_NAMESPACE_NXS;
 
+static ConsoleVarriable s_testVar(
+    "test", "Hello World!", "Test variable"
+);
+
 ConsoleWidget::ConsoleWidget()
     : EditorWidget("Log - Console")
 {
@@ -26,7 +30,7 @@ ConsoleWidget::ConsoleWidget()
         for (const auto command : GetAvailableCommands()) {
             AddMessage("- " + command);
         }
-    }));
+    }, "List all available commands."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("echo", [&](Array<std::string> args) {
         if (args.size() > 1) {
             std::string message;
@@ -35,11 +39,18 @@ ConsoleWidget::ConsoleWidget()
             }
             AddMessage(message);
         }
-    }));
+    }, "Print text to the console."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
-        
         m_messages.clear();
-    }));
+    }, "Clear the console"));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("dumpvar", [&](Array<std::string> args) {
+        if (args.size() < 1) {
+            LOG_ERROR(LogConsole, "Argument list can't be empty!");
+            return;
+        }
+        auto& var = Console::GetCVar(args[0]);
+        AddMessage(std::format("{}={}", var.GetName(), var.GetValue()));
+    }, "Print out the values of the given variable to console."));
 
     // Example of a custom command
     AddMessage(LogDispatcher::Instance().Message());
@@ -151,12 +162,13 @@ void ConsoleWidget::HandleCommand()
     if (const Array<std::string> args = ParseCommand(input); !args.empty())
     {
         std::string commandName = args[0];
+        Array<std::string> params(args.begin()+1, args.end());
         // Convert to lowercase for case-insensitive lookup
         std::ranges::transform(commandName, commandName.begin(), ::tolower);
 
-        if (!Console::Execute(commandName, args))
+        if (!Console::Execute(commandName, params))
         {
-            m_messages.emplace_back("Unknown command: " + args[0]);
+            m_messages.emplace_back("Unknown command: " + commandName);
             m_messages.emplace_back("Available commands: ");
 
             std::string commands;
@@ -189,7 +201,9 @@ Array<std::string> ConsoleWidget::GetAvailableCommands() const
     Array<std::string> commands;
     for (const auto command : Console::GetAllCommands())
     {
-        commands.emplace_back(command.get().GetName());
+        const auto& cmd = command.get();
+        std::string message = std::format("{} {}", cmd.GetName(), cmd.GeShortDescription());
+        commands.emplace_back(message);
     }
     return commands;
 }
