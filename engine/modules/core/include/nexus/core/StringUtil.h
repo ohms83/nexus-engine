@@ -237,6 +237,9 @@ NXS_NAMESPACE
          */
         static Array<std::string> Split(std::string_view str, char delimiter);
 
+        static std::string Join(Array<std::string_view> tokens, std::string_view delimiter);
+        static std::string Join(Array<std::string> tokens, std::string_view delimiter);
+
         /**
          * @brief Parses a string into a specified type using @c std::istringstream.
          *

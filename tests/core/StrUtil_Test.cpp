@@ -400,6 +400,40 @@ TEST(StrUtilSplitTests, ComplexExampleWithMixedDelimiters) {
     EXPECT_EQ(expected_actual, StrUtil::Split(s, ";,\n"));
 }
 
+// --- StrUtil::Join Tests ---
+TEST(StrUtilJoinTests, EmptyAndSingleToken) {
+    EXPECT_EQ("", StrUtil::Join(Array<std::string_view>{}, ", "));
+    EXPECT_EQ("", StrUtil::Join(Array<std::string>{}, ", "));
+    EXPECT_EQ("only", StrUtil::Join(Array<std::string_view>{"only"}, ", "));
+    EXPECT_EQ("only", StrUtil::Join(Array<std::string>{"only"}, ", "));
+}
+
+TEST(StrUtilJoinTests, MultipleTokensAndEmptyDelimiter) {
+    const Array<std::string_view> views = {"alpha", "beta", "gamma"};
+    const Array<std::string> strings = {"alpha", "beta", "gamma"};
+    EXPECT_EQ("alpha, beta, gamma", StrUtil::Join(views, ", "));
+    EXPECT_EQ("alpha, beta, gamma", StrUtil::Join(strings, ", "));
+    EXPECT_EQ("alphabetagamma", StrUtil::Join(views, ""));
+    EXPECT_EQ("alphabetagamma", StrUtil::Join(strings, ""));
+}
+
+TEST(StrUtilJoinTests, PreservesEmptyTokens) {
+    const Array<std::string_view> views = {"", "middle", "", "end", ""};
+    const Array<std::string> strings = {"", "middle", "", "end", ""};
+    EXPECT_EQ("|middle||end|", StrUtil::Join(views, "|"));
+    EXPECT_EQ("|middle||end|", StrUtil::Join(strings, "|"));
+}
+
+TEST(StrUtilJoinTests, PreservesStringViewLengthsAndEmbeddedNulls) {
+    const std::string first("a\0b", 3);
+    const std::string second = "prefix-value-suffix";
+    const std::string_view part(second.data() + 7, 5);
+    const std::string delimiter("\0:", 2);
+    const std::string expected("a\0b\0:value", 10);
+    EXPECT_EQ(expected, StrUtil::Join(Array<std::string_view>{first, part}, delimiter));
+    EXPECT_EQ(expected, StrUtil::Join(Array<std::string>{first, std::string(part)}, delimiter));
+}
+
 // --- StrUtil::Parse Tests ---
 TEST(StrUtilParseTests, ParseIntSuccess) {
     auto result = StrUtil::Parse<int>("12345");

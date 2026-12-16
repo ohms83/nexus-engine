@@ -198,6 +198,36 @@ Array<std::string> StrUtil::Split(std::string_view str, char delimiter)
     return tokens;
 }
 
+std::string StrUtil::Join(Array<std::string_view> tokens, std::string_view delimiter)
+{
+    if (tokens.empty()) return {};
+
+    size_t total_size = delimiter.size() * (tokens.size() - 1);
+    for (std::string_view part : tokens) {
+        total_size += part.size();
+    }
+
+    std::string result;
+    result.reserve(total_size); // Single heap allocation
+
+    result.append(tokens[0]);
+    for (size_t i = 1; i < tokens.size(); ++i) {
+        result.append(delimiter);
+        result.append(tokens[i]);
+    }
+    return result;
+}
+
+std::string StrUtil::Join(Array<std::string> tokens, std::string_view delimiter)
+{
+    Array<std::string_view> views;
+    views.reserve(tokens.size());
+    for (const auto& str : tokens) {
+        views.emplace_back(str);
+    }
+    return Join(views, delimiter);
+}
+
 std::optional<bool> StrUtil::ParseBool(const std::string_view str)
 {
     const Array<std::string> trueStrings = {
