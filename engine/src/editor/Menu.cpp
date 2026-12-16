@@ -174,7 +174,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                 "Console",
                 "",
                 "",
-                NewRef<Console>(),
+                NewRef<ConsoleWidget>(),
                 widgetOwner,
                 LogDispatcher::Instance()
             ),

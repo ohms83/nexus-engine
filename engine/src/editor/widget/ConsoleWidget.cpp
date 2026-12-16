@@ -1,7 +1,7 @@
 //
 // Created by nutta on 7/16/2025.
 //
-#include "editor/widget/Console.h"
+#include "editor/widget/ConsoleWidget.h"
 #include "nexus/container/Array.h"
 
 #include <algorithm>
@@ -13,7 +13,7 @@
 
 USING_NAMESPACE_NXS;
 
-Console::Console()
+ConsoleWidget::ConsoleWidget()
     : EditorWidget("Log - Console")
 {
     memset(m_inputBuffer, 0, sizeof(m_inputBuffer));
@@ -44,11 +44,11 @@ Console::Console()
     AddMessage(LogDispatcher::Instance().Message());
 }
 
-Console::~Console()
+ConsoleWidget::~ConsoleWidget()
 {
 }
 
-void Console::Draw_Internal(RenderSystem& renderSystem)
+void ConsoleWidget::Draw_Internal(RenderSystem& renderSystem)
 {
     ImGui::Checkbox("Wrap Text", &m_textWrap);
     ImGui::SameLine();
@@ -102,7 +102,7 @@ void Console::Draw_Internal(RenderSystem& renderSystem)
 
     // Command input field
     const auto textInputHandler = [](ImGuiInputTextCallbackData* data) {
-        auto* console = CAST<Console*>(data->UserData);
+        auto* console = CAST<ConsoleWidget*>(data->UserData);
         return console->InputCallback(data);
     };
     constexpr auto inputTextFlags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory;
@@ -125,18 +125,18 @@ void Console::Draw_Internal(RenderSystem& renderSystem)
     }
 }
 
-void Console::Log(LogLevel level, const std::string& message)
+void ConsoleWidget::Log(LogLevel level, const std::string& message)
 {
     // TODO: Coloring messages based on log level.
     AddMessage(message);
 }
 
-void Console::RegisterCommand(const std::string& commandName, const CommandHandler& handler)
+void ConsoleWidget::RegisterCommand(const std::string& commandName, const CommandHandler& handler)
 {
     m_commands[commandName] = handler;
 }
 
-Array<std::string> Console::ParseCommand(const std::string& input)
+Array<std::string> ConsoleWidget::ParseCommand(const std::string& input)
 {
     Array<std::string> tokens;
     std::stringstream ss(input);
@@ -147,7 +147,7 @@ Array<std::string> Console::ParseCommand(const std::string& input)
     return tokens;
 }
 
-void Console::HandleCommand()
+void ConsoleWidget::HandleCommand()
 {
     const std::string input = m_inputBuffer;
     m_messages.emplace_back("> " + input); // Echo the command
@@ -178,12 +178,12 @@ void Console::HandleCommand()
     m_scrollToBottom = m_autoScroll;
 }
 
-int Console::InputCallback(ImGuiInputTextCallbackData* data)
+int ConsoleWidget::InputCallback(ImGuiInputTextCallbackData* data)
 {
     return 0;
 }
 
-void Console::AddMessage(const std::string& message)
+void ConsoleWidget::AddMessage(const std::string& message)
 {
     m_messages.push_back(message);
     m_scrollToBottom = m_autoScroll;

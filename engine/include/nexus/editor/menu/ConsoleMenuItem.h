@@ -1,7 +1,7 @@
 #pragma once
 
 #include "WidgetMenuItem.h"
-#include "../widget/Console.h"
+#include "nexus/editor/widget/ConsoleWidget.h"
 
 NXS_NAMESPACE
 {
@@ -15,7 +15,7 @@ NXS_NAMESPACE
             const std::string& name,
             const std::string& desc,
             const std::string& shortcut,
-            Ref<Console> widget,
+            Ref<ConsoleWidget> widget,
             IWidgetOwner& owner,
             class LogDispatcher& logger);
     };

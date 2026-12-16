@@ -2,7 +2,7 @@
 #include "nexus/Nexus.h"
 #include "helpers/TestRenderingInterface.h"
 #include "nexus/debug/LogDispatcher.h"
-#include "nexus/editor/widget/Console.h"
+#include "nexus/editor/widget/ConsoleWidget.h"
 #include "nexus/graphics/RenderSystem.h"
 
 #include "imgui.h"
@@ -27,7 +27,7 @@ namespace
             int width = 0;
             int height = 0;
             io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
-            console = std::make_unique<nxs::Console>();
+            console = std::make_unique<nxs::ConsoleWidget>();
             renderSystem = std::make_unique<nxs::RenderSystem>(nxs::NewRef<FakeRendering>(), nullptr);
         }
 
@@ -89,7 +89,7 @@ namespace
             Draw();
         }
 
-        std::unique_ptr<nxs::Console> console;
+        std::unique_ptr<nxs::ConsoleWidget> console;
         std::unique_ptr<nxs::RenderSystem> renderSystem;
     };
 }

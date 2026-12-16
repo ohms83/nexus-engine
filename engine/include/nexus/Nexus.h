@@ -49,7 +49,7 @@
 #include "editor/menu/ToggleMenuItem.h"
 #include "editor/menu/TriggerMenuItem.h"
 #include "editor/menu/WidgetMenuItem.h"
-#include "editor/widget/Console.h"
+#include "editor/widget/ConsoleWidget.h"
 #include "editor/widget/EditorWidget.h"
 #include "editor/widget/FrameStatsWidget.h"
 #include "editor/widget/PropertyWindow.h"

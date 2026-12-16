@@ -22,14 +22,14 @@ NXS_NAMESPACE
     /**
      * A debug console.
      */
-    class Console final : public EditorWidget, public ILogger
+    class ConsoleWidget final : public EditorWidget, public ILogger
     {
     public:
         // A command handler function type
         using CommandHandler = std::function<void(const Array<std::string>&)>;
 
-        Console();
-        ~Console() override;
+        ConsoleWidget();
+        ~ConsoleWidget() override;
 
         //! Add a message to the console
         void Log(LogLevel level, const std::string& message) override;
