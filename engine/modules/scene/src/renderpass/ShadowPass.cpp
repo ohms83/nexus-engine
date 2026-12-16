@@ -4,6 +4,7 @@
 #include "nexus/scene/component/MeshComponent.h"
 #include "nexus/scene/Scene.h"
 #include "nexus/scene/Light.h"
+#include "nexus/scene/SceneProfiler.h"
 
 #include "nexus/math/Matrix.h"
 #include "nexus/graphics/RenderSystem.h"
@@ -557,7 +558,9 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         if (partition)
         {
             HashSet<SceneNode*> queryResults;
+            SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
             partition->Query(lightBound, queryResults);
+            SceneProfiler::EndQuery();
             nodes.reserve(queryResults.size());
             for (const auto node : queryResults)
             {
@@ -567,13 +570,25 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         }
         else
         {
+            // A scene partition not found. All meshes will be included.
+            // WARNING: This will greatly impact the performance.
+            SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
             for (const auto view =
                     registry.view<const SceneNodeComponent, const MeshComponent>();
                 const auto& [entity, nodeComponent, meshComponent] : view.each())
             {
                 auto* node = SceneNode::FindNode(nodeComponent.id);
-                if (node) nodes.push_back(node);
+                if (node)
+                {
+                    auto meshBound = node->GetBoundingSphere();
+                    if (Geom::IsIntersect(lightBound, meshBound)) {
+                        nodes.push_back(node);
+                        continue;
+                    }
+                    SceneProfiler::RecordNodeCulled(*node);
+                }
             }
+            SceneProfiler::EndQuery();
         }
 
         Array<ShadowMesh> shadowMeshes;

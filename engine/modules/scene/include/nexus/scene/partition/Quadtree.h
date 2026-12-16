@@ -20,7 +20,28 @@ NXS_NAMESPACE
     class Quadtree final : public IScenePartition
     {
     public:
-        using NodeList = Array<PartitionEntry>;
+        struct LeafNode
+        {
+            WeakRef<SceneNode> node;
+            Box bound;
+
+            Identifier Id() const {
+                auto nodeRef = node.lock();
+                return nodeRef ? nodeRef->GetId() : Identifier{};
+            }
+
+            bool operator == (const PartitionEntry& rhs) const {
+                const auto id = Id();
+                return id.IsValid() && id == rhs.Id();
+            }
+
+            bool operator < (const PartitionEntry& rhs) const {
+                const auto id = Id();
+                return id.IsValid() && id < rhs.Id();
+            }
+        };
+
+        using NodeList = Array<LeafNode>;
 
         /**
          * @brief Identifies the spatial quadrant of a child node on the XZ plane.
@@ -38,7 +59,7 @@ NXS_NAMESPACE
         /**
          * @brief Represents a single spatial cell (node) stored in the flat tree array.
          */
-        struct TreeNode : public IPartitionNode
+        struct TreeNode : public IPartitionArea
         {
             //! Whether this node has been activated and exists in the current tree hierarchy.
             bool create = false;
@@ -56,7 +77,7 @@ NXS_NAMESPACE
             NodeList nodeList;
 
             //! Pointers to child quadrants in `m_tree` if subdivided; empty if this node is a leaf.
-            Array<IPartitionNode*> quadrants;
+            Array<IPartitionArea*> quadrants;
 
             /**
              * @brief Gets the depth of this node.
@@ -64,23 +85,25 @@ NXS_NAMESPACE
              */
             NODISCARD uint32_t GetDepth() const { return depth >= 0 ? static_cast<uint32_t>(depth) : 0; }
 
+            NODISCARD Set<SceneNode*> GetAllNodes() const override;
+
             /**
              * @brief Gets the number of scene node entries stored directly in this node.
              * @return The size of `nodeList`.
              */
-            NODISCARD size_t GetNodeCount() const { return nodeList.size(); }
+            NODISCARD size_t GetNodeCount() const override { return nodeList.size(); }
 
             /**
              * @brief Gets the world-space bounding box of this node.
              * @return Const reference to the bounding box.
              */
-            NODISCARD const Box& GetBoundingBox() const { return bound; }
+            NODISCARD const Box& GetBoundingBox() const override { return bound; }
 
             /**
              * @brief Gets the child quadrants of this node.
              * @return Reference to the array of child node pointers (empty if leaf).
              */
-            NODISCARD const Array<IPartitionNode*>& GetChildren() const { return quadrants; }
+            NODISCARD const Array<IPartitionArea*>& GetChildren() const override { return quadrants; }
         };
 
         Quadtree() = delete;
@@ -183,14 +206,38 @@ NXS_NAMESPACE
          */
         NODISCARD size_t GetNodeCount() const override { return m_tree.empty() ? 0 : m_tree[0].nodeList.size(); }
 
+        NODISCARD const IPartitionArea& GetRootNode() const override
+        {
+            static const TreeNode empty;
+            return m_tree.empty() ? empty : m_tree[0];
+        }
+
         /**
          * @brief Gets the root node's child quadrants.
          * @return Array of pointers to the 4 child tree nodes if subdivided, or an empty array.
          */
-        NODISCARD const Array<IPartitionNode*>& GetQuadrants() const
+        NODISCARD const Array<IPartitionArea*>& GetQuadrants() const
         {
-            static const Array<IPartitionNode*> empty;
+            static const Array<IPartitionArea*> empty;
             return m_tree.empty() ? empty : m_tree[0].quadrants;
+        }
+
+        /**
+         * @brief Gets the node at the specific quadrant.
+         * @return
+         */
+        NODISCARD const TreeNode* GetQuadrant(Quadrant quadrant) const
+        {
+            return m_tree.empty() ? nullptr : D_CAST<const TreeNode*>(m_tree[0].quadrants[INT_CAST(quadrant)]);
+        }
+
+        /**
+         * @brief Gets the node at the specific quadrant.
+         * @return
+         */
+        NODISCARD TreeNode* GetQuadrant(Quadrant quadrant)
+        {
+            return m_tree.empty() ? nullptr : D_CAST<TreeNode*>(m_tree[0].quadrants[INT_CAST(quadrant)]);
         }
 
         /**

@@ -8,6 +8,13 @@
 
 USING_NAMESPACE_NXS;
 
+Set<SceneNode*> PartitionEntry::GetAllNodes() const
+{
+    Set<SceneNode*> nodes;
+    nodes.emplace(node.lock().get());
+    return nodes;
+}
+
 void DefaultScenePartition::UpdateBound(Ref<SceneNode>)
 {
     ComputeBound();

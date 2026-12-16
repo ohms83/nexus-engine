@@ -10,23 +10,47 @@
 
 #include "nexus/container/Array.h"
 #include "nexus/container/HashSet.h"
+#include "nexus/container/Set.h"
 #include "nexus/container/HashMap.h"
 
 #include "SceneNode.h"
 
 NXS_NAMESPACE
 {
-    class IPartitionNode
+    class IPartitionArea
     {
     public:
-        virtual ~IPartitionNode() = default;
+        virtual ~IPartitionArea() = default;
 
+        /**
+         * @brief Get all the scene nodes inside this partition (including sub-area).
+         * 
+         * @return 
+         */
+        NODISCARD virtual Set<SceneNode*> GetAllNodes() const = 0;
         NODISCARD virtual size_t GetNodeCount() const = 0;
         NODISCARD virtual const Box& GetBoundingBox() const = 0;
-        NODISCARD virtual const Array<IPartitionNode*>& GetChildren() const = 0;
+        NODISCARD virtual const Array<IPartitionArea*>& GetChildren() const = 0;
+
+        void Traverse(std::function<bool(const IPartitionArea&)> traversal) const
+        {
+            std::array<const IPartitionArea*, 256> stack;
+            size_t top = 0;
+            stack[top++] = this;
+
+            while (top > 0)
+            {
+                const IPartitionArea& part = *stack[--top];
+                if (!traversal(part)) continue;
+
+                for (const auto child : part.GetChildren()) {
+                    stack[top++] = child;
+                }
+            }
+        }
     };
 
-    struct PartitionEntry : public IPartitionNode
+    struct PartitionEntry : public IPartitionArea
     {
         WeakRef<SceneNode> node;
         Box bound;
@@ -53,9 +77,10 @@ NXS_NAMESPACE
             return id.IsValid() && id < rhs.Id();
         }
 
+        NODISCARD Set<SceneNode*> GetAllNodes() const override;
         NODISCARD size_t GetNodeCount() const override { return node.lock() ? 1 : 0; }
         NODISCARD virtual const Box& GetBoundingBox() const override { return bound; }
-        NODISCARD virtual const Array<IPartitionNode*>& GetChildren() const override { static Array<IPartitionNode*> empty; return empty; }
+        NODISCARD virtual const Array<IPartitionArea*>& GetChildren() const override { static Array<IPartitionArea*> empty; return empty; }
     };
 
     class IScenePartition
@@ -83,6 +108,8 @@ NXS_NAMESPACE
         NODISCARD virtual uint32_t GetPartitionSize() const = 0;
         NODISCARD virtual const Box& GetBoundingBox() const = 0;
         NODISCARD virtual size_t GetNodeCount() const = 0;
+
+        NODISCARD virtual const IPartitionArea& GetRootNode() const = 0;
     };
 
     class DefaultScenePartition : public IScenePartition
@@ -98,11 +125,13 @@ NXS_NAMESPACE
         void Query(const Sphere& sphere, HashSet<SceneNode*>& nodes, QueryInfo* info = nullptr) const override;
         void Query(const Ray& ray, HashSet<SceneNode*>& nodes, QueryInfo* info = nullptr) const override;
         void GetAllSceneNodes(Array<SceneNode*>& results) const override;
-        uint32_t GetDepth() const override { return 1; }
-        uint32_t GetMaxDepth() const override { return 1; }
-        uint32_t GetPartitionSize() const override { return 1; }
-        const Box& GetBoundingBox() const override { return m_bound; }
-        size_t GetNodeCount() const override { return m_nodes.size(); }
+
+        NODISCARD uint32_t GetDepth() const override { return 1; }
+        NODISCARD uint32_t GetMaxDepth() const override { return 1; }
+        NODISCARD uint32_t GetPartitionSize() const override { return 1; }
+        NODISCARD const Box& GetBoundingBox() const override { return m_bound; }
+        NODISCARD size_t GetNodeCount() const override { return m_nodes.size(); }
+        NODISCARD const IPartitionArea& GetRootNode() const override { return m_nodes[0]; }
 
         void SetBound(const Box& bound) override { m_bound = bound; }
         void ComputeBound() override;

@@ -6,6 +6,7 @@
 #include "nexus/math/Matrix.h"
 #include "nexus/geom/Sphere.h"
 #include "nexus/scene/Scene.h"
+#include "nexus/scene/SceneProfiler.h"
 #include "nexus/scene/component/MeshComponent.h"
 
 #include "tracy/Tracy.hpp"
@@ -89,7 +90,9 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
     auto partition = scene.GetPartition();
     if (partition)
     {
-        ZoneNamedN(camera_query_partition_zone, "Camera_QueryPartition", true);
+        ZoneNamedN(camera_query_partition_zone, "Camera_CullWithScenePartition", true);
+        SceneProfiler::BeginQuery("Frustum Culling");
+
         HashSet<SceneNode*> queryResults;
         partition->Query(viewFrustum, queryResults);
         visibleNodes.reserve(queryResults.size());
@@ -97,10 +100,13 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
         {
             visibleNodes.push_back(node);
         }
+        SceneProfiler::EndQuery();
         return context;
     }
 
-    ZoneNamedN(camera_cull_scene_nodes_zone, "Camera_CullSceneNodes", true);
+    ZoneNamedN(camera_cull_scene_nodes_zone, "Camera_BruteForceCulling", true);
+    SceneProfiler::BeginQuery("Frustum Culling (Brute)");
+
     const auto& registry = scene.GetRegistry();
     for (const auto view = registry->view<SceneNodeComponent, MeshComponent>(); const auto& [entity, node, meshComp] : view.each())
     {
@@ -124,9 +130,12 @@ ViewContext Camera::CreateViewContext(const Scene& scene) const
             if (isVisible)
             {
                 visibleNodes.push_back(sceneNode);
+                continue;
             }
+            SceneProfiler::RecordNodeCulled(*sceneNode);
         }
     }
+    SceneProfiler::EndQuery();
     return context;
 }
 

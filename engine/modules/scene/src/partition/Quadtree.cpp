@@ -1,6 +1,7 @@
 #include "nexus/scene/partition/Quadtree.h"
 #include "nexus/scene/SceneNode.h"
 #include "nexus/geom/Intersect.h"
+#include "nexus/scene/SceneProfiler.h"
 
 #include <algorithm>
 #include <array>
@@ -10,6 +11,20 @@
 #include "tracy/Tracy.hpp"
 
 USING_NAMESPACE_NXS;
+
+Set<SceneNode*> Quadtree::TreeNode::GetAllNodes() const
+{
+    Set<SceneNode*> nodes;
+    Traverse([&nodes](const IPartitionArea& part) {
+        auto treeNode = D_CAST<const Quadtree::TreeNode&>(part);
+        for (auto leaf : treeNode.nodeList) {
+            auto nodeShared = leaf.node.lock();
+            nodes.emplace(nodeShared.get());
+        }
+        return true;
+    });
+    return nodes;
+}
 
 Quadtree::Quadtree(uint32_t maxDepth, uint32_t partitionSize, const Box& worldBound)
     : m_bound(worldBound)
@@ -66,7 +81,7 @@ void Quadtree::AddNode(Ref<SceneNode> node, const Box& bound)
         }
         else
         {
-            auto it = std::ranges::find_if(curr.nodeList, [id](const PartitionEntry& n) {
+            auto it = std::ranges::find_if(curr.nodeList, [id](const LeafNode& n) {
                 return n.Id() == id;
             });
             if (it != curr.nodeList.end())
@@ -75,7 +90,7 @@ void Quadtree::AddNode(Ref<SceneNode> node, const Box& bound)
                 continue;
             }
 
-            curr.nodeList.emplace_back(PartitionEntry {
+            curr.nodeList.emplace_back(LeafNode {
                 node,
                 bound
             });
@@ -96,7 +111,7 @@ void Quadtree::Subdivide(uint32_t nodeIndex)
     if (node.depth >= static_cast<int32_t>(m_maxDepth)) return;
     if (!node.quadrants.empty()) return;
 
-    uint32_t firstChild = 4 * nodeIndex + 1;
+    uint32_t firstChild = GetChildIndex(nodeIndex, Quadrant::PlusXPlusZ);
     if (firstChild + 3 >= m_tree.size()) return;
 
     const auto& center = node.bound.center;
@@ -205,8 +220,8 @@ void Quadtree::RemoveNode(Identifier id)
     {
         if (node.create && !node.nodeList.empty())
         {
-            std::erase_if(node.nodeList, [id](const PartitionEntry& entry) {
-                return entry.Id() == id;
+            std::erase_if(node.nodeList, [id](const LeafNode& node) {
+                return node.Id() == id;
             });
         }
     }
@@ -266,7 +281,11 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
             // Cull on the bound first; locking the weak_ptr is an atomic op.
             const bool intersect = info ? Geom::IsIntersect(item.bound, bound, &intersection) :
                 Geom::IsIntersect(item.bound, bound);
-            if (!intersect) {
+            if (!intersect)
+            {
+                if (auto nodePtr = item.node.lock()) {
+                    SceneProfiler::RecordNodeCulled(*nodePtr);
+                }
                 continue;
             }
             {
@@ -293,12 +312,15 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
             for (uint32_t q = 0; q < 4; ++q)
             {
                 uint32_t childIndex = firstChild + q;
-                if (childIndex < tree.size() && tree[childIndex].create)
+                const auto& item = tree[childIndex];
+                if (childIndex < tree.size() && item.create)
                 {
-                    if (Geom::IsIntersect(tree[childIndex].bound, bound))
+                    if (Geom::IsIntersect(item.bound, bound))
                     {
                         stack[top++] = childIndex;
+                        continue;
                     }
+                    SceneProfiler::RecordPartitionCulled(item);
                 }
             }
         }

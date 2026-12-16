@@ -43,6 +43,7 @@ NXS_NAMESPACE
         void OnMouseUp(int32_t buttonId, float x, float y);
         void OnMouseMove(float x, float y);
 
+        bool IsKeyPressed(SDL_Keycode key) const;
         bool IsMouseDown(int32_t buttonId) const;
 
         KeyEventCallback keyDownEventCallback;
@@ -58,6 +59,7 @@ NXS_NAMESPACE
             glm::vec2 pos;
             glm::vec2 prevPos;
         };
+        // TODO: Record key states instead of pressing statuses.
         HashMap<SDL_Keycode, bool> m_keys;
         HashMap<int32_t, bool> m_mouseButtons;
         HashMap<std::string, KeyInputMap> m_axisInputMap;

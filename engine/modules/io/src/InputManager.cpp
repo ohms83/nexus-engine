@@ -173,6 +173,14 @@ void InputManager::OnMouseMove(const float x, const float y)
     mouseMotionEventCallback(x, y);
 }
 
+bool InputManager::IsKeyPressed(SDL_Keycode key) const
+{
+    if (m_keys.contains(key)) {
+        return m_keys.at(key);
+    }
+    return false;
+}
+
 bool InputManager::IsMouseDown(const int32_t buttonId) const
 {
     if (const auto& itr = m_mouseButtons.find(buttonId); itr != m_mouseButtons.end()) return itr->second;

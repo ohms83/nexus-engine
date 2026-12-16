@@ -26,7 +26,7 @@ protected:
     Ref<Scene> scene;
 
     void SetUp() override {
-        scene = std::make_shared<Scene>("Test Scene");
+        scene = NewRef<Scene>("Test Scene");
     }
 
     void TearDown() override {
@@ -268,11 +268,11 @@ TEST_F(QuadtreeTest, RemoveAllNodesResetsTree)
 TEST_F(QuadtreeTest, SceneCameraVisibilityCullingWithPartition)
 {
     // Setup Scene with Quadtree partition
-    // auto partition = std::make_shared<Quadtree>(4, 2, Box(glm::vec3(0.0f), glm::vec3(1000.0f)));
+    // auto partition = NewRef<Quadtree>(4, 2, Box(glm::vec3(0.0f), glm::vec3(1000.0f)));
     // scene->SetPartition(partition);
 
     // // Add nodes with meshes at various positions
-    // auto meshA = std::make_shared<Mesh>("MeshA");
+    // auto meshA = NewRef<Mesh>("MeshA");
     // meshA->SetSphere(Sphere(glm::vec3(0.0f), 2.0f));
 
     // auto nodeVisible = scene->EmplaceChild<SceneNode>("VisibleNode");
@@ -301,4 +301,69 @@ TEST_F(QuadtreeTest, SceneCameraVisibilityCullingWithPartition)
     // // Only nodeVisible should be visible
     // ASSERT_EQ(visibleNodes.size(), 1u);
     // EXPECT_EQ(visibleNodes[0], nodeVisible.get());
+}
+
+TEST_F(QuadtreeTest, GetQuadrantReturnCorrectQuadrant)
+{
+    Quadtree tree(2, 1, Box(glm::vec3(0.0f), glm::vec3(100.0f)));
+
+    auto node1 = scene->EmplaceChild<SceneNode>("Node1");
+    auto node2 = scene->EmplaceChild<SceneNode>("Node2");
+    auto node3 = scene->EmplaceChild<SceneNode>("Node3");
+    auto node4 = scene->EmplaceChild<SceneNode>("Node4");
+    std::array<Ref<SceneNode>, 4> nodeList = {
+        node1, node2, node3, node4
+    };
+
+    // PlusXPlusZ
+    tree.AddNode(node1, Box(glm::vec3( 50.0f, 0.0f,  50.0f), glm::vec3(5.0f)));
+    // MinusXPlusZ
+    tree.AddNode(node2, Box(glm::vec3(-50.0f, 0.0f,  50.0f), glm::vec3(5.0f)));
+    // MinusXMinusZ
+    tree.AddNode(node3, Box(glm::vec3(-50.0f, 0.0f, -50.0f), glm::vec3(5.0f)));
+    // PlusXMinusZ
+    tree.AddNode(node4, Box(glm::vec3( 50.0f, 0.0f, -50.0f), glm::vec3(5.0f)));
+
+    for (int i = 0; i < INT_CAST(Quadtree::Quadrant::Num); ++i)
+    {
+        const auto q = CAST<Quadtree::Quadrant>(i);
+        auto subTree = tree.GetQuadrant(q);
+        ASSERT_NE(subTree, nullptr);
+        // Check for the correct quadrant
+        ASSERT_EQ(subTree->quadrant, q);
+        const auto& child = subTree->nodeList[0];
+        // Check whether the child node is correctly stored
+        ASSERT_EQ(child.node.lock(), nodeList[i]);
+    }
+}
+
+TEST_F(QuadtreeTest, TreeNodeGetAllNodesReturnAllNodesInSubTree)
+{
+    Quadtree tree(2, 1, Box(glm::vec3(0.0f), glm::vec3(100.0f)));
+
+    auto node1 = scene->EmplaceChild<SceneNode>("Node1");
+    auto node2 = scene->EmplaceChild<SceneNode>("Node2");
+    auto node3 = scene->EmplaceChild<SceneNode>("Node3");
+    auto node4 = scene->EmplaceChild<SceneNode>("Node4");
+
+    tree.AddNode(node1, Box(glm::vec3(50.0f, 0.0f, 50.0f), glm::vec3(5.0f)));
+    tree.AddNode(node2, Box(glm::vec3(70.0f, 0.0f, 70.0f), glm::vec3(5.0f)));
+    tree.AddNode(node3, Box(glm::vec3(50.0f, 0.0f, -50.0f), glm::vec3(5.0f)));
+    tree.AddNode(node4, Box(glm::vec3(-50.0f, 0.0f, -50.0f), glm::vec3(5.0f)));
+
+    auto subTree = tree.GetQuadrant(Quadtree::Quadrant::PlusXPlusZ);
+    ASSERT_NE(subTree, nullptr);
+    auto nodes = subTree->GetAllNodes();
+    ASSERT_TRUE(nodes.contains(node1.get()));
+    ASSERT_TRUE(nodes.contains(node2.get()));
+    ASSERT_FALSE(nodes.contains(node3.get()));
+    ASSERT_FALSE(nodes.contains(node4.get()));
+
+    auto leaf = subTree->GetChildren()[0];
+    ASSERT_NE(leaf, nullptr);
+    nodes = leaf->GetAllNodes();
+    ASSERT_TRUE(nodes.contains(node1.get()));
+    ASSERT_TRUE(nodes.contains(node2.get()));
+    ASSERT_FALSE(nodes.contains(node3.get()));
+    ASSERT_FALSE(nodes.contains(node4.get()));
 }
