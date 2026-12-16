@@ -10,6 +10,7 @@
 
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/debug/Logger.h"
+#include "nexus/console/ConsoleCommand.h"
 
 USING_NAMESPACE_NXS;
 
@@ -20,19 +21,13 @@ ConsoleWidget::ConsoleWidget()
     m_scrollToBottom = true;
 
     // Register built-in commands
-    RegisterCommand("help", [this](const Array<std::string>& args) {
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("help", [this](const Array<std::string>& args) {
         AddMessage("Available commands:");
-        for (const auto& key : m_commands | std::views::keys) {
-            AddMessage("- " + key);
+        for (const auto command : GetAvailableCommands()) {
+            AddMessage("- " + command);
         }
-    });
-
-    RegisterCommand("clear", [this](const Array<std::string>& args) {
-        m_messages.clear();
-    });
-
-    // Example of a custom command
-    RegisterCommand("echo", [this](const Array<std::string>& args) {
+    }));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("echo", [&](Array<std::string> args) {
         if (args.size() > 1) {
             std::string message;
             for (size_t i = 1; i < args.size(); ++i) {
@@ -40,7 +35,13 @@ ConsoleWidget::ConsoleWidget()
             }
             AddMessage(message);
         }
-    });
+    }));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
+        
+        m_messages.clear();
+    }));
+
+    // Example of a custom command
     AddMessage(LogDispatcher::Instance().Message());
 }
 
@@ -131,11 +132,6 @@ void ConsoleWidget::Log(LogLevel level, const std::string& message)
     AddMessage(message);
 }
 
-void ConsoleWidget::RegisterCommand(const std::string& commandName, const CommandHandler& handler)
-{
-    m_commands[commandName] = handler;
-}
-
 Array<std::string> ConsoleWidget::ParseCommand(const std::string& input)
 {
     Array<std::string> tokens;
@@ -158,18 +154,17 @@ void ConsoleWidget::HandleCommand()
         // Convert to lowercase for case-insensitive lookup
         std::ranges::transform(commandName, commandName.begin(), ::tolower);
 
-        if (const auto it = m_commands.find(commandName); it != m_commands.end())
-        {
-            it->second(args); // Execute the command handler
-        }
-        else
+        if (!Console::Execute(commandName, args))
         {
             m_messages.emplace_back("Unknown command: " + args[0]);
             m_messages.emplace_back("Available commands: ");
-            for (const auto command : m_commands | std::views::keys)
+
+            std::string commands;
+            for (const auto command : GetAvailableCommands())
             {
-                m_messages.emplace_back("  " + command);
+                commands += std::format("{}, ", command);
             }
+            m_messages.push_back(commands);
         }
     }
 
@@ -187,4 +182,14 @@ void ConsoleWidget::AddMessage(const std::string& message)
 {
     m_messages.push_back(message);
     m_scrollToBottom = m_autoScroll;
+}
+
+Array<std::string> ConsoleWidget::GetAvailableCommands() const
+{
+    Array<std::string> commands;
+    for (const auto command : Console::GetAllCommands())
+    {
+        commands.emplace_back(command.get().GetName());
+    }
+    return commands;
 }

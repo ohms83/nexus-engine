@@ -19,6 +19,7 @@
 
 NXS_NAMESPACE
 {
+    class ConsoleCommand;
     /**
      * A debug console.
      */
@@ -34,8 +35,6 @@ NXS_NAMESPACE
         //! Add a message to the console
         void Log(LogLevel level, const std::string& message) override;
         void Flush() override {}
-        //! Register a command with a handler function
-        void RegisterCommand(const std::string& commandName, const CommandHandler& handler);
 
     protected:
         void Draw_Internal(RenderSystem& renderSystem) override;
@@ -49,11 +48,13 @@ NXS_NAMESPACE
 
         void AddMessage(const std::string& message);
 
+        Array<std::string> GetAvailableCommands() const;
+
     private:
         char m_inputBuffer[CONSOLE_INPUT_BUFFER_SIZE] = {};
         Array<std::string> m_history;
         Array<std::string> m_messages;
-        std::map<std::string, CommandHandler> m_commands;
+        Array<Ptr<ConsoleCommand>> m_commands;
         sigslot::connection m_logConnection;
         bool m_scrollToBottom = false;
         bool m_autoScroll = true;

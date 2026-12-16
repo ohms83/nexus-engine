@@ -83,6 +83,7 @@ target_link_libraries(nexus-editor-module
     PUBLIC nexus-scene
     PUBLIC nexus-3rdparty
     
+    PRIVATE nexus-console
     PRIVATE nexus-pattern
     PRIVATE assimp::assimp
 )
@@ -97,6 +98,7 @@ target_link_libraries(nexus-engine
     PUBLIC nexus-math
     PUBLIC nexus-core
     PUBLIC nexus-container
+    PUBLIC nexus-console
     PUBLIC nexus-io
     PUBLIC nexus-geom
     PUBLIC nexus-graphics
