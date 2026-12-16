@@ -58,6 +58,7 @@ target_compile_definitions(nexus-config INTERFACE
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_ENABLE>
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:TRACY_DELAYED_INIT>
     $<$<BOOL:${NXS_ENABLE_TRACY_GPU_PROFILING}>:NXS_TRACY_GPU_PROFILING>
+    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:NXS_PROFILE_ENABLE>
 )
 target_include_directories(nexus-config INTERFACE
     ${ENGINE_INCLUDE_DIR}

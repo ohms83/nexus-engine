@@ -112,7 +112,7 @@ NXS_NAMESPACE
         NODISCARD virtual const IPartitionArea& GetRootNode() const = 0;
     };
 
-    class DefaultScenePartition : public IScenePartition
+    class DefaultScenePartition : public IScenePartition, public IPartitionArea
     {
     public:
         DefaultScenePartition() = default;
@@ -131,7 +131,13 @@ NXS_NAMESPACE
         NODISCARD uint32_t GetPartitionSize() const override { return 1; }
         NODISCARD const Box& GetBoundingBox() const override { return m_bound; }
         NODISCARD size_t GetNodeCount() const override { return m_nodes.size(); }
-        NODISCARD const IPartitionArea& GetRootNode() const override { return m_nodes[0]; }
+        NODISCARD const IPartitionArea& GetRootNode() const override { return *this; }
+        NODISCARD Set<SceneNode*> GetAllNodes() const override;
+        NODISCARD const Array<IPartitionArea*>& GetChildren() const override
+        {
+            static const Array<IPartitionArea*> empty;
+            return empty;
+        }
 
         void SetBound(const Box& bound) override { m_bound = bound; }
         void ComputeBound() override;

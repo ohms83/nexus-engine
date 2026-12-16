@@ -16,7 +16,9 @@ NXS_NAMESPACE
         void EndQuery();
         bool IsProfiling();
 
+        /// Records a rejected node; a node returned elsewhere in the same query is not counted as culled.
         void RecordNodeCulled(const SceneNode& culledNode);
+        void RecordNodeReturned(const SceneNode& node);
         void RecordPartitionCulled(const IPartitionArea& culledPartition);
     }
 }

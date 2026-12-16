@@ -16,10 +16,9 @@ Set<SceneNode*> Quadtree::TreeNode::GetAllNodes() const
 {
     Set<SceneNode*> nodes;
     Traverse([&nodes](const IPartitionArea& part) {
-        auto treeNode = D_CAST<const Quadtree::TreeNode&>(part);
-        for (auto leaf : treeNode.nodeList) {
-            auto nodeShared = leaf.node.lock();
-            nodes.emplace(nodeShared.get());
+        const auto& treeNode = D_CAST<const Quadtree::TreeNode&>(part);
+        for (const auto& leaf : treeNode.nodeList) {
+            if (auto nodeShared = leaf.node.lock()) nodes.emplace(nodeShared.get());
         }
         return true;
     });
@@ -262,13 +261,18 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
 {
     ZoneScopedN("Quadtree_QueryInternal");
     if (tree.empty() || !tree[0].create) return;
-    if (!Geom::IsIntersect(tree[0].bound, bound)) return;
+    if (!Geom::IsIntersect(tree[0].bound, bound))
+    {
+        SceneProfiler::RecordPartitionCulled(tree[0]);
+        return;
+    }
 
     std::array<uint32_t, 128> stack;
     int top = 0;
     stack[top++] = 0;
 
     Geom::IntersectResult intersection{};
+    const bool profiling = SceneProfiler::IsProfiling();
 
     while (top > 0)
     {
@@ -283,8 +287,8 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
                 Geom::IsIntersect(item.bound, bound);
             if (!intersect)
             {
-                if (auto nodePtr = item.node.lock()) {
-                    SceneProfiler::RecordNodeCulled(*nodePtr);
+                if (profiling) {
+                    if (auto nodePtr = item.node.lock()) SceneProfiler::RecordNodeCulled(*nodePtr);
                 }
                 continue;
             }
@@ -292,8 +296,14 @@ void Query_Internal(const T& bound, const Array<Quadtree::TreeNode>& tree, HashS
                 ZoneScopedN("Populate_ResultList");
                 if (auto itemNode = item.node.lock())
                 {
+                    const bool active = itemNode->IsActive();
+                    if (profiling)
+                    {
+                        if (active) SceneProfiler::RecordNodeReturned(*itemNode);
+                        else SceneProfiler::RecordNodeCulled(*itemNode);
+                    }
                     // Make sure not to return duplicate results.
-                    if (nodes.find(itemNode.get()) == nodes.end() && itemNode->IsActive())
+                    if (nodes.find(itemNode.get()) == nodes.end() && active)
                     {
                         nodes.emplace(itemNode.get());
                         if (info) {

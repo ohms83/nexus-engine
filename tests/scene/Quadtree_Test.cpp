@@ -1,5 +1,6 @@
 #include "gtest/gtest.h"
 #include "nexus/Nexus.h"
+#include "nexus/scene/SceneProfiler.h"
 
 USING_NAMESPACE_NXS;
 
@@ -366,4 +367,109 @@ TEST_F(QuadtreeTest, TreeNodeGetAllNodesReturnAllNodesInSubTree)
     ASSERT_TRUE(nodes.contains(node2.get()));
     ASSERT_FALSE(nodes.contains(node3.get()));
     ASSERT_FALSE(nodes.contains(node4.get()));
+}
+
+namespace
+{
+    class ProfilerTestLogger : public ILogger
+    {
+    public:
+        void Log(LogLevel, const std::string&) override {}
+        void Flush() override {}
+    };
+
+    size_t StartProfilerLogCapture()
+    {
+        LogDispatcher::Instance().AddLogger(NewRef<ProfilerTestLogger>());
+        return LogDispatcher::Instance().Message().size();
+    }
+}
+
+TEST_F(QuadtreeTest, ProfilerCountsUniqueCulledNodesAndExcludesReturnedSpanningNodes)
+{
+    auto tree = NewRef<Quadtree>(1, 1, Box(glm::vec3(0), glm::vec3(100)));
+    scene->SetPartition(tree);
+    auto visible = scene->EmplaceChild<SceneNode>("VisibleSpanning");
+    auto culled = scene->EmplaceChild<SceneNode>("CulledSpanning");
+    auto distant = scene->EmplaceChild<SceneNode>("Distant");
+    tree->AddNode(visible, Box(glm::vec3(0), glm::vec3(20)));
+    tree->AddNode(culled, Box(glm::vec3(0, 50, 0), glm::vec3(10)));
+    tree->AddNode(distant, Box(glm::vec3(-60, 0, -60), glm::vec3(5)));
+    ASSERT_EQ(tree->GetQuadrants().size(), 4u);
+
+    const auto offset = StartProfilerLogCapture();
+    SceneProfiler::Begin(*scene);
+    SceneProfiler::BeginQuery("Unique culling");
+    HashSet<SceneNode*> results;
+    results.emplace(visible.get());
+    tree->Query(MakeTestFrustum(glm::vec3(10, -10, 10), glm::vec3(30, 10, 30)), results);
+    SceneProfiler::EndQuery();
+    SceneProfiler::EndAndReport();
+
+    ASSERT_EQ(results.size(), 1u);
+    EXPECT_TRUE(results.contains(visible.get()));
+    const auto report = LogDispatcher::Instance().Message().substr(offset);
+    EXPECT_NE(report.find("[Unique culling] numPartitionCulled=3 numNodeCulled=2"), std::string::npos);
+}
+
+TEST_F(QuadtreeTest, ProfilerCountsEntireTreeWhenRootIsRejected)
+{
+    auto tree = NewRef<Quadtree>(1, 1, Box(glm::vec3(0), glm::vec3(100)));
+    scene->SetPartition(tree);
+    auto a = scene->EmplaceChild<SceneNode>("A");
+    auto b = scene->EmplaceChild<SceneNode>("B");
+    tree->AddNode(a, Box(glm::vec3(0), glm::vec3(10)));
+    tree->AddNode(b, Box(glm::vec3(50, 0, 50), glm::vec3(5)));
+    ASSERT_EQ(tree->GetQuadrants().size(), 4u);
+
+    const auto offset = StartProfilerLogCapture();
+    SceneProfiler::Begin(*scene);
+    SceneProfiler::BeginQuery("Root rejected");
+    HashSet<SceneNode*> results;
+    tree->Query(Box(glm::vec3(200), glm::vec3(5)), results);
+    SceneProfiler::EndQuery();
+    SceneProfiler::EndAndReport();
+
+    EXPECT_TRUE(results.empty());
+    const auto report = LogDispatcher::Instance().Message().substr(offset);
+    EXPECT_NE(report.find("[Root rejected] numPartitionCulled=5 numNodeCulled=2"), std::string::npos);
+}
+
+TEST_F(QuadtreeTest, ProfilerHandlesEmptyDefaultPartitionAndNoPartition)
+{
+    const auto offset = StartProfilerLogCapture();
+    SceneProfiler::Begin(*scene);
+    SceneProfiler::EndAndReport();
+    scene->SetPartition(nullptr);
+    SceneProfiler::Begin(*scene);
+    SceneProfiler::EndAndReport();
+    const auto report = LogDispatcher::Instance().Message().substr(offset);
+    EXPECT_NE(report.find("numNode=0 numMeshes=0 numPartitions=1"), std::string::npos);
+    EXPECT_NE(report.find("numNode=0 numMeshes=0 numPartitions=0"), std::string::npos);
+}
+
+TEST_F(QuadtreeTest, ProfilerReportsDefaultPartitionCulling)
+{
+    auto visible = scene->EmplaceChild<SceneNode>("Visible");
+    auto culled = scene->EmplaceChild<SceneNode>("Culled");
+    auto mesh = NewRef<Mesh>("Bounds");
+    mesh->SetBox(Box(glm::vec3(0), glm::vec3(1)));
+    mesh->SetSphere(Sphere(glm::vec3(0), 1.0f));
+    visible->AddComponent<MeshComponent>()->SetMesh(mesh);
+    culled->AddComponent<MeshComponent>()->SetMesh(mesh);
+    culled->SetPosition(glm::vec3(20, 0, 0));
+
+    const auto offset = StartProfilerLogCapture();
+    SceneProfiler::Begin(*scene);
+    SceneProfiler::BeginQuery("Default partition");
+    HashSet<SceneNode*> results;
+    scene->GetPartition()->Query(Box(glm::vec3(0), glm::vec3(5)), results);
+    SceneProfiler::EndQuery();
+    SceneProfiler::EndAndReport();
+
+    ASSERT_EQ(results.size(), 1u);
+    EXPECT_TRUE(results.contains(visible.get()));
+    const auto report = LogDispatcher::Instance().Message().substr(offset);
+    EXPECT_NE(report.find("numNode=2 numMeshes=2 numPartitions=1"), std::string::npos);
+    EXPECT_NE(report.find("[Default partition] numPartitionCulled=0 numNodeCulled=1"), std::string::npos);
 }

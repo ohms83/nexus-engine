@@ -50,6 +50,7 @@ NXS_NAMESPACE
 
     void BeginFrame()
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_BeginFrame");
         if (!s_isEnabled) return;
         s_frame.programs.clear();
@@ -61,10 +62,12 @@ NXS_NAMESPACE
         s_frame.indices = 0;
         s_frame.programBindEvents.store(0);
         s_frame.textureBindEvents.store(0);
+#endif
     }
 
     void EndFrameAndReport()
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_EndFrameAndReport");
         if (!s_isEnabled) return;
 
@@ -120,40 +123,50 @@ NXS_NAMESPACE
             }
             LOG_WARNING(LogGraphicsProfiler, std::format("Material batching failure detected: {}", matListStr));
         }
+#endif
     }
 
     void RecordProgramBind(uint32_t programHandle)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordProgramBind");
         if (!s_isEnabled || programHandle == 0) return;
         s_frame.programs.insert(programHandle);
         s_frame.programBindEvents.fetch_add(1);
+#endif
     }
 
     void RecordMaterialSwitching(uint32_t materialId)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordMaterialSwitching");
         if (!s_isEnabled || materialId == 0) return;
         s_frame.materialSwitch[materialId] += 1;
+#endif
     }
 
     void RecordProgramDraw(uint32_t programHandle, uint32_t indexCount, uint32_t instanceCount)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordProgramDraw");
         if (!s_isEnabled || programHandle == 0) return;
         s_frame.programDraws[programHandle] += 1;
+#endif
     }
 
     void RecordTextureBind(uint32_t textureHandle)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordTextureBind");
         if (!s_isEnabled || textureHandle == 0) return;
         s_frame.textures.insert(textureHandle);
         s_frame.textureBindEvents.fetch_add(1);
+#endif
     }
 
     void RecordMaterialDraw(uint32_t materialId, uint32_t indexCount, uint32_t instanceCount)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordMaterialDraw");
         if (!s_isEnabled || materialId == 0) return;
 
@@ -161,14 +174,17 @@ NXS_NAMESPACE
         materialDrawData.useCount += 1;
         materialDrawData.indices += indexCount;
         materialDrawData.instances += instanceCount;
+#endif
     }
 
     void RecordDrawCall(uint32_t indexCount, uint32_t instanceCount)
     {
+#ifdef NXS_PROFILE_ENABLE
         ZoneScopedN("GraphicsProfiler_RecordDrawCall");
         if (!s_isEnabled) return;
         s_frame.drawCalls++;
         s_frame.indices += static_cast<uint64_t>(indexCount) * static_cast<uint64_t>(instanceCount);
+#endif
     }
     }
 }

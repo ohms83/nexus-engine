@@ -1,4 +1,5 @@
 #include "nexus/scene/ScenePartition.h"
+#include "nexus/scene/SceneProfiler.h"
 #include "nexus/scene/component/MeshComponent.h"
 #include "nexus/math/Matrix.h"
 #include "nexus/geom/Intersect.h"
@@ -11,7 +12,17 @@ USING_NAMESPACE_NXS;
 Set<SceneNode*> PartitionEntry::GetAllNodes() const
 {
     Set<SceneNode*> nodes;
-    nodes.emplace(node.lock().get());
+    if (auto nodeRef = node.lock()) nodes.emplace(nodeRef.get());
+    return nodes;
+}
+
+Set<SceneNode*> DefaultScenePartition::GetAllNodes() const
+{
+    Set<SceneNode*> nodes;
+    for (const auto& entry : m_nodes)
+    {
+        if (auto node = entry.node.lock()) nodes.emplace(node.get());
+    }
     return nodes;
 }
 
@@ -99,11 +110,17 @@ void DefaultScenePartition::Query(const Frustum& frustum, HashSet<SceneNode*>& n
         if (auto node = entry.node.lock())
         {
             Geom::IntersectResult intersection{};
-            if (!node->IsActive()) continue;
+            if (!node->IsActive()) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
             
             bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), frustum, &intersection) :
                 Geom::IsIntersect(node->GetBoundingBox(), frustum);
-            if (!intersect) continue;
+            if (!intersect) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
 
             nodes.emplace(node.get());
             if (info) info->emplace(node->GetId(), intersection);
@@ -118,11 +135,17 @@ void DefaultScenePartition::Query(const Sphere& sphere, HashSet<SceneNode*>& nod
         if (auto node = entry.node.lock())
         {
             Geom::IntersectResult intersection{};
-            if (!node->IsActive()) continue;
+            if (!node->IsActive()) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
             
             bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), sphere, &intersection) :
                 Geom::IsIntersect(node->GetBoundingBox(), sphere);
-            if (!intersect) continue;
+            if (!intersect) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
 
             nodes.emplace(node.get());
             if (info) info->emplace(node->GetId(), intersection);
@@ -137,11 +160,17 @@ void DefaultScenePartition::Query(const Box& box, HashSet<SceneNode*>& nodes, Qu
         if (auto node = entry.node.lock())
         {
             Geom::IntersectResult intersection{};
-            if (!node->IsActive()) continue;
+            if (!node->IsActive()) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
             
             bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), box, &intersection) :
                 Geom::IsIntersect(node->GetBoundingBox(), box);
-            if (!intersect) continue;
+            if (!intersect) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
 
             nodes.emplace(node.get());
             if (info) info->emplace(node->GetId(), intersection);
@@ -156,11 +185,17 @@ void DefaultScenePartition::Query(const Ray& ray, HashSet<SceneNode*>& nodes, Qu
         if (auto node = entry.node.lock())
         {
             Geom::IntersectResult intersection{};
-            if (!node->IsActive()) continue;
+            if (!node->IsActive()) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
             
             bool intersect = info ? Geom::IsIntersect(node->GetBoundingBox(), ray, &intersection) :
                 Geom::IsIntersect(node->GetBoundingBox(), ray);
-            if (!intersect) continue;
+            if (!intersect) {
+                SceneProfiler::RecordNodeCulled(*node);
+                continue;
+            }
 
             nodes.emplace(node.get());
             if (info) info->emplace(node->GetId(), intersection);

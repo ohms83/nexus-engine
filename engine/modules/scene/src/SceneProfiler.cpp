@@ -19,8 +19,9 @@ NXS_NAMESPACE
         struct QueryData
         {
             std::string name;
-            uint32_t numNodeCulled = 0;
             uint32_t numPartitionCulled = 0;
+            HashSet<Identifier> culledNodes;
+            HashSet<Identifier> returnedNodes;
         };
 
         struct ProfileData
@@ -43,7 +44,9 @@ NXS_NAMESPACE
 
         void Begin(const Scene& scene)
         {
+#ifdef NXS_PROFILE_ENABLE
             s_profiling = true;
+            s_queryStack = {};
             ProfileData data{ scene.GetName() };
 
             scene.VisitDescendants([&data](const SceneNode& node) {
@@ -52,17 +55,21 @@ NXS_NAMESPACE
             });
 
             auto partition = scene.GetPartition();
-            NXS_ASSERT(partition); // This shouldn't happen.
-            partition->GetRootNode().Traverse([&data](const IPartitionArea& part) {
-                data.numPartitions++;
-                return true;
-            });
+            if (partition)
+            {
+                partition->GetRootNode().Traverse([&data](const IPartitionArea&) {
+                    data.numPartitions++;
+                    return true;
+                });
+            }
 
             s_data = std::move(data);
+#endif
         }
 
         void EndAndReport()
         {
+#ifdef NXS_PROFILE_ENABLE
             if (!s_profiling) return;
             s_profiling = false;
 
@@ -74,44 +81,66 @@ NXS_NAMESPACE
             ));
 
             LOG_DEBUG(LogSceneProfiler, "===== Query Data ====");
-            for (const auto query : s_data.queryData)
+            for (const auto& query : s_data.queryData)
             {
+                size_t numNodeCulled = 0;
+                for (const auto id : query.culledNodes)
+                {
+                    if (!query.returnedNodes.contains(id)) ++numNodeCulled;
+                }
                 const auto report = std::format("  [{}] numPartitionCulled={} numNodeCulled={}",
                     query.name,
                     query.numPartitionCulled,
-                    query.numNodeCulled
+                    numNodeCulled
                 );
                 LOG_DEBUG(LogSceneProfiler, report);
             }
+#endif
         }
 
         QueryData& TopQuery()
         {
+#ifdef NXS_PROFILE_ENABLE
             NXS_ASSERT(!s_queryStack.empty());
             return s_queryStack.top();
+#endif
         }
         
-        void BeginQuery(const std::string&  name)
+        void BeginQuery(const std::string& name)
         {
+#ifdef NXS_PROFILE_ENABLE
             if (!s_profiling) return;
-            QueryData data {name};
             s_queryStack.emplace(QueryData {name});
+#endif
         }
 
         void EndQuery()
         {
+#ifdef NXS_PROFILE_ENABLE
             if (!s_profiling || s_queryStack.empty()) return;
-            s_data.queryData.push_back(TopQuery());
+            s_data.queryData.push_back(std::move(TopQuery()));
             s_queryStack.pop();
+#endif
         }
         void RecordNodeCulled(const SceneNode& culledNode)
         {
+#ifdef NXS_PROFILE_ENABLE
             if (!s_profiling || s_queryStack.empty()) return;
-            TopQuery().numNodeCulled++;
+            TopQuery().culledNodes.emplace(culledNode.GetId());
+#endif
+        }
+
+        void RecordNodeReturned(const SceneNode& node)
+        {
+#ifdef NXS_PROFILE_ENABLE
+            if (!s_profiling || s_queryStack.empty()) return;
+            TopQuery().returnedNodes.emplace(node.GetId());
+#endif
         }
 
         void RecordPartitionCulled(const IPartitionArea& culledPartition)
         {
+#ifdef NXS_PROFILE_ENABLE
             if (!s_profiling || s_queryStack.empty()) return;
 
             uint32_t numPartitionCulled = 0;
@@ -120,8 +149,12 @@ NXS_NAMESPACE
                 return true;
             });
             auto& query = TopQuery();
-            query.numNodeCulled += culledPartition.GetAllNodes().size();
+            for (const auto* node : culledPartition.GetAllNodes())
+            {
+                if (node) query.culledNodes.emplace(node->GetId());
+            }
             query.numPartitionCulled += numPartitionCulled;
+#endif
         }
     }
 }
