@@ -61,5 +61,11 @@ namespace nxs
                 );
             }, "Capture the next frame for GPU profiling using RenderDoc."
         );
+        
+        static ConsoleCommand s_exitCommand(
+            "exit", [](const Array<std::string>&) {
+                Application::RequestQuit();
+            }, "Terminate the application."
+        );
     }
 }
