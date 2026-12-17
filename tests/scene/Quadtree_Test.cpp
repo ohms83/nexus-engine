@@ -367,6 +367,7 @@ TEST_F(QuadtreeTest, TreeNodeGetAllNodesReturnAllNodesInSubTree)
     ASSERT_FALSE(nodes.contains(node4.get()));
 }
 
+#ifdef NXS_PROFILE_ENABLE
 namespace
 {
     class ProfilerTestLogger : public ILogger
@@ -471,3 +472,4 @@ TEST_F(QuadtreeTest, ProfilerReportsDefaultPartitionCulling)
     EXPECT_NE(report.find("numNode=2 numMeshes=2 numPartitions=1"), std::string::npos);
     EXPECT_NE(report.find("[Default partition] numPartitionCulled=0 numNodeCulled=1"), std::string::npos);
 }
+#endif
