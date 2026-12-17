@@ -12,6 +12,7 @@
 #include <filesystem>
 
 #include <glm/glm.hpp>
+#include <sigslot/signal.hpp>
 
 #include "nexus/time/Timer.h"
 #include "nexus/graphics/Mesh.h"
@@ -52,7 +53,7 @@ NXS_NAMESPACE
         bool Init(const ApplicationConfig& info);
         int BeginMainLoop();
 
-        void RequestQuit();
+        static void RequestQuit();
 
         NODISCARD const ApplicationConfig& GetAppConfig() const { return m_config; }
 
@@ -108,6 +109,8 @@ NXS_NAMESPACE
             return (std::filesystem::path(GetBaseAssetPath()) / path).string();
         }
 
+        static sigslot::signal<> applicationCloseEvent;
+
     protected:
         virtual bool Init_Internal() { return true; }
         virtual void Update();
@@ -145,7 +148,6 @@ NXS_NAMESPACE
 
     private:
         ApplicationConfig m_config {};
-        bool m_quit = false;
         Ref<RenderSystem> m_renderSystem;
         Ref<RenderingInterface> m_renderInterface;
 

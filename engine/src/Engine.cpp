@@ -66,7 +66,6 @@ void Engine::Destroy()
 
 void Engine::BeginShutdown()
 {
-    detail::g_shuttingDown = true;
 }
 
 Engine& Engine::Instance()

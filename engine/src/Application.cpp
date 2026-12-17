@@ -35,6 +35,12 @@ USING_NAMESPACE_NXS;
 
 DEFINE_LOG(Application);
 
+sigslot::signal<> Application::applicationCloseEvent;
+
+namespace {
+    std::atomic<bool> s_quit = false;
+}
+
 bool ApplicationConfig::LoadConfig(const std::string& filePath)
 {
     IniParser parser;
@@ -187,7 +193,7 @@ int Application::BeginMainLoop()
     const auto taskScheduler = engine.GetTaskScheduler();
 
     // Main loop.
-    m_quit = false;
+    s_quit.store(false);
     while(true)
     {
         ZoneScopedN("MainLoop");
@@ -196,7 +202,7 @@ int Application::BeginMainLoop()
 
         PollEvents(e);
 
-        if (m_quit) break;
+        if (s_quit.load()) break;
 
         {
             ZoneScopedN("Update");
@@ -239,11 +245,16 @@ int Application::BeginMainLoop()
 void Application::RequestQuit()
 {
     // Check whether the application has already begun to quit.
-    if (m_quit) return;
+    if (s_quit.load()) return;
 
     LOG_INFO(LogApplication, "RequestQuit");
-    m_quit = true;
+    s_quit.store(true);
+    // Raises termination flag
+    detail::g_shuttingDown = true;
+    // Begin tearing down the engine
     Engine::BeginShutdown();
+    // Notifies all listeners
+    applicationCloseEvent();
 }
 
 WindowContext Application::GetWindowContext() const
