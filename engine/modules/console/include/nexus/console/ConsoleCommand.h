@@ -60,8 +60,9 @@ NXS_NAMESPACE
 
     namespace Console
     {
-        NXS_API bool Execute(std::string_view functionName, const Array<std::string>& params);
+        NXS_API bool Execute(std::string_view functionName);
         NXS_API bool Execute(std::string_view functionName, std::string_view paramStr);
+        NXS_API bool Execute(std::string_view functionName, const Array<std::string>& params);
         NXS_API ConsoleVarriable& GetCVar(std::string_view varName);
         NXS_API Array<std::reference_wrapper<const ConsoleCommand>> GetAllCommands();
     }

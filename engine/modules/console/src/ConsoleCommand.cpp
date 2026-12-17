@@ -10,16 +10,9 @@ namespace nxs
     {
         static Dict<std::string_view, ConsoleCommand*> s_commands;
 
-        bool Execute(std::string_view name, const Array<std::string>& params)
+        bool Execute(std::string_view functionName)
         {
-            const auto lower = StrUtil::ToLower(name);
-            if (!s_commands.contains(lower)) {
-                LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
-                return false;
-            }
-            auto command = s_commands.at(StrUtil::ToLower(lower));
-            (*command)(params);
-            return true;
+            return Execute(functionName, Array<std::string>());
         }
 
         bool Execute(std::string_view functionName, std::string_view paramStr)
@@ -27,27 +20,38 @@ namespace nxs
             return Execute(functionName, StrUtil::Split(paramStr, ' '));
         }
 
+        bool Execute(std::string_view functionName, const Array<std::string>& params)
+        {
+            const auto lower = StrUtil::ToLower(functionName);
+            if (lower.empty() || !s_commands.contains(lower)) {
+                LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", functionName));
+                return false;
+            }
+            auto command = s_commands.at(lower);
+            (*command)(params);
+            return true;
+        }
+
         ConsoleVarriable& GetCVar(std::string_view name)
         {
             static ConsoleVarriable empty("", "INVALID");
             const auto lower = StrUtil::ToLower(name);
-            if (!s_commands.contains(lower)) {
-                LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
-                return empty;
+
+            if (!lower.empty() && s_commands.contains(lower)) {
+                if (auto* cvar = D_CAST<ConsoleVarriable*>(s_commands.at(lower))) {
+                    return *cvar;
+                }
             }
 
-            auto var = s_commands.at(StrUtil::ToLower(name));
-            if (!var) {
-                LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
-                return empty;
-            }
-            return *D_CAST<ConsoleVarriable*>(var);
+            LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
+            return empty;
         }
         
         Array<std::reference_wrapper<const ConsoleCommand>> GetAllCommands()
         {
             Array<std::reference_wrapper<const ConsoleCommand>> commands;
             for (const auto entry : s_commands) {
+                if (entry.first.empty()) continue;
                 commands.push_back(*entry.second);
             }
             return commands;
@@ -80,10 +84,10 @@ ConsoleCommand::~ConsoleCommand()
 
 #define CVAR_ERROR_MSG(type) std::format("The \"{}\" variable can't be converted to {} type", GetName(), #type)
 
-#define CVAR_PARSE(type, parser) \
-    std::optional<type> result = parser(m_args); \
-    if (!result.has_value()) LOG_WARNING(LogConsole, CVAR_ERROR_MSG(type)); \
-    return *result;
+#define CVAR_PARSE(type, parser, defaultValue) \
+    if (const auto result = parser(m_args); result.has_value()) return *result; \
+    LOG_WARNING(LogConsole, CVAR_ERROR_MSG(type)); \
+    return defaultValue;
 
 ConsoleVarriable::ConsoleVarriable(
     const std::string& name,
@@ -113,15 +117,15 @@ void ConsoleVarriable::SetArgs(const std::string& args)
 
 int32_t ConsoleVarriable::GetInt() const
 {
-    CVAR_PARSE(int32_t, StrUtil::ParseNumer<int32_t>);
+    CVAR_PARSE(int32_t, StrUtil::ParseNumer<int32_t>, 0);
 }
 
 bool ConsoleVarriable::GetBool() const
 {
-    CVAR_PARSE(bool, StrUtil::ParseBool);
+    CVAR_PARSE(bool, StrUtil::ParseBool, false);
 }
 
 float ConsoleVarriable::GetFloat() const
 {
-    CVAR_PARSE(float, StrUtil::ParseNumer<float>);
+    CVAR_PARSE(float, StrUtil::ParseNumer<float>, 0);
 }
