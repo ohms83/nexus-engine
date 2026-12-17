@@ -169,14 +169,7 @@ void ConsoleWidget::HandleCommand()
         if (!Console::Execute(commandName, params))
         {
             m_messages.emplace_back("Unknown command: " + commandName);
-            m_messages.emplace_back("Available commands: ");
-
-            std::string commands;
-            for (const auto command : GetAvailableCommands())
-            {
-                commands += std::format("{}, ", command);
-            }
-            m_messages.push_back(commands);
+            m_messages.emplace_back("Type \"help\" for all available commands.");
         }
     }
 
