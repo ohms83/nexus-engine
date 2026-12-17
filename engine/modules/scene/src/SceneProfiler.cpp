@@ -98,13 +98,13 @@ NXS_NAMESPACE
 #endif
         }
 
+#ifdef NXS_PROFILE_ENABLE
         QueryData& TopQuery()
         {
-#ifdef NXS_PROFILE_ENABLE
             NXS_ASSERT(!s_queryStack.empty());
             return s_queryStack.top();
-#endif
         }
+#endif
         
         void BeginQuery(const std::string& name)
         {
