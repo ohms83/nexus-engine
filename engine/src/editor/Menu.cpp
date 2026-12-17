@@ -12,9 +12,7 @@
 #include "editor/widget/PropertyWindow.h"
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/serialize/JsonSerializer.h"
-#include "nexus/graphics/RenderDocCapture.h"
-#include "nexus/graphics/GraphicsProfiler.h"
-#include "nexus/task/OneshotTask.h"
+#include "nexus/console/ConsoleCommand.h"
 
 #include "Application.h"
 
@@ -198,24 +196,7 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                 "Capture the next frame for GPU profiling.",
                 "",
                 []() {
-                    auto profileEnableTask = NewRef<OneshotTask>([&]() {
-                        GraphicsProfiler::Enable(true);
-
-                        Engine::Instance().GetTaskScheduler()->ScheduleTask(
-                            NewRef<OneshotTask>([&]() {
-                                GraphicsProfiler::Enable(false);
-                            }),
-                            TaskScheduler::UpdatePhase::PostUpdate,
-                            TaskScheduler::TaskQueue::MainThread
-                        );
-                    });
-
-                    auto taskScheduler = Engine::Instance().GetTaskScheduler();
-                    taskScheduler->ScheduleTask(
-                        profileEnableTask,
-                        TaskScheduler::UpdatePhase::PostUpdate,
-                        TaskScheduler::TaskQueue::MainThread
-                    );
+                    Console::Execute("profilegpu");
                 }
             ),
             NewRef<TriggerMenuItem> (
@@ -224,7 +205,16 @@ Menu::Menu(IWidgetOwner& widgetOwner)
                 "Capture the next frame for GPU profiling using RenderDoc.",
                 "",
                 []() {
-                    RenderDocCapture::TriggerCaptureNextFrame();
+                    Console::Execute("framecapture");
+                }
+            ),
+            NewRef<TriggerMenuItem> (
+                PROFILER_TOOLS,
+                "Profile Scene",
+                "Start capturing scene's statistic using Scene Profiler on the next frame.",
+                "",
+                []() {
+                    Console::Execute("profilescene");
                 }
             ),
         }

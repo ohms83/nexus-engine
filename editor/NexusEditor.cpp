@@ -310,28 +310,6 @@ bool NexusEditor::Init_Internal()
         HighlightSelectedNode(id);
     });
 
-    // TODO: Trigger it from a console command and editor menu.
-    nxs::Engine::Instance().GetInputManager()->keyDownEventCallback.connect([](const SDL_Keycode key) {
-        if (key == SDLK_BACKSLASH) {
-            const auto scene = nxs::Engine::Instance().GetSceneManager()->GetCurrentScene();
-            NXS_ASSERT(scene);
-
-            auto beginProfile = nxs::NewRef<nxs::OneshotTask>([scene]() {
-                nxs::SceneProfiler::Begin(*scene);
-            });
-            auto endProfile = nxs::NewRef<nxs::OneshotTask>([]() {
-                nxs::SceneProfiler::EndAndReport();
-            });
-            // Start profiling next frame.
-            nxs::Engine::Instance().GetTaskScheduler()->ScheduleTask(
-                beginProfile,
-                nxs::TaskScheduler::UpdatePhase::PreUpdate);
-            nxs::Engine::Instance().GetTaskScheduler()->ScheduleTask(
-                endProfile,
-                nxs::TaskScheduler::UpdatePhase::PostRender);
-        }
-    });
-
     return true;
 }
 

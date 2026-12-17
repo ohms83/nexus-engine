@@ -71,11 +71,8 @@ void RenderSystem::EndDraw()
         ZoneScopedN("SwapBuffer");
         m_rhi->SwapBuffer();
     }
-    // End RenderDoc capture if it was active for this frame
-    RenderDocCapture::EndCaptureIfActive();
     FrameMark;
     // Report frame
-    GraphicsProfiler::EndFrameAndReport();
     m_renderTime = m_timer.GetDeltaTime() * 1000.f;
     m_frameIndex++;
 }

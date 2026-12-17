@@ -22,6 +22,8 @@
 #include "nexus/time/StandardTimeSource.h"
 #include "nexus/io/InputManager.h"
 
+#include "nexus/debug/DefaultConsoleCommands.h"
+
 USING_NAMESPACE_NXS;
 
 //! Singleton instance.
@@ -97,7 +99,7 @@ void Engine::InitModules()
     PointLight::Register();
     ModelNode::Register();
 
-    // Init Graphics module
+    RegisterDefaultConsoleCommands();
 }
 
 void Engine::ShutdownModules()

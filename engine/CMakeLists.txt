@@ -91,6 +91,8 @@ target_link_libraries(nexus-editor-module
 add_library(nexus-engine STATIC
     src/Engine.cpp
     src/Application.cpp
+    src/debug/DefaultConsoleCommands.cpp
+    include/nexus/debug/DefaultConsoleCommands.h
 )
 nexus_target_defaults(nexus-engine)
 target_link_libraries(nexus-engine

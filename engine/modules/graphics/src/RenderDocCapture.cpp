@@ -69,10 +69,13 @@ namespace nxs::RenderDocCapture
 
     void TriggerCaptureNextFrame()
     {
-        if (!s_initialized.load()) Initialize();
-        if (!s_initialized.load()) return;
-        s_captureNextFrame.store(true);
         LOG_INFO(LogRenderDocCapture, "RenderDoc: capture requested for next frame.");
+        if (!s_initialized.load()) Initialize();
+        if (!s_initialized.load()) {
+            LOG_WARNING(LogRenderDocCapture, "RenderDoc is failed to load.");
+            return;
+        }
+        s_captureNextFrame.store(true);
     }
 
     void BeginCaptureIfRequested()
@@ -124,6 +127,7 @@ namespace nxs::RenderDocCapture
 
     void EndCaptureIfActive()
     {
+        LOG_INFO(LogRenderDocCapture, "RenderDoc: ended frame capture.");
         if (!s_initialized.load()) return;
         if (!s_captureActive.exchange(false)) return;
 
