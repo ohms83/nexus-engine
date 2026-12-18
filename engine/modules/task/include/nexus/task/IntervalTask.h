@@ -26,7 +26,7 @@ NXS_NAMESPACE
          * @param timeSource An optional time source for the timer. Defaults to a
          * standard system time source if not provided.
          */
-        IntervalTask(double interval, TaskFunc task, Ref<ITimeSource> timeSource = std::make_shared<StandardTimeSource>());
+        IntervalTask(double interval, TaskFunc task, Ref<ITimeSource> timeSource = NewRef<StandardTimeSource>());
 
         /**
          * @brief Destructor.

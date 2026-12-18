@@ -37,7 +37,7 @@ static bool RenderInstancedMesh(RenderSystem& renderSystem, const RenderCommand&
     // Build a CopyBuffer holding all model matrices.
     const auto instanceCount = static_cast<uint32_t>(command.instanceModels.size());
     const size_t bytes = instanceCount * sizeof(glm::mat4);
-    Ref<IBuffer> instanceBuffer = std::make_shared<CopyBuffer>(
+    Ref<IBuffer> instanceBuffer = NewRef<CopyBuffer>(
         R_CAST<const uint8_t*>(command.instanceModels.data()),
         bytes);
 

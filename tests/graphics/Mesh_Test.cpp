@@ -10,7 +10,7 @@ protected:
     void SetUp() override
     {
         resourceManager.RegisterLoader(typeid(Material), std::make_unique<MaterialLoader>(
-            std::make_shared<FakeRendering>(),
+            NewRef<FakeRendering>(),
             resourceManager));
         resourceManager.RegisterLoader(typeid(Texture), std::make_unique<TextureLoader>());
     }
@@ -27,7 +27,7 @@ TEST_F(MeshTest, SerializeDeserialize)
     Mesh mesh("testmesh");
     mesh.SetSphere(Sphere(glm::vec3{1.0f, 2.0f, 3.0f}, 5.0f));
     mesh.SetBox(Box(glm::vec3{0.0f, 0.0f, 0.0f}, glm::vec3{1.0f, 1.0f, 1.0f}));
-    auto mat = std::make_shared<Material>("path/to/mat", 123);
+    auto mat = NewRef<Material>("path/to/mat", 123);
     mesh.SetMaterial(mat);
     VariantData serialized = mesh.Serialize();
     // Serialized output should contain the material path used
@@ -37,7 +37,7 @@ TEST_F(MeshTest, SerializeDeserialize)
     mesh2.Deserialize(serialized);
     EXPECT_EQ(mesh2.GetName(), mesh.GetName());
     // Create a simple resource manager environment for resolution
-    auto fakeRendering = std::make_shared<FakeRendering>();
+    auto fakeRendering = NewRef<FakeRendering>();
     // Create placeholder material and texture in managers
     auto createdMat = resourceManager.Create<Material>("path/to/mat");
     auto tex = resourceManager.Create<Texture>("assets/tex.png");
@@ -53,7 +53,7 @@ TEST_F(MeshTest, SerializeDeserialize)
 
 TEST_F(MeshTest, PrimitiveCreatePlane)
 {
-    auto fakeFactory = std::make_shared<FakeGpuResourceFactory>();
+    auto fakeFactory = NewRef<FakeGpuResourceFactory>();
     auto material = resourceManager.Create<Material>("path/to/mat");
     auto planeMesh = PrimitiveMesh::CreatePlane("plane", 2.0f, 3.0f, *fakeFactory, 1.0f, material);
     ASSERT_NE(planeMesh, nullptr);

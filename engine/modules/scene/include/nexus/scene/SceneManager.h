@@ -25,7 +25,7 @@ NXS_NAMESPACE
         Ref<SceneType> Emplace(const std::string& name, Args &&...args)
         {
             NXS_ASSERT(!name.empty());
-            auto scene = std::make_shared<SceneType>(name, std::forward(args)...);
+            auto scene = NewRef<SceneType>(name, std::forward(args)...);
             scene->SetRenderer(m_renderer);
             m_sceneList.push_back(scene);
             return scene;

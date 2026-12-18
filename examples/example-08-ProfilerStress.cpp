@@ -20,12 +20,12 @@ class ProfilerStressApp final : public nxs::Application
 public:
     bool Init_Internal() override
     {
-        auto root = std::make_shared<nxs::SceneNode>(std::make_shared<entt::registry>(), "ProfilerRoot");
+        auto root = nxs::NewRef<nxs::SceneNode>(nxs::NewRef<entt::registry>(), "ProfilerRoot");
         m_root = std::move(root);
 
         BuildHierarchy(m_root, 0);
         LOG_DEBUG(LogTemp, std::format("Num nodes={}", m_numNodes));
-        m_scene = std::make_shared<nxs::Scene>("ProfilerScene");
+        m_scene = nxs::NewRef<nxs::Scene>("ProfilerScene");
         m_scene->AddChild(m_root);
         m_scene->SetRenderer(std::make_unique<nxs::ForwardSceneRenderer>(GetRenderSystem()));
         return true;

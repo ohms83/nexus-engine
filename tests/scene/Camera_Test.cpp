@@ -11,7 +11,7 @@ protected:
     Ref<Camera> camera;
 
     void SetUp() override {
-        scene = std::make_shared<Scene>("Test Scene");
+        scene = NewRef<Scene>("Test Scene");
         camera = scene->EmplaceChild<Camera>("TestCamera");
         
         // Setup a typical perspective camera

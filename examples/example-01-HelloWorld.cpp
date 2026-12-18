@@ -81,7 +81,7 @@ protected:
         const auto gpuResourceFactory = nxs::GetGpuResourceFactory();
         renderSystem.GetRenderInterface()->SetClearColor({0.2f, 0.3f, 0.3f, 1.0f});
 
-        const auto vertexData = std::make_shared<nxs::BorrowBuffer>(squareVertices);
+        const auto vertexData = NewRef<nxs::BorrowBuffer>(squareVertices);
         m_vertexBuffer = gpuResourceFactory->CreateVertexBuffer();
         m_vertexBuffer->Begin()
             .SetVertices(vertexData)
@@ -90,7 +90,7 @@ protected:
             .AddAttribute(nxs::VertexAttribute {nxs::VertexAttribute::Type::Color0, nxs::DataType::Float, 3})
         .Build();
 
-        const auto indexData = std::make_shared<nxs::BorrowBuffer>(squareIndices);
+        const auto indexData = NewRef<nxs::BorrowBuffer>(squareIndices);
         m_indexBuffer = gpuResourceFactory->CreateIndexBuffer();
         m_indexBuffer->Begin()
             .SetIndices(indexData, nxs::FrontFace::ClockWise)

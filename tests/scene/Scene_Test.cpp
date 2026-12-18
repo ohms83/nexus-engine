@@ -10,7 +10,7 @@ protected:
     Ref<Scene> scene;
 
     void SetUp() override {
-        scene = std::make_shared<Scene>("Test Scene");
+        scene = NewRef<Scene>("Test Scene");
     }
 
     void TearDown() override {

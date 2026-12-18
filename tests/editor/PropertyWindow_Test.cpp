@@ -161,10 +161,10 @@ TEST_F(BitfieldWidgetTest, ScriptInstancesHaveIndependentInheritedPropertyIds)
 {
     nxs::SceneManager manager(nullptr, nullptr);
     nxs::PropertyWindow window(manager);
-    auto node = std::make_shared<nxs::SceneNode>(std::make_shared<entt::registry>(), "Node");
-    auto first = std::make_shared<ScriptProbe>();
-    auto second = std::make_shared<ScriptProbe>();
-    auto third = std::make_shared<OtherScriptProbe>();
+    auto node = nxs::NewRef<nxs::SceneNode>(nxs::NewRef<entt::registry>(), "Node");
+    auto first = nxs::NewRef<ScriptProbe>();
+    auto second = nxs::NewRef<ScriptProbe>();
+    auto third = nxs::NewRef<OtherScriptProbe>();
     node->AddScript(first);
     node->AddScript(second);
     node->AddScript(third);
@@ -238,7 +238,7 @@ TEST_F(BitfieldWidgetTest, ComponentsHaveIndependentInheritedPropertyIds)
     SecondComponentProbe::Register();
     nxs::SceneManager manager(nullptr, nullptr);
     nxs::PropertyWindow window(manager);
-    auto node = std::make_shared<nxs::SceneNode>(std::make_shared<entt::registry>(), "Node");
+    auto node = nxs::NewRef<nxs::SceneNode>(nxs::NewRef<entt::registry>(), "Node");
     auto* first = node->AddComponent<FirstComponentProbe>();
     auto* second = node->AddComponent<SecondComponentProbe>();
 

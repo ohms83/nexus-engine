@@ -22,7 +22,7 @@ protected:
 
     void SetUp() override
     {
-        scene = std::make_shared<Scene>("Test Scene");
+        scene = NewRef<Scene>("Test Scene");
     }
 
     static Ref<SceneNode> AddMeshNode(
@@ -34,7 +34,7 @@ protected:
     {
         auto node = testScene->EmplaceChild<SceneNode>(name);
         node->SetPosition(position);
-        auto mesh = std::make_shared<Mesh>(name);
+        auto mesh = NewRef<Mesh>(name);
         mesh->SetSphere(Sphere(sphereCenter, sphereRadius));
         // Set the bounding box to match the sphere bounds
         mesh->SetBox(Box(sphereCenter, glm::vec3(sphereRadius)));

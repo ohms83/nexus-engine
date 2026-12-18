@@ -189,7 +189,7 @@ void ModelImporter::ProcessMesh(
     const std::filesystem::path& directory,
     const std::string& modelPath)
 {
-    const auto newMesh = std::make_shared<Mesh>(ai_mesh->mName.C_Str());
+    const auto newMesh = NewRef<Mesh>(ai_mesh->mName.C_Str());
     auto meshComp = sceneNode->AddComponent<MeshComponent>();
     meshComp->SetMesh(newMesh);
     
@@ -235,7 +235,7 @@ void ModelImporter::ProcessMesh(
         vertices.emplace_back(vertex);
     }
 
-    auto vertexData = std::make_shared<CopyBuffer>();
+    auto vertexData = NewRef<CopyBuffer>();
     vertexData->Copy<Vertex>(vertices);
 
     vertexBuffer->Begin()
@@ -256,7 +256,7 @@ void ModelImporter::ProcessMesh(
         }
     }
 
-    auto indexData = std::make_shared<CopyBuffer>();
+    auto indexData = NewRef<CopyBuffer>();
     indexData->Copy<uint32_t>(indices);
 
     indexBuffer->Begin()

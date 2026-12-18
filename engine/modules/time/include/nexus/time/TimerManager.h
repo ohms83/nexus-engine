@@ -26,7 +26,7 @@ NXS_NAMESPACE
         static TimerManager& Instance();
 
         //! Get a new timer object.
-        Ref<Timer> CreateTimer(Ref<ITimeSource> timeSource = std::make_shared<StandardTimeSource>());
+        Ref<Timer> CreateTimer(Ref<ITimeSource> timeSource = NewRef<StandardTimeSource>());
         //! Remove the given timer.
         void RemoveTimer(const Ref<Timer>& timer);
 
@@ -39,7 +39,7 @@ NXS_NAMESPACE
         void ScheduleAction(
             const Timer::Action& action,
             float delay,
-            Ref<ITimeSource> timeSource = std::make_shared<StandardTimeSource>());
+            Ref<ITimeSource> timeSource = NewRef<StandardTimeSource>());
 
         void Tick();
 

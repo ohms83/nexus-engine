@@ -25,7 +25,7 @@ NXS_NAMESPACE
          * @param timeSource An optional time source for the internal timer.
          * Defaults to a standard system time source.
          */
-        explicit Delay(double seconds, Ref<ITimeSource> timeSource = std::make_shared<StandardTimeSource>());
+        explicit Delay(double seconds, Ref<ITimeSource> timeSource = NewRef<StandardTimeSource>());
 
         /**
          * @brief Destructor.

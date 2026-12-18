@@ -14,7 +14,7 @@ static Ptr<TimerManager> s_instance;
 
 TimerManager::TimerManager()
 {
-    m_globalTimer = std::make_shared<Timer>(std::make_shared<StandardTimeSource>());
+    m_globalTimer = NewRef<Timer>(NewRef<StandardTimeSource>());
     m_globalTimer->Start();
 }
 
@@ -36,7 +36,7 @@ TimerManager& TimerManager::Instance()
 
 Ref<Timer> TimerManager::CreateTimer(Ref<ITimeSource> timeSource)
 {
-    const auto timer = std::make_shared<Timer>(timeSource);
+    const auto timer = NewRef<Timer>(timeSource);
     timer->Start();
     m_timers.push_back(timer);
     return timer;
@@ -49,7 +49,7 @@ void TimerManager::RemoveTimer(const Ref<Timer>& timer)
 
 void TimerManager::ScheduleAction(const Timer::Action& action, const float delay, Ref<ITimeSource> timeSource)
 {
-    const auto timer = std::make_shared<Timer>(timeSource);
+    const auto timer = NewRef<Timer>(timeSource);
     timer->ScheduleAction(action, delay);
     m_oneShotTimers.push_back(timer);
 }

@@ -55,9 +55,9 @@ TEST(DepthPrePassTest, InitializesDepthProgramAndUsesOpaqueDepthState)
     EXPECT_NE(vertex.find("gl_Position = _Projection * _View * worldPos;"), std::string::npos);
     EXPECT_EQ(vertex.find("gl_Position.z +="), std::string::npos);
 
-    auto mesh = std::make_shared<Mesh>("mesh");
+    auto mesh = NewRef<Mesh>("mesh");
     EXPECT_FALSE(pass.IsPassFiltered(mesh));
-    auto material = std::make_shared<Material>("material", 1);
+    auto material = NewRef<Material>("material", 1);
     mesh->SetMaterial(material);
     EXPECT_TRUE(pass.IsPassFiltered(mesh));
     material->blendMode = BlendMode::Alpha;
@@ -131,7 +131,7 @@ TEST(RenderPassTest, ShadowPassCreatesShadowMapTargetDuringInit)
         Ref<RenderTarget> CreateRenderTarget(const TextureDescription&) const override
         {
             ++targetCreations;
-            target = std::make_shared<TrackingRenderTarget>();
+            target = NewRef<TrackingRenderTarget>();
             return target;
         }
 
@@ -139,7 +139,7 @@ TEST(RenderPassTest, ShadowPassCreatesShadowMapTargetDuringInit)
         mutable Ref<TrackingRenderTarget> target;
     };
 
-    auto factory = std::make_shared<TrackingFactory>();
+    auto factory = NewRef<TrackingFactory>();
     ShadowPass pass;
 
     ASSERT_TRUE(pass.Init(*factory));
@@ -178,7 +178,7 @@ TEST(RenderPassTest, BeginFiltersTargetsAndEndPropagatesOwnTarget)
     //     }
     // };
 
-    // auto rendering = std::make_shared<FakeRendering>();
+    // auto rendering = NewRef<FakeRendering>();
     // RenderSystem renderSystem(rendering);
     // TestFilteredPass pass;
     // ASSERT_TRUE(pass.Init(*rendering));
@@ -206,7 +206,7 @@ TEST(RenderPassTest, BeginClearsPreviouslyFilteredTargets)
     //     TestFilteredPass() { readTargets = { "shadowmap" }; }
     // };
 
-    // auto rendering = std::make_shared<FakeRendering>();
+    // auto rendering = NewRef<FakeRendering>();
     // RenderSystem renderSystem(rendering);
     // TestFilteredPass pass;
     // AttachmentDesc shadowMap{ .name = "shadowmap", .width = 2048, .height = 2048 };
@@ -220,7 +220,7 @@ TEST(RenderPassTest, BeginClearsPreviouslyFilteredTargets)
 
 TEST(DepthPrePassTest, PassSequenceRestoresColorMaskAndKeepsDepth)
 {
-    // auto rendering = std::make_shared<PassTestRendering>();
+    // auto rendering = NewRef<PassTestRendering>();
     // RenderSystem renderSystem(rendering);
     // DepthPrePass depth;
     // ASSERT_TRUE(depth.Init(*rendering));

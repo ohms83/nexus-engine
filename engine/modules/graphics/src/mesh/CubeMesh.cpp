@@ -96,7 +96,7 @@ Ref<Mesh> PrimitiveMesh::CreateBox(
         scaledVertices.push_back(sv);
     }
 
-    auto vertexData = std::make_shared<CopyBuffer>();
+    auto vertexData = NewRef<CopyBuffer>();
     vertexData->CopyData(
         R_CAST<uint8_t*>(scaledVertices.data()),
         sizeof(Vertex) * scaledVertices.size());
@@ -113,7 +113,7 @@ Ref<Mesh> PrimitiveMesh::CreateBox(
 
     Array<uint32_t> indices = s_indices;
 
-    auto indexData = std::make_shared<CopyBuffer>();
+    auto indexData = NewRef<CopyBuffer>();
     indexData->CopyData(
         R_CAST<uint8_t*>(indices.data()),
         sizeof(uint32_t) * indices.size());
@@ -125,7 +125,7 @@ Ref<Mesh> PrimitiveMesh::CreateBox(
         .SetDrawMode(DrawMode::Triangle)
     .Build();
 
-    Ref<Mesh> mesh = std::make_shared<Mesh>(name);
+    Ref<Mesh> mesh = NewRef<Mesh>(name);
     mesh->SetVertexBuffer(vertexBuffer);
     mesh->SetIndexBuffer(indexBuffer);
     if (material)

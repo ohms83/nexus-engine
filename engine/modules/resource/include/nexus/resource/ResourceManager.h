@@ -93,7 +93,7 @@ NXS_NAMESPACE
             std::lock_guard<std::mutex> lock(mutex); // For thread-safety
             const auto id = m_hasher.Hash32(name);
             auto& cacheMap = GetResourceMap(typeid(Type));
-            auto new_resource = std::make_shared<Type>(name, id);
+            auto new_resource = NewRef<Type>(name, id);
             cacheMap[id] = new_resource;
             return new_resource;
         }

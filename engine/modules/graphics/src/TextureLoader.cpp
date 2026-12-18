@@ -75,7 +75,7 @@ Ref<Resource> TextureLoader::Load(const std::string& path, uint32_t id, const ui
         return nullptr;
     }
 
-    const auto texture = std::make_shared<Texture>(path, id);
+    const auto texture = NewRef<Texture>(path, id);
     texture->DescribeTexture(desc);
     texture->AllocateGpuResource(pixels.get());
     return PTR_CAST<Resource>(texture);
@@ -93,7 +93,7 @@ Ref<IResourceLoader::LoadResult> TextureLoader::LoadAsync(
     const uint32_t variant,
     Callback onFinishCallback)
 {
-    const auto result = std::make_shared<LoadResult>();
+    const auto result = NewRef<LoadResult>();
     result->path = path;
     if (variant > UINT_CAST(TextureColorSpace::SRgb))
     {
@@ -111,7 +111,7 @@ Ref<IResourceLoader::LoadResult> TextureLoader::LoadAsync(
         return ProcessLoadFile(path, colorSpace);
     });
 
-    const auto waitingTask = std::make_shared<FutureWaitingTask<TextureLoadedData>>(std::move(future), [onFinishCallback, path, id, result](const TextureLoadedData& loadedData)
+    const auto waitingTask = NewRef<FutureWaitingTask<TextureLoadedData>>(std::move(future), [onFinishCallback, path, id, result](const TextureLoadedData& loadedData)
     {
         if (!loadedData.pixels)
         {
@@ -120,7 +120,7 @@ Ref<IResourceLoader::LoadResult> TextureLoader::LoadAsync(
             return;
         }
 
-        const auto texture = std::make_shared<Texture>(path, id);
+        const auto texture = NewRef<Texture>(path, id);
         texture->DescribeTexture(loadedData.desc);
         texture->AllocateGpuResource(loadedData.pixels.get());
 

@@ -75,7 +75,7 @@ bool SceneManager::ChangeScene_Internal(Ref<Scene> scene)
     m_next = scene;
 
     // Schedule the scene transitioning task at the begining of the next frame.
-    m_taskScheduler->ScheduleTask(std::make_shared<OneshotTask>([this]() {
+    m_taskScheduler->ScheduleTask(NewRef<OneshotTask>([this]() {
         PerformChange(m_next);
     }), TaskScheduler::UpdatePhase::PreUpdate);
 

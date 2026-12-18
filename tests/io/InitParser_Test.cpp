@@ -19,7 +19,7 @@ protected:
 
     void SetUp() override {
         LogDispatcher::Init();
-        LogDispatcher::Instance().AddLogger(std::make_shared<StdOutLogger>());
+        LogDispatcher::Instance().AddLogger(NewRef<StdOutLogger>());
         // Create a dummy INI file for testing
         if (std::ofstream file(testFilePath); file.is_open()) {
             file << "GlobalKey = GlobalValue\n";

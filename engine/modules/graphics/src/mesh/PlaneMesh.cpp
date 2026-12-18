@@ -35,7 +35,7 @@ Ref<Mesh> PrimitiveMesh::CreatePlane(
         {{ 0.5f * width, 0.0f,  0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(1.0f, 1.0f)},
         {{ 0.5f * width, 0.0f, -0.5f * height}, { 0.0f, 1.0f, 0.0f }, { 1.0f, 0.0f, 0.0f, -1.0f }, uvScale * glm::vec2(1.0f, 0.0f)},
     };
-    auto vertexData = std::make_shared<CopyBuffer>();
+    auto vertexData = NewRef<CopyBuffer>();
     vertexData->CopyData(
         R_CAST<uint8_t*>(vertices.data()),
         sizeof(Vertex) * vertices.size());
@@ -56,7 +56,7 @@ Ref<Mesh> PrimitiveMesh::CreatePlane(
         0, 2, 3,
     };
 
-    auto indexData = std::make_shared<CopyBuffer>();
+    auto indexData = NewRef<CopyBuffer>();
     indexData->CopyData(
         R_CAST<uint8_t*>(indices.data()),
         sizeof(uint32_t) * indices.size());
@@ -68,7 +68,7 @@ Ref<Mesh> PrimitiveMesh::CreatePlane(
         .SetDrawMode(DrawMode::Triangle)
     .Build();
 
-    auto mesh = std::make_shared<Mesh>(std::move(name));
+    auto mesh = NewRef<Mesh>(std::move(name));
     mesh->SetVertexBuffer(vertexBuffer);
     mesh->SetIndexBuffer(indexBuffer);
     mesh->SetMaterial(material);

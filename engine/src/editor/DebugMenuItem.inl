@@ -12,7 +12,7 @@ NXS_NAMESPACE
     static const MenuItemList s_debugMenuItems = {
         "Debug",
         {
-            std::make_shared<ToggleMenuItem> (
+            NewRef<ToggleMenuItem> (
                 DEBUG_DEFAULT_GROUP,
                 // Name
                 "Render mode Wireframe",
@@ -37,7 +37,7 @@ NXS_NAMESPACE
                 }
             ),
 
-            std::make_shared<ToggleMenuItem> (
+            NewRef<ToggleMenuItem> (
                 DEBUG_DEFAULT_GROUP,
                 // Name
                 "Disable Backface Culling",

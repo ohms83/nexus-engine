@@ -26,7 +26,7 @@ NXS_NAMESPACE
 
         static Ref<Model> CreateFromMesh(std::string name, Ref<Mesh> mesh)
         {
-            auto model = std::make_shared<Model>(std::move(name), 0);
+            auto model = NewRef<Model>(std::move(name), 0);
             model->AddMesh(mesh);
             model->ComputeBounds();
             return model;

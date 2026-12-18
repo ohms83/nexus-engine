@@ -164,7 +164,7 @@ protected:
             engine.GetResourceManager()
         );
 
-        m_scene = std::make_shared<nxs::Scene>("Main Scene");
+        m_scene = nxs::NewRef<nxs::Scene>("Main Scene");
 
         InitScene();
         InitLights();
@@ -214,7 +214,7 @@ private:
         }
 
         auto taskScheduler = nxs::Engine::Instance().GetTaskScheduler();
-        taskScheduler->ScheduleTask(std::make_shared<nxs::RepeatTask>(-1, [this]() -> bool
+        taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [this]() -> bool
         {
             for (const auto & loadedModel : m_loadedModels)
             {
@@ -236,7 +236,7 @@ private:
         const auto assetPath = GetAssetPath(modelPaths[index]);
         auto result = m_modelLoader->LoadAsync(assetPath, index, *taskScheduler, [this](nxs::Ref<nxs::Resource> model) {});
 
-        taskScheduler->ScheduleTask(std::make_shared<nxs::RepeatTask>(-1, [result]() -> bool
+        taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [result]() -> bool
         {
             if (result->status.load() == nxs::IResourceLoader::LoadResult::Status::Ready)
             {

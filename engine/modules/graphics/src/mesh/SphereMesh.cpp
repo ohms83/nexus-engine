@@ -81,7 +81,7 @@ Ref<Mesh> PrimitiveMesh::CreateSphere(
         }
     }
 
-    auto vertexData = std::make_shared<CopyBuffer>();
+    auto vertexData = NewRef<CopyBuffer>();
     vertexData->CopyData(
         R_CAST<uint8_t*>(vertices.data()),
         sizeof(Vertex) * vertices.size());
@@ -95,7 +95,7 @@ Ref<Mesh> PrimitiveMesh::CreateSphere(
         .AddAttribute(VertexAttribute {VertexAttribute::Type::TexCoord0, DataType::Float, 2})
     .Build();
 
-    auto indexData = std::make_shared<CopyBuffer>();
+    auto indexData = NewRef<CopyBuffer>();
     indexData->CopyData(
         R_CAST<uint8_t*>(indices.data()),
         sizeof(uint32_t) * indices.size());
@@ -107,7 +107,7 @@ Ref<Mesh> PrimitiveMesh::CreateSphere(
         .SetDrawMode(DrawMode::Triangle)
     .Build();
 
-    Ref<Mesh> mesh = std::make_shared<Mesh>(name);
+    Ref<Mesh> mesh = NewRef<Mesh>(name);
     mesh->SetVertexBuffer(vertexBuffer);
     mesh->SetIndexBuffer(indexBuffer);
     if (material)

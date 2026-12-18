@@ -47,7 +47,7 @@ namespace
 
                 auto* data = R_CAST<uint8_t*>(m_vertices.data());
                 uint64_t bufferSize = sizeof(Vertex) * m_vertices.capacity();
-                const auto buffer = std::make_shared<BorrowBuffer>(data, bufferSize);
+                const auto buffer = NewRef<BorrowBuffer>(data, bufferSize);
                 m_vertexBuffer = m_gpuResourceFactory.CreateVertexBuffer();
                 m_vertexBuffer->Begin()
                     .SetVertices(buffer)
@@ -67,7 +67,7 @@ namespace
 
                 auto* data = R_CAST<uint8_t*>(m_indices.data());
                 const uint64_t bufferSize = sizeof(uint32_t) * m_indices.capacity();
-                const auto buffer = std::make_shared<BorrowBuffer>(data, bufferSize);
+                const auto buffer = NewRef<BorrowBuffer>(data, bufferSize);
                 m_indexBuffer = m_gpuResourceFactory.CreateIndexBuffer();
                 m_indexBuffer->Begin()
                     .SetIndices(buffer, FrontFace::ClockWise)
@@ -237,25 +237,25 @@ void Gizmos::Init(const RenderSystem& renderSystem)
 {
     auto& gpuResourceFactory = *GetGpuResourceFactory();
 
-    s_overlayShader = std::make_shared<Shader>("_OverlayShader", 0);
+    s_overlayShader = NewRef<Shader>("_OverlayShader", 0);
     const auto succeed = s_overlayShader->CompileFromSource(
         s_vertexShaderSource,
         s_fragmentShaderSource,
         "");
     NXS_ASSERT(succeed);
 
-    s_overlayMaterial = std::make_shared<Material>("_OverlayMaterial", 0);
+    s_overlayMaterial = NewRef<Material>("_OverlayMaterial", 0);
     s_overlayMaterial->SetShader(s_overlayShader);
     s_overlayMaterial->blendMode = BlendMode::None;
     s_overlayMaterial->depthFunction = DepthFunction::Always;
     s_overlayMaterial->depthTest = false;
     s_overlayMaterial->depthWrite = false;
 
-    s_vertexDataList.emplace(POINT, std::make_shared<VertexData>(100, gpuResourceFactory, DrawMode::Point));
-    s_vertexDataList.emplace(LINE, std::make_shared<VertexData>(100, gpuResourceFactory, DrawMode::Line));
-    s_vertexDataList.emplace(BOX, std::make_shared<VertexData>(200, gpuResourceFactory, DrawMode::Line));
+    s_vertexDataList.emplace(POINT, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Point));
+    s_vertexDataList.emplace(LINE, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Line));
+    s_vertexDataList.emplace(BOX, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::Line));
     // TODO: Use DrawMode::LineStrip
-    s_vertexDataList.emplace(SPHERE, std::make_shared<VertexData>(200, gpuResourceFactory, DrawMode::Line));
+    s_vertexDataList.emplace(SPHERE, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::Line));
 }
 
 void Gizmos::Destroy()

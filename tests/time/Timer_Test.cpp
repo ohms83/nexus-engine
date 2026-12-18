@@ -16,7 +16,7 @@ protected:
 
     // SetUp is called before each test
     void SetUp() override {
-        time_source_ = std::make_shared<FakeTimeSource>();
+        time_source_ = nxs::NewRef<FakeTimeSource>();
         timer_ = std::make_unique<nxs::Timer>(time_source_);
     }
 

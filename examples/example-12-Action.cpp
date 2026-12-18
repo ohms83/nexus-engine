@@ -126,8 +126,8 @@ protected:
         InitScene();
         InitLights();
 
-        m_sceneGraphWidget = std::make_shared<nxs::SceneGraphWidget>(*sceneManager);
-        m_propertyWindow = std::make_shared<nxs::PropertyWindow>(*sceneManager);
+        m_sceneGraphWidget = nxs::NewRef<nxs::SceneGraphWidget>(*sceneManager);
+        m_propertyWindow = nxs::NewRef<nxs::PropertyWindow>(*sceneManager);
 
         const nxs::KeyInputMap modelRotationInput = {
             {
@@ -150,7 +150,7 @@ protected:
 
             auto taskScheduler = nxs::Engine::Instance().GetTaskScheduler();
             taskScheduler->StopTask(m_actionID);
-            m_actionID = taskScheduler->ScheduleTask(NewRef<nxs::MoveTo>(
+            m_actionID = taskScheduler->ScheduleTask(nxs::NewRef<nxs::MoveTo>(
                 m_modelNode,
                 m_moveDest,
                 m_moveTime,
@@ -187,7 +187,7 @@ private:
 
         m_modelNode = m_scene->EmplaceChild<nxs::SceneNode>("Model");
 
-        m_groundMaterial = std::make_shared<nxs::Material>("Ground Material", 0);
+        m_groundMaterial = nxs::NewRef<nxs::Material>("Ground Material", 0);
         m_groundMaterial->castShadow = false;
         m_groundMaterial->CreateDefaultShader(*nxs::Engine::Instance().GetResourceManager());
 

@@ -10,7 +10,7 @@ DEFINE_LOG(ShaderLoader);
 
 Ref<Resource> ShaderLoader::Load(const std::string &path, uint32_t id)
 {
-    const auto shader = std::make_shared<Shader>(path, id);
+    const auto shader = NewRef<Shader>(path, id);
     std::string veretxShaderSource, fragmentShaderSource, geomtryShaderSource;
     
     if (!m_shaderGenerator.GenerateShaderSource(path,
@@ -27,5 +27,5 @@ Ref<Resource> ShaderLoader::Load(const std::string &path, uint32_t id)
 }
 Ref<IResourceLoader::LoadResult> ShaderLoader::LoadAsync(const std::string& path, uint32_t id, TaskScheduler& scheduler, Callback onFinishCallback)
 {
-    return std::make_shared<IResourceLoader::LoadResult>();
+    return NewRef<IResourceLoader::LoadResult>();
 }

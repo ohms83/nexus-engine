@@ -87,7 +87,7 @@ public:
     NODISCARD uint32_t GetHeight() const override { return 0; }
     NODISCARD Ref<TextureProxy> GetDepthTextureProxy() const override
     {
-        return std::make_shared<FakeTexture>();
+        return NewRef<FakeTexture>();
     }
 };
 
@@ -97,14 +97,14 @@ public:
     FakeGpuResourceFactory() {}
     ~FakeGpuResourceFactory() override {}
 
-    Ref<GpuProgram> CreateGpuProgram() const override { return std::make_shared<FakeGpuProgram>(); }
-    Ref<TextureProxy> CreateTextureProxy(const TextureDescription&) const override { return std::make_shared<FakeTexture>(); }
+    Ref<GpuProgram> CreateGpuProgram() const override { return NewRef<FakeGpuProgram>(); }
+    Ref<TextureProxy> CreateTextureProxy(const TextureDescription&) const override { return NewRef<FakeTexture>(); }
     Ref<TextureProxy> CreateCubeTexture(int32_t, int32_t) const override { return nullptr; }
-    Ref<IndexBuffer> CreateIndexBuffer() const override { return std::make_shared<FakeIndexBuffer>(); }
-    Ref<VertexBuffer> CreateVertexBuffer() const override { return std::make_shared<FakdeVertexBuffer>(); }
+    Ref<IndexBuffer> CreateIndexBuffer() const override { return NewRef<FakeIndexBuffer>(); }
+    Ref<VertexBuffer> CreateVertexBuffer() const override { return NewRef<FakdeVertexBuffer>(); }
     Ref<RenderTarget> CreateRenderTarget(const TextureDescription&) const override
     {
-        return std::make_shared<FakeRenderTarget>();
+        return NewRef<FakeRenderTarget>();
     }
 };
 
@@ -127,7 +127,7 @@ private:
 class BadFactory : public FakeGpuResourceFactory
 {
 public:
-    Ref<GpuProgram> CreateGpuProgram() const override { return std::make_shared<BadGpuProgram>(); }
+    Ref<GpuProgram> CreateGpuProgram() const override { return NewRef<BadGpuProgram>(); }
 };
 
 class FakeRenderer final : public SceneRenderer

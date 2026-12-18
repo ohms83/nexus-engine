@@ -52,7 +52,7 @@ protected:
         auto& renderSystem = GetRenderSystem();
         renderSystem.GetRenderInterface()->SetClearColor(0x202020ff);
 
-        m_scene = std::make_shared<nxs::Scene>("Offscreen Scene");
+        m_scene = nxs::NewRef<nxs::Scene>("Offscreen Scene");
         m_scene->Ambient() = {0.25f, 0.25f, 0.25f};
 
         auto camera = m_scene->EmplaceChild<nxs::Camera>("Offscreen Camera");
@@ -68,7 +68,7 @@ protected:
         camera->SetRenderTarget(m_offscreenTarget);
         camera->Properties().profile.clearColor = nxs::Color3F::Black;
 
-        auto material = std::make_shared<nxs::Material>("Offscreen Cube", 0);
+        auto material = nxs::NewRef<nxs::Material>("Offscreen Cube", 0);
         material->diffuse = {0.25f, 0.65f, 1.0f};
         material->depthTest = true;
         material->depthWrite = true;
@@ -88,7 +88,7 @@ protected:
         light->Properties().color = {1.f, 1.f, 1.f};
         light->Direction() = {0.5f, -1.f, 0.25f};
 
-        m_scene->SetRenderer(std::make_unique<nxs::ForwardSceneRenderer>(renderSystem));
+        m_scene->SetRenderer(nxs::NewPtr<nxs::ForwardSceneRenderer>(renderSystem));
         return true;
     }
 

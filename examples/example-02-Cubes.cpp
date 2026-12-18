@@ -153,7 +153,7 @@ protected:
         const auto gpuResourceFactory = nxs::GetGpuResourceFactory();
         renderSystem.GetRenderInterface()->SetClearColor(0x303030ff);
 
-        const auto vertexData = std::make_shared<nxs::BorrowBuffer>(cubeVertices);
+        const auto vertexData = NewRef<nxs::BorrowBuffer>(cubeVertices);
         m_vertexBuffer = gpuResourceFactory->CreateVertexBuffer();
         m_vertexBuffer->Begin()
             .SetVertices(vertexData)
@@ -162,7 +162,7 @@ protected:
             .AddAttribute(nxs::VertexAttribute {nxs::VertexAttribute::Type::Color0, nxs::DataType::Float, 3})
         .Build();
 
-        const auto indexData = std::make_shared<nxs::BorrowBuffer>(cubeIndices);
+        const auto indexData = NewRef<nxs::BorrowBuffer>(cubeIndices);
         m_indexBuffer = gpuResourceFactory->CreateIndexBuffer();
         m_indexBuffer->Begin()
             .SetIndices(indexData, nxs::FrontFace::ClockWise)

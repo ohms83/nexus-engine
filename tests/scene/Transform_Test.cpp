@@ -31,9 +31,9 @@ namespace
 
 TEST(TransformComponentTest, ReflectionAndDeserializationInvalidateCachedTransforms)
 {
-    auto registry = std::make_shared<entt::registry>();
-    auto parent = std::make_shared<nxs::SceneNode>(registry);
-    auto child = std::make_shared<nxs::SceneNode>(registry);
+    auto registry = nxs::NewRef<entt::registry>();
+    auto parent = nxs::NewRef<nxs::SceneNode>(registry);
+    auto child = nxs::NewRef<nxs::SceneNode>(registry);
     parent->AddChild(child);
     EXPECT_EQ(child->GetGlobalPosition(), glm::vec3(0.0f));
 
@@ -68,7 +68,7 @@ TEST(TransformComponentTest, DefaultsAreNeutralAndValid)
 
 TEST(TransformComponentTest, SceneNodeOrientationRoundTripsThroughSerialization)
 {
-    nxs::SceneNode node(std::make_shared<entt::registry>());
+    nxs::SceneNode node(nxs::NewRef<entt::registry>());
     const glm::quat rotation = glm::quat(glm::radians(glm::vec3(20.0f, 35.0f, -10.0f)));
     node.SetPosition({1.0f, 2.0f, 3.0f});
     node.SetScale({4.0f, 5.0f, 6.0f});
@@ -119,7 +119,7 @@ TEST(SceneNode3DTest, ForwardVector) {
         const glm::vec3 randTarget = glm::ballRand(100.f);
         constexpr glm::vec3 up {0, 1, 0};
 
-        nxs::SceneNode node(std::make_shared<entt::registry>());
+        nxs::SceneNode node(nxs::NewRef<entt::registry>());
         node.SetPosition(randPos);
         node.LookAt(randTarget, up);
 
@@ -144,7 +144,7 @@ TEST(SceneNode3DTest, RightVector) {
         const glm::vec3 randTarget = glm::ballRand(100.f);
         constexpr glm::vec3 up {0, 1, 0};
         
-        nxs::SceneNode node(std::make_shared<entt::registry>());
+        nxs::SceneNode node(nxs::NewRef<entt::registry>());
         node.SetPosition(randPos);
         node.LookAt(randTarget, up);
 
@@ -170,7 +170,7 @@ TEST(SceneNode3DTest, UpVector) {
         const glm::vec3 randTarget = glm::ballRand(100.f);
         constexpr glm::vec3 up {0, 1, 0};
         
-        nxs::SceneNode node(std::make_shared<entt::registry>());
+        nxs::SceneNode node(nxs::NewRef<entt::registry>());
         node.SetPosition(randPos);
         node.LookAt(randTarget, up);
 

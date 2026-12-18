@@ -17,7 +17,7 @@ protected:
     
     void SetUp() override
     {
-        registry = std::make_shared<entt::registry>();
+        registry = NewRef<entt::registry>();
     }
 };
 

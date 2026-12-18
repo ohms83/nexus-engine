@@ -154,7 +154,7 @@ Ref<Resource> ModelLoader::Load(const std::string &path, uint32_t id)
 
     // Store the directory path of the model file for texture loading
     const auto directory = std::filesystem::path(path).parent_path();
-    auto model = std::make_shared<Model>(path, id);
+    auto model = NewRef<Model>(path, id);
 
     // Process Assimp's root node recursively
     ProcessNode(model, scene->mRootNode, scene, directory);
@@ -169,7 +169,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
     LOG_DEBUG(LogModelLoader, std::format("Beging loading model: {}", path));
     const auto directory = std::filesystem::path(path).parent_path();
 
-    const auto result = std::make_shared<LoadResult>();
+    const auto result = NewRef<LoadResult>();
     result->path = path;
     result->status.store(LoadResult::Status::Loading);
 
@@ -185,7 +185,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
         LOG_DEBUG(LogModelLoader, std::format("Parsing resource file: {}...", path));
         Assimp::Importer importer;
         detail::ReadModelScene(importer, path);
-        auto scene = std::make_shared<aiScene>();
+        auto scene = NewRef<aiScene>();
         scene.reset(importer.GetOrphanedScene());
 
         if (!scene)
@@ -197,7 +197,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
 
         return scene;
     });
-    const auto waitingTask = std::make_shared<FutureWaitingTask<Ref<aiScene>>>(std::move(future), [this, onFinishCallback, path, directory, id, result, &scheduler](Ref<aiScene> scene)
+    const auto waitingTask = NewRef<FutureWaitingTask<Ref<aiScene>>>(std::move(future), [this, onFinishCallback, path, directory, id, result, &scheduler](Ref<aiScene> scene)
     {
         if (!scene)
         {
@@ -206,7 +206,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
             return;
         }
         // Store the directory path of the model file for texture loading
-        const auto model = std::make_shared<Model>(path, id);
+        const auto model = NewRef<Model>(path, id);
 
         // Kick off texture preloads on the scheduler thread and wait for them using scheduler tasks
         LOG_DEBUG(LogModelLoader, std::format("Loading textures..."));
@@ -224,7 +224,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
 
         // Create a shared check task that re-schedules itself until all textures are ready
         std::shared_ptr<RepeatTask> textureCheckingTask;
-        textureCheckingTask = std::make_shared<RepeatTask>(-1, [preloaded, model, scene, directory, result, onFinishCallback, &scheduler, this]() mutable
+        textureCheckingTask = NewRef<RepeatTask>(-1, [preloaded, model, scene, directory, result, onFinishCallback, &scheduler, this]() mutable
         {
             bool allReady = true;
             for (const auto& lr : preloaded)
@@ -280,7 +280,7 @@ void ModelLoader::ProcessNode(const Ref<Model>& model, const aiNode* node, const
 
 void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const aiScene* scene, const std::filesystem::path& directory) const
 {
-    const auto newMesh = std::make_shared<Mesh>(mesh->mName.C_Str());
+    const auto newMesh = NewRef<Mesh>(mesh->mName.C_Str());
     Array<Vertex> vertices;
     Array<uint32_t> indices;
     Ref<VertexBuffer> vertexBuffer;
@@ -329,7 +329,7 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
         vertices.emplace_back(vertex);
     }
 
-    auto vertexData = std::make_shared<CopyBuffer>();
+    auto vertexData = NewRef<CopyBuffer>();
     vertexData->Copy<Vertex>(vertices);
 
     vertexBuffer->Begin()
@@ -353,7 +353,7 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
         }
     }
 
-    auto indexData = std::make_shared<CopyBuffer>();
+    auto indexData = NewRef<CopyBuffer>();
     indexData->Copy<uint32_t>(indices);
 
     indexBuffer->Begin()

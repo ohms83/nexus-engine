@@ -109,7 +109,7 @@ Ref<IResourceLoader::LoadResult> ResourceManager::GetResourceAsync(
     auto& resourceCache = GetResourceMap(std::type_index(type));
     if (auto cached_resource = resourceCache.find(id); cached_resource != resourceCache.end())
     {
-        const auto result = std::make_shared<IResourceLoader::LoadResult>();
+        const auto result = NewRef<IResourceLoader::LoadResult>();
         result->path = path;
         result->resource = cached_resource->second;
         result->status.store(IResourceLoader::LoadResult::Status::Ready);
@@ -149,7 +149,7 @@ Ref<IResourceLoader::LoadResult> ResourceManager::GetResourceAsync(
     }
 
     // Periodically checking for resource loading status.
-    scheduler.ScheduleTask(std::make_shared<OneshotTask>([result, &mutex = m_mutexMap[type], &loadingResources = m_loadingResources]()
+    scheduler.ScheduleTask(NewRef<OneshotTask>([result, &mutex = m_mutexMap[type], &loadingResources = m_loadingResources]()
     {
         const auto status = result->status.load();
         if (status == IResourceLoader::LoadResult::Status::Ready ||

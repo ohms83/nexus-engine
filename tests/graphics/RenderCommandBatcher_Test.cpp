@@ -11,8 +11,8 @@ TEST(RenderCommandBatcher, BatchesAdjacentSameDraw)
     a.indexBuffer = nullptr; b.indexBuffer = nullptr; c.indexBuffer = nullptr;
 
 
-    auto matA = std::make_shared<Material>("mA", 1u);
-    a.material = matA; b.material = matA; c.material = std::make_shared<Material>("mC", 2u);
+    auto matA = NewRef<Material>("mA", 1u);
+    a.material = matA; b.material = matA; c.material = NewRef<Material>("mC", 2u);
 
     glm::mat4 m1(1.0f), m2(1.0f), m3(1.0f);
     a.modelMatrix = m1;

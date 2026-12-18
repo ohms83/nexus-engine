@@ -91,14 +91,14 @@ bool SceneRenderer::Init(const IGpuResourceFactory* factory, RenderSystem& rs)
 
     m_screenVertexBuffer = factory->CreateVertexBuffer();
     m_screenVertexBuffer->Begin()
-        .SetVertices(std::make_shared<BorrowBuffer>(fullscreenVertices))
+        .SetVertices(NewRef<BorrowBuffer>(fullscreenVertices))
         .SetUsage(BufferUsage::StaticDraw)
         .AddAttribute(VertexAttribute::VertexPosition2D)
         .Build();
 
     m_screenIndexBuffer = factory->CreateIndexBuffer();
     m_screenIndexBuffer->Begin()
-        .SetIndices(std::make_shared<BorrowBuffer>(fullscreenIndices),
+        .SetIndices(NewRef<BorrowBuffer>(fullscreenIndices),
             FrontFace::CounterClockWise)
         .SetUsage(BufferUsage::StaticDraw)
         .SetDrawMode(DrawMode::Triangle)

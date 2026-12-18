@@ -106,8 +106,8 @@ bool Application::Init(const ApplicationConfig& info)
     LogDispatcher::Init();
     auto& logger = LogDispatcher::Instance();
     logger.AddLoggers({
-        std::make_shared<FileLogger>("debug.log"),
-        std::make_shared<StdOutLogger>()
+        NewRef<FileLogger>("debug.log"),
+        NewRef<StdOutLogger>()
     });
 
     //Initialize SDL
@@ -490,7 +490,7 @@ void Application::DestroyImGui()
 void Application::ScheduleLogFlushTask()
 {
     const double intervalSeconds = 1.0; // Flush logs every 1 second
-    const auto task = std::make_shared<IntervalTask>(intervalSeconds, [&] {
+    const auto task = NewRef<IntervalTask>(intervalSeconds, [&] {
         LogDispatcher::Instance().Flush();
         return true;
     });

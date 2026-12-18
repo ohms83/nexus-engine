@@ -33,7 +33,7 @@ namespace
     {
     public:
         Ref<GpuProgram> CreateGpuProgram() const override { return program; }
-        Ref<MaterialTestProgram> program = std::make_shared<MaterialTestProgram>();
+        Ref<MaterialTestProgram> program = NewRef<MaterialTestProgram>();
     };
 
     class VariantResource final : public Resource
@@ -58,7 +58,7 @@ namespace
 
         Ref<Resource> Load(const std::string& path, const uint32_t id, const uint32_t variant) override
         {
-            return std::make_shared<VariantResource>(path, id, variant);
+            return NewRef<VariantResource>(path, id, variant);
         }
 
         Ref<LoadResult> LoadAsync(
@@ -103,10 +103,10 @@ TEST_F(MaterialTest, SerializeDeserialize)
     m.blendMode = BlendMode::Alpha;
     m.depthFunction = DepthFunction::Equal;
 
-    Ref<Texture> tex = std::make_shared<Texture>("assets/tex.png", 10);
+    Ref<Texture> tex = NewRef<Texture>("assets/tex.png", 10);
     m.AddTexture(tex, TextureType::Diffuse);
 
-    Ref<Shader> s = std::make_shared<Shader>("shaders/myshader", 11);
+    Ref<Shader> s = NewRef<Shader>("shaders/myshader", 11);
     // set shader to serialize a path
     m.SetShader(s);
 
@@ -156,7 +156,7 @@ TEST_F(MaterialTest, LegacyMaterialDefaultsToCastingAndReceivingShadows)
 TEST_F(MaterialTest, UseUploadsReceiveShadowsFlag)
 {
     MaterialTestFactory factory;
-    auto shader = std::make_shared<Shader>("shader", 1);
+    auto shader = NewRef<Shader>("shader", 1);
     ASSERT_TRUE(shader->CompileFromSource(factory, "void main() {}", "void main() {}", ""));
     Material material("material", 2);
     material.SetShader(shader);
@@ -187,7 +187,7 @@ TEST_F(MaterialTest, MetallicRoughnessPropertiesSerialize)
 TEST_F(MaterialTest, MetallicOrRoughnessTextureEnablesPbr)
 {
     Material material("pbr", 1);
-    auto texture = std::make_shared<Texture>("assets/metalness.png", 10);
+    auto texture = NewRef<Texture>("assets/metalness.png", 10);
 
     ASSERT_GE(material.AddTexture(texture, TextureType::Metalness), 0);
 

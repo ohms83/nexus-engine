@@ -25,7 +25,7 @@
     IMPLEMENT_REFLECTION(Type, BaseType); \
     static void Register() { \
         SceneNode::s_factoryFunctions[#Type] = [](Ref<entt::registry> registry) { \
-            return std::make_shared<Type>(registry, "New " #Type); \
+            return NewRef<Type>(registry, "New " #Type); \
         }; \
     }
 
@@ -102,7 +102,7 @@ NXS_NAMESPACE
         requires std::derived_from<T, SceneNode>
         MAYBE_UNUSED Ref<T> EmplaceChild(Args&&... args)
         {
-            auto node = std::make_shared<T>(GetRegistry(), std::forward<Args>(args)...);
+            auto node = NewRef<T>(GetRegistry(), std::forward<Args>(args)...);
             AddChild(node);
             return PTR_CAST<T>(node);
         }

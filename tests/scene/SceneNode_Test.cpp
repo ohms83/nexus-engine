@@ -10,7 +10,7 @@ protected:
     Ref<Scene> scene;
 
     void SetUp() override {
-        scene = std::make_shared<Scene>("Test Scene");
+        scene = NewRef<Scene>("Test Scene");
     }
 
     void TearDown() override {
@@ -110,9 +110,9 @@ TEST_F(SceneNodeTest, DanglingReferences)
     const auto name1 = "Node 1";
     const auto name2 = "Node 2";
 
-    auto registry = std::make_shared<entt::registry>();
-    auto node1 = std::make_shared<SceneNode>(registry, name1);
-    auto node2 = std::make_shared<SceneNode>(registry, name2);
+    auto registry = NewRef<entt::registry>();
+    auto node1 = NewRef<SceneNode>(registry, name1);
+    auto node2 = NewRef<SceneNode>(registry, name2);
     
     EXPECT_NE(node1, node2);
     EXPECT_NE(node1->GetName(), node2->GetName());
@@ -136,9 +136,9 @@ TEST_F(SceneNodeTest, SetName)
 TEST_F(SceneNodeTest, SortingScriptsByPriority)
 {
     auto node = scene->EmplaceChild<SceneNode>("Script Node");
-    auto probe0 = std::make_shared<SceneNodeScriptProbe>();
-    auto probe1 = std::make_shared<SceneNodeScriptProbe>();
-    auto probe2 = std::make_shared<SceneNodeScriptProbe>();
+    auto probe0 = NewRef<SceneNodeScriptProbe>();
+    auto probe1 = NewRef<SceneNodeScriptProbe>();
+    auto probe2 = NewRef<SceneNodeScriptProbe>();
     probe0->SetPriority(0);
     probe1->SetPriority(2);
     probe2->SetPriority(1);
@@ -153,8 +153,8 @@ TEST_F(SceneNodeTest, SortingScriptsByPriority)
 TEST_F(SceneNodeTest, FindScriptOfTypeByName)
 {
     auto node = scene->EmplaceChild<SceneNode>("Script Node");
-    auto probe = std::make_shared<SceneNodeScriptProbe>();
-    auto other = std::make_shared<OtherSceneNodeScriptProbe>();
+    auto probe = NewRef<SceneNodeScriptProbe>();
+    auto other = NewRef<OtherSceneNodeScriptProbe>();
     node->AddScript(probe);
     node->AddScript(other);
 
@@ -166,13 +166,13 @@ TEST_F(SceneNodeTest, FindScriptOfTypeByName)
 TEST_F(SceneNodeTest, FindScriptOfTypeByTemplateType)
 {
     auto node = scene->EmplaceChild<SceneNode>("Script Node");
-    auto probe = std::make_shared<SceneNodeScriptProbe>();
+    auto probe = NewRef<SceneNodeScriptProbe>();
     node->AddScript(probe);
 
     EXPECT_EQ(node->FindScriptOfType<SceneNodeScriptProbe>(), probe);
 
     node->RemoveScript(probe);
-    auto other = std::make_shared<OtherSceneNodeScriptProbe>();
+    auto other = NewRef<OtherSceneNodeScriptProbe>();
     node->AddScript(other);
 
     EXPECT_EQ(node->FindScriptOfType<SceneNodeScriptProbe>(), other);
@@ -270,9 +270,9 @@ TEST_F(SceneNodeTest, ParentChildRelationship)
 
 TEST_F(SceneNodeTest, ParentReferenceDoesNotKeepParentAlive)
 {
-    auto registry = std::make_shared<entt::registry>();
-    auto parent = std::make_shared<SceneNode>(registry, "Parent");
-    auto child = std::make_shared<SceneNode>(registry, "Child");
+    auto registry = NewRef<entt::registry>();
+    auto parent = NewRef<SceneNode>(registry, "Parent");
+    auto child = NewRef<SceneNode>(registry, "Child");
     std::weak_ptr<SceneNode> weakParent = parent;
     parent->AddChild(child);
 
@@ -544,9 +544,9 @@ TEST_F(SceneNodeTest, CachedGlobalTransformsTrackRepeatedAncestorChanges)
 
 TEST_F(SceneNodeTest, GlobalTransformCacheIsInvalidatedByAncestorChanges)
 {
-    auto registry = std::make_shared<entt::registry>();
-    auto parent = std::make_shared<TransformCacheProbe>(registry, "Parent");
-    auto child = std::make_shared<TransformCacheProbe>(registry, "Child");
+    auto registry = NewRef<entt::registry>();
+    auto parent = NewRef<TransformCacheProbe>(registry, "Parent");
+    auto child = NewRef<TransformCacheProbe>(registry, "Child");
     parent->AddChild(child);
 
     EXPECT_TRUE(child->IsGlobalTransformDirty());
@@ -566,9 +566,9 @@ TEST_F(SceneNodeTest, GlobalTransformCacheIsInvalidatedByAncestorChanges)
 
 TEST_F(SceneNodeTest, CachedGlobalTransformUpdatesWhenParentIsDestroyed)
 {
-    auto registry = std::make_shared<entt::registry>();
-    auto parent = std::make_shared<SceneNode>(registry, "Parent");
-    auto child = std::make_shared<SceneNode>(registry, "Child");
+    auto registry = NewRef<entt::registry>();
+    auto parent = NewRef<SceneNode>(registry, "Parent");
+    auto child = NewRef<SceneNode>(registry, "Child");
     parent->SetPosition({10.0f, 0.0f, 0.0f});
     child->SetPosition({2.0f, 0.0f, 0.0f});
     parent->AddChild(child);
@@ -591,10 +591,10 @@ TEST_F(SceneNodeTest, DirectComponentChangesInvalidateDescendants)
 
 TEST_F(SceneNodeTest, ComponentUpdatesSurviveOtherNodesBeingDestroyed)
 {
-    auto registry = std::make_shared<entt::registry>();
-    auto first = std::make_shared<SceneNode>(registry);
-    auto parent = std::make_shared<SceneNode>(registry);
-    auto child = std::make_shared<SceneNode>(registry);
+    auto registry = NewRef<entt::registry>();
+    auto first = NewRef<SceneNode>(registry);
+    auto parent = NewRef<SceneNode>(registry);
+    auto child = NewRef<SceneNode>(registry);
     parent->AddChild(child);
     child->SetPosition({2.0f, 0.0f, 0.0f});
     EXPECT_FLOAT_EQ(child->GetGlobalPosition().x, 2.0f);

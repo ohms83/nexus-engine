@@ -153,7 +153,7 @@ void NexusEditor::InitModel()
     const auto assetPath = GetAssetPath("meshes/sponza-new/sponza.obj");
 #if LOAD_ASYNC
     auto loadResult = resourceManager->GetResourceAsync(typeid(nxs::Model), assetPath, *taskScheduler);
-    auto waitingTask = std::make_shared<nxs::RepeatTask>(-1, [this, loadResult]() {
+    auto waitingTask = nxs::NewRef<nxs::RepeatTask>(-1, [this, loadResult]() {
         const auto status = loadResult->status.load();
         if (status == nxs::IResourceLoader::LoadResult::Status::Ready)
         {
@@ -219,14 +219,14 @@ bool NexusEditor::Init_Internal()
 
     m_camera = nxs::editor::CameraUtils::InitCamera(*scene);
 
-    m_sceneGraphWidget = std::make_shared<nxs::SceneGraphWidget>(*sceneManager);
-    m_propertyWindow = std::make_shared<nxs::PropertyWindow>(*sceneManager);
+    m_sceneGraphWidget = nxs::NewRef<nxs::SceneGraphWidget>(*sceneManager);
+    m_propertyWindow = nxs::NewRef<nxs::PropertyWindow>(*sceneManager);
 
     const auto windowMenuName = "Window";
     auto& menu = m_editor->GetMenu();
 
     menu.AddMenuItem(windowMenuName,
-        std::make_shared<nxs::WidgetMenuItem> (
+        nxs::NewRef<nxs::WidgetMenuItem> (
             0,
             "Scene Graph",
             "",
@@ -236,7 +236,7 @@ bool NexusEditor::Init_Internal()
         )
     );
     menu.AddMenuItem(windowMenuName,
-        std::make_shared<nxs::WidgetMenuItem> (
+        nxs::NewRef<nxs::WidgetMenuItem> (
             0,
             "Property Window",
             "",

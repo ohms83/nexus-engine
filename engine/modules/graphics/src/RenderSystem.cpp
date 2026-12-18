@@ -18,7 +18,7 @@ RenderSystem::RenderSystem(Ref<RenderingInterface> rhi, const IGpuResourceFactor
     : m_config(rhi->GetConfig())
     , m_rhi(rhi)
     , m_gpuFactory(factory)
-    , m_timer(std::make_shared<HighResTimeSource>())
+    , m_timer(NewRef<HighResTimeSource>())
 {
     m_timer.Start();
 }
