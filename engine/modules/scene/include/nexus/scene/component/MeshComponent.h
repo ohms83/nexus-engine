@@ -57,6 +57,7 @@ NXS_NAMESPACE
         bool visible = true;
         bool showBoundingBox = false;
         bool showBoundingSphere = false;
+        bool showTransformGizmo = false;
 
     private:
         Ref<Mesh> m_mesh;

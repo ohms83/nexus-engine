@@ -16,7 +16,7 @@ NXS_NAMESPACE
     class Gizmos
     {
     public:
-        static void Init(const  RenderSystem& renderSystem);
+        static void Init(const  RenderSystem& renderSystem, float lineSize = 4);
         static void Destroy();
         //! Clear gizmos data from the last frame.
         static void Clear();
@@ -52,5 +52,8 @@ NXS_NAMESPACE
             const Color3F& yzLatColor = Color3F::Green,
             //! Longtitude-line's color
             const Color3F& longColor = Color3F::Yellow);
+        //! Draw the transformed X, Y, and Z basis vectors in red, green, and blue.
+        //! Their lengths and directions include the transform's scale and shear.
+        static void DrawTransformGizmo(const glm::mat4x3& globalTransform);
     };
 }

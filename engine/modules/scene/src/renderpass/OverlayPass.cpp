@@ -33,6 +33,10 @@ void OverlayPass::AppendCommands(
             const auto& sphere = mesh->GetSphere();
             Gizmos::DrawOutlineSphere(sphere.center, sphere.radius, modelMtx);
         }
+        if (meshComp->showTransformGizmo)
+        {
+            Gizmos::DrawTransformGizmo(node->GetGlobalAffineTransform());
+        }
     }
 
     Gizmos::CreateRenderCommands(outCommands, renderSystem);

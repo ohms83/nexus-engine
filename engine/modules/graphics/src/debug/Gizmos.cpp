@@ -8,6 +8,7 @@
 #include "nexus/graphics/GpuResourceFactory.h"
 #include "nexus/math/Math.h"
 #include "nexus/memory/BorrowBuffer.h"
+#include "nexus/console/ConsoleCommand.h"
 
 #include "tracy/Tracy.hpp"
 
@@ -22,12 +23,15 @@ namespace
         glm::vec3 pos;
         glm::vec3 color;
         float size = 1;
+        glm::vec3 otherPos;
+        float side = 0;
+        float endpoint = 0;
     };
 
     class VertexData
     {
     public:
-        VertexData(size_t maxSize, IGpuResourceFactory& gpuResourceFactory, const DrawMode drawMode)
+        VertexData(size_t maxSize, const IGpuResourceFactory& gpuResourceFactory, const DrawMode drawMode)
             : m_drawMode(drawMode)
             , m_gpuResourceFactory(gpuResourceFactory)
             , m_newMaxVertex(maxSize)
@@ -55,6 +59,9 @@ namespace
                     .AddAttribute(VertexAttribute::VertexPosition3D)
                     .AddAttribute(VertexAttribute::VertexColor0)
                     .AddAttribute({VertexAttribute::Type::Color1, DataType::Float, 1})
+                    .AddAttribute({VertexAttribute::Type::TexCoord0, DataType::Float, 3, 4})
+                    .AddAttribute({VertexAttribute::Type::TexCoord1, DataType::Float, 1, 5})
+                    .AddAttribute({VertexAttribute::Type::TexCoord2, DataType::Float, 1, 6})
                 .Build();
             }
 
@@ -70,16 +77,54 @@ namespace
                 const auto buffer = NewRef<BorrowBuffer>(data, bufferSize);
                 m_indexBuffer = m_gpuResourceFactory.CreateIndexBuffer();
                 m_indexBuffer->Begin()
-                    .SetIndices(buffer, FrontFace::ClockWise)
+                    .SetIndices(buffer, FrontFace::CounterClockWise)
                     .SetUsage(BufferUsage::DynamicDraw)
                     .SetDrawMode(m_drawMode)
                 .Build();
             }
         }
 
-        void AddVertex(const glm::vec3& pos, const glm::vec3& color, float size)
+        void AddLine(
+            const glm::vec3& start,
+            const glm::vec3& end,
+            const glm::vec3& color,
+            float width)
         {
-            m_vertices.emplace_back(pos, color, size);
+            const auto startIndex = NumVertex();
+            AddVertex(start, color, width, end, 1, 0);
+            AddVertex(start, color, width, end, -1, 0);
+            AddVertex(start, color, width, end, 1, 1);
+            AddVertex(start, color, width, end, -1, 1);
+
+            if (startIndex == 0)
+            {
+                for (uint32_t index = 0; index < 4; ++index)
+                {
+                    AddIndex(CAST<uint32_t>(startIndex) + index);
+                }
+            }
+            else
+            {
+                // Degenerate triangles join each quad into the existing triangle strip.
+                AddIndex(CAST<uint32_t>(startIndex - 1));
+                AddIndex(CAST<uint32_t>(startIndex));
+                AddIndex(CAST<uint32_t>(startIndex));
+                for (uint32_t index = 1; index < 4; ++index)
+                {
+                    AddIndex(CAST<uint32_t>(startIndex) + index);
+                }
+            }
+        }
+
+        void AddVertex(
+            const glm::vec3& pos,
+            const glm::vec3& color,
+            float size,
+            const glm::vec3& otherPos = glm::vec3(0),
+            float side = 0,
+            float endpoint = 0)
+        {
+            m_vertices.emplace_back(pos, color, size, otherPos, side, endpoint);
 
             if (m_vertices.capacity() > m_maxVertex)
             {
@@ -165,7 +210,7 @@ namespace
 
     private:
         DrawMode m_drawMode;
-        IGpuResourceFactory& m_gpuResourceFactory;
+        const IGpuResourceFactory& m_gpuResourceFactory;
         Array<Vertex> m_vertices;
         Array<uint32_t> m_indices;
         Ref<VertexBuffer>   m_vertexBuffer;
@@ -184,6 +229,9 @@ namespace
     std::map<int, Ref<VertexData>> s_vertexDataList;
     Ref<Shader> s_overlayShader;
     Ref<Material> s_overlayMaterial;
+
+    // Console variables
+    Ptr<ConsoleVariable> s_lineSize;
 }
 
 // Shader sources
@@ -192,16 +240,39 @@ static auto s_vertexShaderSource = R"(
 layout (location = 0) in vec3 aPos;
 layout (location = 2) in vec3 aColor;
 layout (location = 3) in float aSize;
+layout (location = 4) in vec3 aOtherPos;
+layout (location = 5) in float aSide;
+layout (location = 6) in float aEndpoint;
 
 uniform mat4 _Model;
 uniform mat4 _View;
 uniform mat4 _Projection;
+uniform vec2 _ViewportSize;
 
 out vec3 Color;
 
 void main()
 {
-    gl_Position = _Projection * _View * vec4(aPos, 1.0);
+    vec4 startClip = _Projection * _View * vec4(aPos, 1.0);
+    if (aSide == 0.0)
+    {
+        gl_Position = startClip;
+    }
+    else
+    {
+        vec4 endClip = _Projection * _View * vec4(aOtherPos, 1.0);
+        vec2 viewportSize = max(_ViewportSize, vec2(1.0));
+        vec2 startNdc = startClip.xy / max(abs(startClip.w), 0.000001) * sign(startClip.w);
+        vec2 endNdc = endClip.xy / max(abs(endClip.w), 0.000001) * sign(endClip.w);
+        vec2 lineDirection = (endNdc - startNdc) * viewportSize;
+        float lineLength = length(lineDirection);
+        vec2 normal = lineLength > 0.000001
+            ? vec2(-lineDirection.y, lineDirection.x) / lineLength
+            : vec2(0.0, 1.0);
+
+        gl_Position = aEndpoint < 0.5 ? startClip : endClip;
+        gl_Position.xy += normal * aSide * aSize / viewportSize * gl_Position.w;
+    }
     gl_PointSize = aSize;
     Color = aColor;
 }
@@ -233,12 +304,13 @@ void main()
 }
 )";
 
-void Gizmos::Init(const RenderSystem& renderSystem)
+void Gizmos::Init(const RenderSystem& renderSystem, float lineSize)
 {
-    auto& gpuResourceFactory = *GetGpuResourceFactory();
+    const auto& gpuResourceFactory = renderSystem.GetGpuResourceFactory();
 
     s_overlayShader = NewRef<Shader>("_OverlayShader", 0);
     const auto succeed = s_overlayShader->CompileFromSource(
+        gpuResourceFactory,
         s_vertexShaderSource,
         s_fragmentShaderSource,
         "");
@@ -252,10 +324,15 @@ void Gizmos::Init(const RenderSystem& renderSystem)
     s_overlayMaterial->depthWrite = false;
 
     s_vertexDataList.emplace(POINT, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Point));
-    s_vertexDataList.emplace(LINE, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Line));
-    s_vertexDataList.emplace(BOX, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::Line));
-    // TODO: Use DrawMode::LineStrip
-    s_vertexDataList.emplace(SPHERE, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::Line));
+    s_vertexDataList.emplace(LINE, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::TriangleStrip));
+    s_vertexDataList.emplace(BOX, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
+    s_vertexDataList.emplace(SPHERE, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
+
+    s_lineSize = NewPtr<ConsoleVariable>(
+        "gizmo.linesize",
+        std::format("{}", lineSize),
+        "Configure how thick the gizmos line should be in pixel"
+    );
 }
 
 void Gizmos::Destroy()
@@ -263,6 +340,7 @@ void Gizmos::Destroy()
     s_overlayShader.reset();
     s_overlayMaterial.reset();
     s_vertexDataList.clear();
+    s_lineSize.reset();
 }
 
 void Gizmos::Clear()
@@ -322,10 +400,7 @@ void Gizmos::DrawLine(
     const Color3F& color)
 {
     auto lineVertex = s_vertexDataList[LINE];
-    lineVertex->AddVertex(start, color, 0);
-    lineVertex->AddVertex(end, color, 0 );
-    lineVertex->AddIndex(lineVertex->NumIndex());
-    lineVertex->AddIndex(lineVertex->NumIndex());
+    lineVertex->AddLine(start, end, color, s_lineSize->GetFloat());
 }
 
 void Gizmos::DrawLocalAxes(
@@ -381,17 +456,19 @@ void Gizmos::DrawOutlineBox(
     };
 
     auto boxVertex = s_vertexDataList[BOX];
-    const auto startIndex = boxVertex->NumVertex();
-
-    for (auto& vertex : boxVertices)
+    std::array<glm::vec3, 8> transformedVertices;
+    for (size_t i = 0; i < boxVertices.size(); ++i)
     {
-        auto pos = transform * glm::vec4(center + (vertex * extent), 1);
-        boxVertex->AddVertex(pos, color, 0);
+        transformedVertices[i] = transform * glm::vec4(center + (boxVertices[i] * extent), 1);
     }
 
-    for (const auto index : boxIndices)
+    for (size_t i = 0; i < boxIndices.size(); i += 2)
     {
-        boxVertex->AddIndex(startIndex + index);
+        boxVertex->AddLine(
+            transformedVertices[boxIndices[i]],
+            transformedVertices[boxIndices[i + 1]],
+            color,
+            s_lineSize->GetFloat());
     }
 }
 
@@ -411,59 +488,31 @@ void Gizmos::DrawOutlineSphere(
     }
 
     auto sphereVertex = s_vertexDataList[SPHERE];
-    const float thetha = 2 * Math::PI / FLOAT_CAST(numSegments);
-    // Create longtitude lines
+    const float theta = 2 * Math::PI / FLOAT_CAST(numSegments);
+    const auto addCircle = [&](const auto& pointAt, const Color3F& color)
     {
-        const auto startIndex = sphereVertex->NumVertex();
-        for (int i = 0; i < numSegments; ++i)
+        for (uint32_t i = 0; i < numSegments; ++i)
         {
-            const float rad = thetha * FLOAT_CAST(i);
-            const float x = radius * cos(rad);
-            const float y = 0;
-            const float z = radius * sin(rad);
-            const auto pos = transform * glm::vec4(position + glm::vec3(x, y, z), 1);
-            sphereVertex->AddVertex(pos, longColor, 0);
-
-            const auto i0 = startIndex + i;
-            const auto i1 = (i + 1) >= numSegments ? startIndex : i0 + 1;
-            sphereVertex->AddIndex(i0);
-            sphereVertex->AddIndex(i1);
+            const float startAngle = theta * FLOAT_CAST(i);
+            const float endAngle = theta * FLOAT_CAST((i + 1) % numSegments);
+            const auto start = glm::vec3(transform * glm::vec4(position + pointAt(startAngle), 1));
+            const auto end = glm::vec3(transform * glm::vec4(position + pointAt(endAngle), 1));
+            sphereVertex->AddLine(start, end, color, s_lineSize->GetFloat());
         }
-    }
-    // Create x-y latitude lines
+    };
+
+    addCircle([radius](float angle) { return glm::vec3(radius * cos(angle), 0, radius * sin(angle)); }, longColor);
+    addCircle([radius](float angle) { return glm::vec3(radius * cos(angle), radius * sin(angle), 0); }, xyLatColor);
+    addCircle([radius](float angle) { return glm::vec3(0, radius * sin(angle), radius * cos(angle)); }, yzLatColor);
+
+}
+
+void Gizmos::DrawTransformGizmo(const glm::mat4x3& globalTransform)
+{
+    const auto& origin = globalTransform[3];
+    const std::array<Color3F, 3> axisColors = {Color3F::Red, Color3F::Green, Color3F::Blue};
+    for (int i = 0; i < 3; ++i)
     {
-        const auto startIndex = sphereVertex->NumVertex();
-        for (int i = 0; i < numSegments; ++i)
-        {
-            const float rad = thetha * FLOAT_CAST(i);
-            const float x = radius * cos(rad);
-            const float y = radius * sin(rad);
-            const float z = 0;
-            const auto pos = transform * glm::vec4(position + glm::vec3(x, y, z), 1);
-            sphereVertex->AddVertex(pos, xyLatColor, 0);
-
-            const auto i0 = startIndex + i;
-            const auto i1 = (i + 1) >= numSegments ? startIndex : i0 + 1;
-            sphereVertex->AddIndex(i0);
-            sphereVertex->AddIndex(i1);
-        }
-    }
-    // Create y-z latitude lines
-    {
-        const auto startIndex = sphereVertex->NumVertex();
-        for (int i = 0; i < numSegments; ++i)
-        {
-            const float rad = thetha * FLOAT_CAST(i);
-            const float x = 0;
-            const float y = radius * sin(rad);
-            const float z = radius * cos(rad);
-            const auto pos = transform * glm::vec4(position + glm::vec3(x, y, z), 1);
-            sphereVertex->AddVertex(pos, yzLatColor, 0);
-
-            const auto i0 = startIndex + i;
-            const auto i1 = (i + 1) >= numSegments ? startIndex : i0 + 1;
-            sphereVertex->AddIndex(i0);
-            sphereVertex->AddIndex(i1);
-        }
+        DrawLine(origin, (origin + globalTransform[i]) * 20.f, axisColors[i]);
     }
 }

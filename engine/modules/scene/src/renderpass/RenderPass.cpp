@@ -228,6 +228,13 @@ void RenderPass::Render(RenderSystem& rs, const ViewContext& viewCtx, const Scen
                 }
 
                 SetCameraUniforms(*gpuProgram, viewCtx.position, viewCtx.viewMatrix, viewCtx.projectionMatrix);
+                if (gpuProgram->FindUniform("_ViewportSize") >= 0)
+                {
+                    const auto& viewportSize = rs.GetRenderInterface()->GetViewport().size;
+                    gpuProgram->SetUniformVector(
+                        "_ViewportSize",
+                        glm::vec2(viewportSize.x, viewportSize.y));
+                }
                 SetAmbientLightParams(*gpuProgram, *scene.GetRegistry());
                 const Identifier shadowLightId = sceneCtx.shadowMaps.empty()
                     ? Identifier{}

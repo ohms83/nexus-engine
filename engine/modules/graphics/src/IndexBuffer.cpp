@@ -78,8 +78,23 @@ uint32_t IndexBuffer::NumPolygons() const
     case DrawMode::LineStrip:
         return numIndices - 1;
     case DrawMode::TriangleFan:
-    case DrawMode::TriangleStrip:
         return numIndices - 2;
+    case DrawMode::TriangleStrip:
+    {
+        const auto* indices = GetData();
+        uint32_t numTriangles = 0;
+        for (uint32_t i = 2; i < numIndices; ++i)
+        {
+            const auto a = indices[i - 2];
+            const auto b = indices[i - 1];
+            const auto c = indices[i];
+            if (a != b && b != c && c != a)
+            {
+                ++numTriangles;
+            }
+        }
+        return numTriangles;
+    }
     case DrawMode::Quad:
         return numIndices / 4;
     default:
