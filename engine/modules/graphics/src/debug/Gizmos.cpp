@@ -9,6 +9,7 @@
 #include "nexus/math/Math.h"
 #include "nexus/memory/BorrowBuffer.h"
 #include "nexus/console/ConsoleCommand.h"
+#include "nexus/console/ConsoleCommand.h"
 
 #include "tracy/Tracy.hpp"
 
@@ -340,7 +341,6 @@ void Gizmos::Destroy()
     s_overlayShader.reset();
     s_overlayMaterial.reset();
     s_vertexDataList.clear();
-    s_lineSize.reset();
 }
 
 void Gizmos::Clear()

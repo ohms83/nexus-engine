@@ -11,6 +11,7 @@
 #include "nexus/debug/LogDispatcher.h"
 #include "nexus/debug/Logger.h"
 #include "nexus/console/ConsoleCommand.h"
+#include "nexus/core/StringUtil.h"
 
 USING_NAMESPACE_NXS;
 
@@ -26,22 +27,18 @@ ConsoleWidget::ConsoleWidget()
 
     // Register built-in commands
     m_commands.emplace_back(NewPtr<ConsoleCommand>("help", [this](const Array<std::string>& args) {
-        AddMessage("Available commands:");
-        for (const auto command : GetAvailableCommands()) {
-            AddMessage("- " + command);
-        }
-    }, "List all available commands."));
-    m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
-        if (args.size() > 0) {
-            for (const auto& arg : args) {
-                const auto& cvar = Console::GetCVar(arg);
-            }
-        }
-    }, "Print the value of the specified variables."));
+        ShowHelp(args);
+    }, "Display commands descriptions and usages."));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("listcvar", [this](const Array<std::string>& args) {
+        ListVariables();
+    }, "List all available console variables."));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("listcmd", [this](const Array<std::string>& args) {
+        ListCommands();
+    }, "List all available console commands."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
         m_messages.clear();
     }, "Clear the console"));
-    m_commands.emplace_back(NewPtr<ConsoleCommand>("dumpvar", [&](Array<std::string> args) {
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
         if (args.size() < 1) {
             LOG_ERROR(LogConsole, "Argument list can't be empty!");
             return;
@@ -141,6 +138,49 @@ void ConsoleWidget::Log(LogLevel level, const std::string& message)
     AddMessage(message);
 }
 
+void ConsoleWidget::ShowHelp(const Array<std::string>& commands)
+{
+    if (commands.empty())
+    {
+        ListCommands();
+        AddMessage("");
+        ListVariables();
+        return;
+    }
+
+    const auto& registry = Console::GetEntryDescriptions(commands);
+    for (const auto& cmdName : commands)
+    {
+        const auto lowerName = StrUtil::ToLower(cmdName);
+        auto itr = std::ranges::find_if(registry, [lowerName](const Console::Description& desc) {
+            return lowerName == desc.name;
+        });
+        if (itr == registry.end()) continue;
+
+        AddMessage(std::format("{}: {}", cmdName, itr->shortDesc));
+    }
+}
+
+void ConsoleWidget::ListCommands()
+{
+    // Display all available commands.
+    AddMessage("Available commands:");
+    for (const auto command : Console::GetAllCommands()) {
+        const auto& cmd = command.get();
+        AddMessage(std::format("  {}: {}", cmd.GetName(), cmd.GetShortDescription()));
+    }
+}
+
+void ConsoleWidget::ListVariables()
+{
+    // Display all available commands.
+    AddMessage("Available variables:");
+    for (const auto var : Console::GetAllCVars()) {
+        const auto& v = var.get();
+        AddMessage(std::format("  {}: {}", v.GetName(), v.GetShortDescription()));
+    }
+}
+
 Array<std::string> ConsoleWidget::ParseCommand(const std::string& input)
 {
     Array<std::string> tokens;
@@ -193,7 +233,7 @@ Array<std::string> ConsoleWidget::GetAvailableCommands() const
     for (const auto command : Console::GetAllCommands())
     {
         const auto& cmd = command.get();
-        std::string message = std::format("{} {}", cmd.GetName(), cmd.GeShortDescription());
+        std::string message = std::format("{} {}", cmd.GetName(), cmd.GetShortDescription());
         commands.emplace_back(message);
     }
     return commands;
