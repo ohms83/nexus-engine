@@ -14,7 +14,7 @@
 
 USING_NAMESPACE_NXS;
 
-static ConsoleVarriable s_testVar(
+static ConsoleVariable s_testVar(
     "test", "Hello World!", "Test variable"
 );
 
@@ -31,15 +31,13 @@ ConsoleWidget::ConsoleWidget()
             AddMessage("- " + command);
         }
     }, "List all available commands."));
-    m_commands.emplace_back(NewPtr<ConsoleCommand>("echo", [&](Array<std::string> args) {
-        if (args.size() > 1) {
-            std::string message;
-            for (size_t i = 1; i < args.size(); ++i) {
-                message += args[i] + (i < args.size() - 1 ? " " : "");
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
+        if (args.size() > 0) {
+            for (const auto& arg : args) {
+                const auto& cvar = Console::GetCVar(arg);
             }
-            AddMessage(message);
         }
-    }, "Print text to the console."));
+    }, "Print the value of the specified variables."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
         m_messages.clear();
     }, "Clear the console"));
