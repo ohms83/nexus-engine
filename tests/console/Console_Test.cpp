@@ -27,6 +27,38 @@ TEST(ConsoleTest, GetCVarReturnsInvalidForRegisteredCommand)
     EXPECT_EQ(Console::invalid, Console::GetCVar("hello"));
 }
 
+TEST(ConsoleTest, GetAllCommandsReturnsOnlyCommands)
+{
+    auto command = NewPtr<ConsoleCommand>("test_command", [](const Array<std::string>&) {});
+    auto cvar = NewPtr<ConsoleVariable>("test_command_variable", "value");
+
+    bool foundCommand = false;
+    bool foundVariable = false;
+    for (const auto& entry : Console::GetAllCommands()) {
+        if (entry.get().GetName() == "test_command") foundCommand = true;
+        if (entry.get().GetName() == "test_command_variable") foundVariable = true;
+    }
+
+    EXPECT_TRUE(foundCommand);
+    EXPECT_FALSE(foundVariable);
+}
+
+TEST(ConsoleTest, GetAllCVarReturnsOnlyVaiables)
+{
+    auto cvar = NewPtr<ConsoleVariable>("test_variable", "value");
+    auto command = NewPtr<ConsoleCommand>("test_variable_command", [](const Array<std::string>&) {});
+
+    bool foundVariable = false;
+    bool foundCommand = false;
+    for (const auto& entry : Console::GetAllCVars()) {
+        if (entry.get().GetName() == "test_variable") foundVariable = true;
+        if (entry.get().GetName() == "test_variable_command") foundCommand = true;
+    }
+
+    EXPECT_TRUE(foundVariable);
+    EXPECT_FALSE(foundCommand);
+}
+
 TEST(ConsoleTest, GetUnregisteredCVarReturnsInvalid)
 {
     ASSERT_EQ(Console::invalid, Console::GetCVar("hello"));
