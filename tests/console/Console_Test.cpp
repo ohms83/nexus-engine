@@ -6,8 +6,8 @@ USING_NAMESPACE_NXS;
 
 TEST(ConsoleTest, GetCVarReturnsCorrectVariables)
 {
-    auto cvar1 = NewPtr<ConsoleVarriable>("hello", "world");
-    auto cvar2 = NewPtr<ConsoleVarriable>("world", "hello");
+    auto cvar1 = NewPtr<ConsoleVariable>("hello", "world");
+    auto cvar2 = NewPtr<ConsoleVariable>("world", "hello");
     ASSERT_EQ(cvar1->GetName(), Console::GetCVar("hello").GetName());
     ASSERT_EQ(cvar1->GetValue(), Console::GetCVar("hello").GetValue());
     ASSERT_EQ(cvar2->GetName(), Console::GetCVar("world").GetName());
@@ -16,7 +16,7 @@ TEST(ConsoleTest, GetCVarReturnsCorrectVariables)
 
 TEST(ConsoleTest, GetCVarLookupIsCaseInsensitive)
 {
-    auto cvar = NewPtr<ConsoleVarriable>("SomeVariable", "initial");
+    auto cvar = NewPtr<ConsoleVariable>("SomeVariable", "initial");
 
     EXPECT_EQ(cvar.get(), &Console::GetCVar("SOMEVARIABLE"));
 }
@@ -24,21 +24,17 @@ TEST(ConsoleTest, GetCVarLookupIsCaseInsensitive)
 TEST(ConsoleTest, GetCVarReturnsInvalidForRegisteredCommand)
 {
     auto command = NewPtr<ConsoleCommand>("hello", [](const Array<std::string>&) {});
-
-    auto& cvar = Console::GetCVar("hello");
-    EXPECT_EQ("", cvar.GetName());
-    EXPECT_EQ("INVALID", cvar.GetValue());
+    EXPECT_EQ(Console::invalid, Console::GetCVar("hello"));
 }
 
 TEST(ConsoleTest, GetUnregisteredCVarReturnsInvalid)
 {
-    ASSERT_EQ("", Console::GetCVar("hello").GetName());
-    ASSERT_EQ("INVALID", Console::GetCVar("hello").GetValue());
+    ASSERT_EQ(Console::invalid, Console::GetCVar("hello"));
 }
 
 TEST(ConsoleTest, InvalidCVarIsNotExposedAsACommand)
 {
-    EXPECT_EQ("INVALID", Console::GetCVar("missing").GetValue());
+    EXPECT_EQ(Console::invalid, Console::GetCVar("missing"));
     EXPECT_FALSE(Console::Execute(""));
 
     for (const auto& command : Console::GetAllCommands()) {
@@ -46,21 +42,27 @@ TEST(ConsoleTest, InvalidCVarIsNotExposedAsACommand)
     }
 }
 
+TEST(ConsoleTest, InvalidCVarIsUnassignable)
+{
+    auto& cvar = Console::GetCVar("missing");
+    EXPECT_EQ(Console::invalid, Console::GetCVar("missing"));
+    EXPECT_DEATH({cvar.SetArgs("hello!!");}, "");
+}
+
 TEST(ConsoleTest, UnregisteredCVarAfterObjectDestroyed)
 {
-    auto cvar1 = NewPtr<ConsoleVarriable>("hello", "world");
+    auto cvar1 = NewPtr<ConsoleVariable>("hello", "world");
     ASSERT_EQ("hello", Console::GetCVar("hello").GetName());
     ASSERT_EQ("world", Console::GetCVar("hello").GetValue());
     cvar1.reset();
 
-    ASSERT_EQ("", Console::GetCVar("hello").GetName());
-    ASSERT_EQ("INVALID", Console::GetCVar("hello").GetValue());
+    ASSERT_EQ(Console::invalid, Console::GetCVar("hello"));
 }
 
 TEST(ConsoleTest, AssertOnDuplicated)
 {
     // Neither variable or command can share the same name.
-    auto cvar1 = NewPtr<ConsoleVarriable>("hello", "world");
+    auto cvar1 = NewPtr<ConsoleVariable>("hello", "world");
     EXPECT_DEATH({
         NewPtr<ConsoleCommand>("hello", [](const Array<std::string>&) {});
     }, "");
@@ -134,7 +136,7 @@ TEST(ConsoleTest, ExecuteCorrectlyPassArguments)
 
 TEST(ConsoleTest, CVarSetArgsAndTypedConversions)
 {
-    auto cvar = NewPtr<ConsoleVarriable>("settings", "default");
+    auto cvar = NewPtr<ConsoleVariable>("settings", "default");
 
     cvar->SetArgs("42");
     EXPECT_EQ(42, cvar->GetInt());
@@ -151,7 +153,7 @@ TEST(ConsoleTest, CVarSetArgsAndTypedConversions)
 
 TEST(ConsoleTest, InvalidCVarConversionsReturnSafeDefaults)
 {
-    auto cvar = NewPtr<ConsoleVarriable>("invalid", "not-a-number");
+    auto cvar = NewPtr<ConsoleVariable>("invalid", "not-a-number");
 
     EXPECT_EQ(0, cvar->GetInt());
     EXPECT_FALSE(cvar->GetBool());
@@ -160,7 +162,7 @@ TEST(ConsoleTest, InvalidCVarConversionsReturnSafeDefaults)
 
 TEST(ConsoleTest, EmptyCVarArgumentsLeaveValueUnchanged)
 {
-    auto cvar = NewPtr<ConsoleVarriable>("settings", "initial");
+    auto cvar = NewPtr<ConsoleVariable>("settings", "initial");
 
     cvar->SetArgs(Array<std::string> {});
 

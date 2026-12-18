@@ -9,6 +9,7 @@ namespace nxs
     namespace Console
     {
         static Dict<std::string_view, ConsoleCommand*> s_commands;
+        NXS_API_EXPORT InvalidConsoleVariable invalid;
 
         bool Execute(std::string_view functionName)
         {
@@ -32,19 +33,18 @@ namespace nxs
             return true;
         }
 
-        ConsoleVarriable& GetCVar(std::string_view name)
+        ConsoleVariable& GetCVar(std::string_view name)
         {
-            static ConsoleVarriable empty("", "INVALID");
             const auto lower = StrUtil::ToLower(name);
 
             if (!lower.empty() && s_commands.contains(lower)) {
-                if (auto* cvar = D_CAST<ConsoleVarriable*>(s_commands.at(lower))) {
+                if (auto* cvar = D_CAST<ConsoleVariable*>(s_commands.at(lower))) {
                     return *cvar;
                 }
             }
 
             LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", name));
-            return empty;
+            return CAST<ConsoleVariable&>(invalid);
         }
         
         Array<std::reference_wrapper<const ConsoleCommand>> GetAllCommands()
@@ -89,7 +89,7 @@ ConsoleCommand::~ConsoleCommand()
     LOG_WARNING(LogConsole, CVAR_ERROR_MSG(type)); \
     return defaultValue;
 
-ConsoleVarriable::ConsoleVarriable(
+ConsoleVariable::ConsoleVariable(
     const std::string& name,
     const std::string& defaultValue,
     const std::string& shortDesc,
@@ -101,31 +101,58 @@ ConsoleVarriable::ConsoleVarriable(
 {
 }
 
-void ConsoleVarriable::SetArgs(const Array<std::string>& args)
+#define CVAR_LOG_VALUE_CHANGED(newVar) \
+    if (newVar.empty()) { \
+        LOG_WARNING(LogConsole, std::format("Empty arguments. Var={}", GetName())); \
+        return; \
+    } \
+    LOG_INFO(LogConsole, std::format("Variable changed. {}: {}=>{}", GetName(), m_args, newVar)); \
+
+void ConsoleVariable::SetArgs(const Array<std::string>& args)
 {
-    if (args.empty()) {
-        LOG_WARNING(LogConsole, std::format("Empty arguments. Var={}", GetName()));
-        return;
-    }
-    m_args = StrUtil::Join(args, " ");
+    const auto newVar = StrUtil::Join(args, " ");
+    CVAR_LOG_VALUE_CHANGED(newVar);
+    m_args = newVar;
 }
 
-void ConsoleVarriable::SetArgs(const std::string& args)
+void ConsoleVariable::SetArgs(const std::string& args)
 {
+    CVAR_LOG_VALUE_CHANGED(args);
     m_args = args;
 }
 
-int32_t ConsoleVarriable::GetInt() const
+int32_t ConsoleVariable::GetInt() const
 {
     CVAR_PARSE(int32_t, StrUtil::ParseNumer<int32_t>, 0);
 }
 
-bool ConsoleVarriable::GetBool() const
+bool ConsoleVariable::GetBool() const
 {
     CVAR_PARSE(bool, StrUtil::ParseBool, false);
 }
 
-float ConsoleVarriable::GetFloat() const
+float ConsoleVariable::GetFloat() const
 {
     CVAR_PARSE(float, StrUtil::ParseNumer<float>, 0);
+}
+
+bool ConsoleVariable::operator == (const ConsoleVariable& rhs) const
+{
+    return rhs.GetName() == GetName();
+}
+
+InvalidConsoleVariable::InvalidConsoleVariable() noexcept
+    : ConsoleVariable("", "INVALID")
+{
+
+}
+
+void InvalidConsoleVariable::SetArgs(const Array<std::string>& args)
+{
+    NXS_ASSERT_MSG(false, "Assigning values to the invalid variable is not allowed!!");
+}
+
+void InvalidConsoleVariable::SetArgs(const std::string& args)
+{
+    NXS_ASSERT_MSG(false, "Assigning values to the invalid variable is not allowed!!");
 }

@@ -9,6 +9,7 @@
 #include "nexus/math/Math.h"
 #include "nexus/memory/BorrowBuffer.h"
 #include "nexus/console/ConsoleCommand.h"
+#include "nexus/console/ConsoleCommand.h"
 
 #include "tracy/Tracy.hpp"
 
@@ -231,7 +232,7 @@ namespace
     Ref<Material> s_overlayMaterial;
 
     // Console variables
-    Ptr<ConsoleVarriable> s_lineSize;
+    Ptr<ConsoleVariable> s_lineSize;
 }
 
 // Shader sources
@@ -328,7 +329,7 @@ void Gizmos::Init(const RenderSystem& renderSystem, float lineSize)
     s_vertexDataList.emplace(BOX, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
     s_vertexDataList.emplace(SPHERE, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
 
-    s_lineSize = NewPtr<ConsoleVarriable>(
+    s_lineSize = NewPtr<ConsoleVariable>(
         "gizmo.linesize",
         std::format("{}", lineSize),
         "Configure how thick the gizmos line should be in pixel"
@@ -340,7 +341,6 @@ void Gizmos::Destroy()
     s_overlayShader.reset();
     s_overlayMaterial.reset();
     s_vertexDataList.clear();
-    s_lineSize.reset();
 }
 
 void Gizmos::Clear()
