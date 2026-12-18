@@ -25,9 +25,14 @@ NXS_NAMESPACE
             return m_name == rhs.GetName();
         }
 
+        bool operator < (const ConsoleEntry& rhs) const
+        {
+            return m_name < rhs.GetName();
+        }
+
         std::string_view GetName() const { return m_name; }
-        std::string_view GeShortDescription() const { return m_shortDesc; }
-        std::string_view GeDescription() const { return m_description; }
+        std::string_view GetShortDescription() const { return m_shortDesc; }
+        std::string_view GetDescription() const { return m_description; }
 
     private:
         std::string m_name;
@@ -80,6 +85,12 @@ NXS_NAMESPACE
         std::string m_args;
     };
 
+    class NXS_API InvalidConsoleCommand final : public ConsoleCommand
+    {
+    public:
+        InvalidConsoleCommand() noexcept;
+    };
+
     class NXS_API InvalidConsoleVariable final : public ConsoleVariable
     {
     public:
@@ -94,11 +105,30 @@ NXS_NAMESPACE
         NXS_API bool Execute(std::string_view functionName);
         NXS_API bool Execute(std::string_view functionName, std::string_view paramStr);
         NXS_API bool Execute(std::string_view functionName, const Array<std::string>& params);
-        NXS_API ConsoleVariable& GetCVar(std::string_view varName);
+        NXS_API ConsoleCommand& GetCommand(std::string_view name);
+        NXS_API ConsoleVariable& GetCVar(std::string_view name);
         NXS_API Array<std::reference_wrapper<const ConsoleCommand>> GetAllCommands();
         NXS_API Array<std::reference_wrapper<const ConsoleVariable>> GetAllCVars();
 
-        //! Invalid command returning from GetCVar in case of error;
-        NXS_API extern InvalidConsoleVariable invalid;
+        struct Description
+        {
+            std::string_view name;
+            std::string_view shortDesc;
+            std::string_view longDesc;
+
+            bool operator == (const Description& rhs) const
+            {
+                return name == rhs.name;
+            }
+
+            bool operator < (const Description& rhs) const
+            {
+                return name < rhs.name;
+            }
+        };
+        NXS_API Array<Description> GetEntryDescriptions(const Array<std::string>& commands);
+
+        NXS_API extern InvalidConsoleCommand invalidCmd;
+        NXS_API extern InvalidConsoleVariable invalidCVar;
     }
 }

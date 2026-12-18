@@ -36,6 +36,10 @@ NXS_NAMESPACE
         void Log(LogLevel level, const std::string& message) override;
         void Flush() override {}
 
+        void ShowHelp(const Array<std::string>& commands);
+        void ListCommands();
+        void ListVariables();
+
     protected:
         void Draw_Internal(RenderSystem& renderSystem) override;
 
