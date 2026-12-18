@@ -166,7 +166,7 @@ bool Application::Init(const ApplicationConfig& info)
         m_editor = std::make_unique<Editor>(*this);
     }
 
-    Gizmos::Init(*m_renderSystem);
+    Gizmos::Init(*m_renderSystem, 3);
     TimerManager::Init();
 
     InitImGui();

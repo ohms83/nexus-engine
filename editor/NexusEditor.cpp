@@ -365,6 +365,7 @@ void NexusEditor::ReleaseSelectedNode()
         {
             meshComp->showBoundingSphere = false;
             meshComp->showBoundingBox = false;
+            meshComp->showTransformGizmo = false;
         }
     }
 
@@ -383,6 +384,7 @@ void NexusEditor::HighlightSelectedNode(nxs::Identifier id)
 
     meshComp->showBoundingSphere = true;
     meshComp->showBoundingBox = true;
+    meshComp->showTransformGizmo = true;
 
     m_selectedNode = id;
     LOG_DEBUG(LogNexusEditor, std::format("Picking {}", node->GetName()));
