@@ -71,6 +71,7 @@ namespace
         bool SetUniformInt(const std::string& name, int32_t value) override
         {
             ints[name] = value;
+            ++intCalls[name];
             return true;
         }
         bool SetUniformFloat(const std::string& name, float value) override
@@ -101,6 +102,7 @@ namespace
         }
 
         std::unordered_map<std::string, int32_t> ints;
+        std::unordered_map<std::string, int> intCalls;
         std::unordered_map<std::string, glm::mat4> matrices;
         std::unordered_map<std::string, int32_t> textureUnits;
         std::unordered_map<std::string, int> texture2DCalls;
@@ -114,9 +116,11 @@ namespace
         Ref<GpuProgram> CreateGpuProgram() const override
         {
             program = NewRef<ShadowTestProgram>();
+            if (!pointProgram) pointProgram = program;
             return program;
         }
         mutable Ref<ShadowTestProgram> program;
+        mutable Ref<ShadowTestProgram> pointProgram;
     };
 
     class ShadowTestRendering final : public FakeRendering
@@ -135,6 +139,7 @@ namespace
             {
                 drawStates.emplace_back(buffer.get(), program->ints["_HasDiffuseMap"],
                     program->ints["_HasOpacityMap"]);
+                drawModels.push_back(program->matrices["_Model"]);
             }
         }
         Ref<ShadowTestProgram> program;
@@ -143,6 +148,7 @@ namespace
         Array<float> clearDepths;
         Array<int> drawsAtClear;
         Array<std::tuple<const IndexBuffer*, int32_t, int32_t>> drawStates;
+        Array<glm::mat4> drawModels;
     };
 
     class LightParamsTestPass final : public RenderPass
@@ -615,6 +621,86 @@ TEST(SceneRendererShadowTest, ClearsEachDirectionalMapAndTracksAlphaTexturesPerD
         EXPECT_EQ(hasDiffuse, meshIndex >= 3 ? 1 : 0);
         EXPECT_EQ(hasOpacity, meshIndex == 2 || meshIndex == 4 ? 1 : 0);
     }
+}
+
+TEST(SceneRendererShadowTest, BatchesPointShadowsAndPreservesPerDrawState)
+{
+    auto scene = NewRef<Scene>("point shadows");
+    scene->SetPartition(nullptr);
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    for (int i = 0; i < 2; ++i)
+    {
+        scene->EmplaceChild<PointLight>(std::format("point{}", i));
+    }
+
+    auto diffuse = NewRef<Texture>("diffuse", 1);
+    auto otherDiffuse = NewRef<Texture>("otherDiffuse", 3);
+    auto opacity = NewRef<Texture>("opacity", 2);
+    Array<Ref<Mesh>> meshes;
+    Ref<Material> previousMaterial;
+    for (int i = 0; i < 6; ++i)
+    {
+        auto material = i == 5 ? previousMaterial : NewRef<Material>(std::format("material{}", i), i + 1);
+        if (i != 5)
+        {
+            if (i == 0 || i >= 3)
+                material->AddTexture(i == 3 ? otherDiffuse : diffuse, TextureType::Diffuse);
+            if (i == 2 || i == 4) material->AddTexture(opacity, TextureType::Opacity);
+            material->blendMode = i == 0 ? BlendMode::None : BlendMode::Alpha;
+        }
+        previousMaterial = material;
+        meshes.push_back(MakeShadowTestMesh(material));
+        auto node = scene->EmplaceChild<SceneNode>(std::format("caster{}", i));
+        node->SetPosition(glm::vec3(static_cast<float>(i), 0.0f, 0.0f));
+        node->AddComponent<MeshComponent>()->SetMesh(meshes.back());
+    }
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    rendering->program = factory.pointProgram;
+    ASSERT_NE(rendering->program, nullptr);
+
+    for (int frame = 0; frame < 2; ++frame)
+    {
+        SceneRenderingContext context{ .scene = scene.get() };
+        pass.Begin(renderSystem, context);
+        pass.Render(renderSystem, context);
+        pass.End(renderSystem, context);
+        ASSERT_EQ(context.shadowMaps.size(), 2u);
+        for (const auto& map : context.shadowMaps)
+        {
+            EXPECT_EQ(map.mapType, TextureKind::TextureCube);
+            EXPECT_EQ(map.lightSpaceMatrices.size(), 6u);
+        }
+    }
+
+    EXPECT_EQ(rendering->clearDepths, (Array<float>{1.0f, 1.0f, 1.0f, 1.0f}));
+    EXPECT_EQ(rendering->drawsAtClear, (Array<int>{0, 6, 12, 18}));
+    EXPECT_EQ(factory.pointProgram->texture2DCalls["_DiffuseMap"], 12);
+    EXPECT_EQ(factory.pointProgram->texture2DCalls["_OpacityMap"], 4);
+    EXPECT_EQ(factory.pointProgram->intCalls["_HasDiffuseMap"], 16);
+    EXPECT_EQ(factory.pointProgram->intCalls["_HasOpacityMap"], 16);
+    ASSERT_EQ(rendering->drawStates.size(), 24u);
+    ASSERT_EQ(rendering->drawModels.size(), rendering->drawStates.size());
+    std::array<int, 6> drawsPerMesh {};
+    for (size_t i = 0; i < rendering->drawStates.size(); ++i)
+    {
+        const auto& [buffer, hasDiffuse, hasOpacity] = rendering->drawStates[i];
+        const auto mesh = std::ranges::find_if(meshes, [buffer](const auto& candidate) {
+            return candidate->GetIndexBuffer().get() == buffer;
+        });
+        ASSERT_NE(mesh, meshes.end());
+        const auto index = static_cast<size_t>(mesh - meshes.begin());
+        ++drawsPerMesh[index];
+        EXPECT_EQ(hasDiffuse, index == 0 || index >= 3 ? 1 : 0);
+        EXPECT_EQ(hasOpacity, index == 2 || index >= 4 ? 1 : 0);
+        EXPECT_FLOAT_EQ(rendering->drawModels[i][3].x, static_cast<float>(index));
+    }
+    EXPECT_EQ(drawsPerMesh, (std::array<int, 6>{4, 4, 4, 4, 4, 4}));
 }
 
 TEST(SceneRendererShadowTest, PointLightShadowFlagsUseLightPropertiesUniform)

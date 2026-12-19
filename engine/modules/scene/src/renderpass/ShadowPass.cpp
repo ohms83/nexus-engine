@@ -17,46 +17,6 @@ DEFINE_LOG(ShadowPass);
 
 namespace
 {
-    void BindAlphaTestTextures(GpuProgram& shadowProgram, const Material* material)
-    {
-        ZoneScopedN("ShadowPass_BindAlphaTestTextures");
-        Texture* diffuseMap = nullptr;
-        Texture* opacityMap = nullptr;
-        if (material)
-        {
-            const auto& textures = material->GetAllTextures();
-            for (const auto& textureInfo : textures)
-            {
-                const auto type = textureInfo.type;
-                if (type == TextureType::Diffuse)
-                {
-                    diffuseMap = textureInfo.texture.get();
-                }
-                else if (type == TextureType::Opacity)
-                {
-                    opacityMap = textureInfo.texture.get();
-                }
-            }
-        }
-
-        shadowProgram.SetUniformInt("_HasDiffuseMap", diffuseMap ? 1 : 0);
-        shadowProgram.SetUniformInt("_HasOpacityMap", opacityMap ? 1 : 0);
-        if (diffuseMap)
-        {
-            shadowProgram.SetUniformTexture2D(
-                "_DiffuseMap",
-                diffuseMap->GetProxy(),
-                0);
-        }
-        if (opacityMap)
-        {
-            shadowProgram.SetUniformTexture2D(
-                "_OpacityMap",
-                opacityMap->GetProxy(),
-                1);
-        }
-    }
-
     struct ShadowDrawCommand
     {
         // layout: [translucent:1][diffuse:1][opacity:1][materialId:29]
@@ -76,6 +36,91 @@ namespace
                     | std::clamp(material->GetId(), 0u, 0x1FFFFFFFu);
         }
     };
+
+    Array<ShadowDrawCommand> CreateShadowDrawCommands(
+        const Array<ShadowMesh>& shadowMeshes, bool alphaTestOpaque)
+    {
+        ZoneScopedN("ShadowPass_CreateDrawCommands");
+        Array<ShadowDrawCommand> commands;
+        commands.reserve(shadowMeshes.size());
+        for (const auto& shadowMesh : shadowMeshes)
+        {
+            const auto& mesh = shadowMesh.mesh;
+            const auto vertexBuffer = mesh->GetVertexBuffer();
+            const auto indexBuffer = mesh->GetIndexBuffer();
+            const auto material = mesh->GetMaterial().get();
+            if (!vertexBuffer || !indexBuffer) continue;
+
+            auto& command = commands.emplace_back(ShadowDrawCommand {
+                .vertexBuffer = vertexBuffer,
+                .indexBuffer = indexBuffer,
+                .modelMatrix = shadowMesh.modelMatrix
+            });
+            if (alphaTestOpaque || material->blendMode != BlendMode::None)
+            {
+                for (const auto& texture : material->GetAllTextures())
+                {
+                    if (texture.type == TextureType::Diffuse)
+                    {
+                        command.diffuseMap = texture.texture.get();
+                    }
+                    else if (texture.type == TextureType::Opacity)
+                    {
+                        command.opacityMap = texture.texture.get();
+                    }
+                }
+            }
+            command.ComputeKey(material);
+        }
+        {
+            ZoneScopedN("ShadowPass_SortDrawCommands");
+            std::ranges::sort(commands, std::ranges::less{}, &ShadowDrawCommand::key);
+        }
+        return commands;
+    }
+
+    void RenderShadowDrawCommands(
+        RenderSystem& rs, GpuProgram& shadowProgram, const Array<ShadowDrawCommand>& commands)
+    {
+        ZoneScopedN("ShadowPass_RenderShadowMap");
+        bool hasDiffuseMap = false;
+        bool hasOpacityMap = false;
+        Texture* diffuseMap = nullptr;
+        Texture* opacityMap = nullptr;
+
+        shadowProgram.SetUniformInt("_HasDiffuseMap", 0);
+        shadowProgram.SetUniformInt("_HasOpacityMap", 0);
+        rs.GetRenderInterface()->ClearDepth(1.0);
+        for (const auto& command : commands)
+        {
+            const bool commandHasDiffuseMap = command.diffuseMap != nullptr;
+            const bool commandHasOpacityMap = command.opacityMap != nullptr;
+            if (hasDiffuseMap != commandHasDiffuseMap)
+            {
+                hasDiffuseMap = commandHasDiffuseMap;
+                shadowProgram.SetUniformInt("_HasDiffuseMap", hasDiffuseMap ? 1 : 0);
+            }
+            if (hasOpacityMap != commandHasOpacityMap)
+            {
+                hasOpacityMap = commandHasOpacityMap;
+                shadowProgram.SetUniformInt("_HasOpacityMap", hasOpacityMap ? 1 : 0);
+            }
+            if (command.diffuseMap && diffuseMap != command.diffuseMap)
+            {
+                shadowProgram.SetUniformTexture2D("_DiffuseMap", command.diffuseMap->GetProxy(), 0);
+                diffuseMap = command.diffuseMap;
+            }
+            if (command.opacityMap && opacityMap != command.opacityMap)
+            {
+                shadowProgram.SetUniformTexture2D("_OpacityMap", command.opacityMap->GetProxy(), 1);
+                opacityMap = command.opacityMap;
+            }
+
+            shadowProgram.SetUniformMatrix("_Model", command.modelMatrix, false);
+            command.vertexBuffer->Bind();
+            rs.DrawIndexed(command.indexBuffer);
+        }
+    }
 }
 
 ShadowPass::ShadowPass()
@@ -487,95 +532,8 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         shadowMap.lightSpaceMatrices.emplace_back(m_lightSpaceMatrix);
         shadowProgram.SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
     
-        Array<ShadowDrawCommand> drawCommands;
-        {
-            ZoneScopedN("ShadowPass_CreateDrawCommands");
-            drawCommands.reserve(shadowMeshes.size());
-
-            for (const auto& shadowMesh : shadowMeshes)
-            {
-                const auto& mesh = shadowMesh.mesh;
-                const auto vertexBuffer = mesh->GetVertexBuffer();
-                const auto indexBuffer = mesh->GetIndexBuffer();
-                const auto material = mesh->GetMaterial().get();
-                if (!vertexBuffer || !indexBuffer) continue;
-
-                auto& command = drawCommands.emplace_back(ShadowDrawCommand {
-                    .key = 0,
-                    .vertexBuffer = vertexBuffer,
-                    .indexBuffer = indexBuffer,
-                    .modelMatrix = shadowMesh.modelMatrix
-                });
-                if (material->blendMode != BlendMode::None)
-                {
-                    for (const auto& texture : material->GetAllTextures())
-                    {
-                        if (texture.type == TextureType::Diffuse)
-                        {
-                            command.diffuseMap = texture.texture.get();
-                        }
-                        else if (texture.type == TextureType::Opacity)
-                        {
-                            command.opacityMap = texture.texture.get();
-                        }
-                    }
-                }
-                command.ComputeKey(material);
-            }
-        }
-        {
-            ZoneScopedN("ShadowPass_SortDrawCommands");
-            std::ranges::sort(drawCommands, std::ranges::less{}, &ShadowDrawCommand::key);
-        }
-        {
-            ZoneScopedN("ShadowPass_RenderShadowMap");
-            bool hasDiffuseMap = false;
-            bool hasOpacityMap = false;
-            Texture* diffuseMap = nullptr;
-            Texture* opacityMap = nullptr;
-
-            shadowProgram.SetUniformInt("_HasDiffuseMap", 0);
-            shadowProgram.SetUniformInt("_HasOpacityMap", 0);
-            rs.GetRenderInterface()->ClearDepth(1.0);
-            for (const auto& command : drawCommands)
-            {
-                const bool commandHasDiffuseMap = command.diffuseMap != nullptr;
-                const bool commandHasOpacityMap = command.opacityMap != nullptr;
-                if (hasDiffuseMap != commandHasDiffuseMap)
-                {
-                    hasDiffuseMap = commandHasDiffuseMap;
-                    shadowProgram.SetUniformInt("_HasDiffuseMap", hasDiffuseMap ? 1 : 0);
-                }
-                if (hasOpacityMap != commandHasOpacityMap)
-                {
-                    hasOpacityMap = commandHasOpacityMap;
-                    shadowProgram.SetUniformInt("_HasOpacityMap", hasOpacityMap ? 1 : 0);
-                }
-                if (command.diffuseMap && diffuseMap != command.diffuseMap)
-                {
-                    shadowProgram.SetUniformTexture2D(
-                        "_DiffuseMap",
-                        command.diffuseMap->GetProxy(),
-                        0);
-                    diffuseMap = command.diffuseMap;
-                }
-                if (command.opacityMap && opacityMap != command.opacityMap)
-                {
-                    shadowProgram.SetUniformTexture2D(
-                        "_OpacityMap",
-                        command.opacityMap->GetProxy(),
-                        1);
-                    opacityMap = command.opacityMap;
-                }
-
-                shadowProgram.SetUniformMatrix(
-                    "_Model",
-                    command.modelMatrix,
-                    false);
-                command.vertexBuffer->Bind();
-                rs.DrawIndexed(command.indexBuffer);
-            }
-        }
+        const auto drawCommands = CreateShadowDrawCommands(shadowMeshes, false);
+        RenderShadowDrawCommands(rs, shadowProgram, drawCommands);
         shadowLight->UnbindShadowMap(rs);
 
         sceneCtx.shadowMaps.emplace_back(shadowMap);
@@ -738,21 +696,8 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
             shadowProgram->SetUniformVector("_LightPos", ld.pos);
             shadowProgram->SetUniformFloat("_FarPlane", ld.farPlane);
 
-            rs.GetRenderInterface()->ClearDepth(1.0);
-
-            for (const auto& shadowMesh : shadowMeshes)
-            {
-                const auto& mesh = shadowMesh.mesh;
-                if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
-
-                shadowProgram->SetUniformMatrix(
-                    "_Model",
-                    shadowMesh.modelMatrix,
-                    false);
-                BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial().get());
-                mesh->GetVertexBuffer()->Bind();
-                rs.DrawIndexed(mesh->GetIndexBuffer());
-            }
+            const auto drawCommands = CreateShadowDrawCommands(shadowMeshes, true);
+            RenderShadowDrawCommands(rs, *shadowProgram, drawCommands);
 
             shadowLight->UnbindShadowMap(rs);
             sceneCtx.shadowMaps.emplace_back(shadowMap);
