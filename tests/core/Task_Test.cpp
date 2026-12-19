@@ -333,6 +333,200 @@ TEST_F(TaskSchedulerTest, RunsTasksFromMultipleSchedulersAndPhases) {
     EXPECT_EQ(second, 1);
 }
 
+TEST_F(TaskSchedulerTest, WorkerTasksRunOnWorkersInTheirPhaseAndRepeat) {
+    TaskScheduler other;
+    const auto caller = std::this_thread::get_id();
+    std::thread::id workerId;
+    std::thread::id mainId;
+    int runs = 0;
+    scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
+        workerId = std::this_thread::get_id();
+        return ++runs < 2;
+    }), TaskScheduler::UpdatePhase::PostRender, TaskScheduler::TaskQueue::WorkerThread);
+    other.ScheduleTask(NewRef<OneshotTask>([&]() { mainId = std::this_thread::get_id(); }));
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 0);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(mainId, caller);
+    EXPECT_EQ(runs, 0);
+    TaskScheduler::PostRender();
+    EXPECT_NE(workerId, caller);
+    EXPECT_EQ(runs, 1);
+    EXPECT_EQ(scheduler->GetNumTask(), 1);
+    TaskScheduler::PostRender();
+    EXPECT_EQ(runs, 2);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, PhaseWaitsForWorkerCompletion) {
+    std::promise<void> started;
+    auto startedFuture = started.get_future();
+    std::promise<void> release;
+    auto releaseFuture = release.get_future().share();
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        started.set_value();
+        releaseFuture.wait();
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    auto phase = std::async(std::launch::async, [] { TaskScheduler::Update(); });
+    const auto startedStatus = startedFuture.wait_for(std::chrono::seconds(5));
+    EXPECT_EQ(startedStatus, std::future_status::ready);
+    if (startedStatus == std::future_status::ready)
+        EXPECT_EQ(phase.wait_for(std::chrono::milliseconds(50)), std::future_status::timeout);
+    release.set_value();
+    phase.get();
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, WorkerAndMainThreadTasksCanOverlap) {
+    std::promise<void> started;
+    auto startedFuture = started.get_future();
+    std::promise<void> release;
+    auto releaseFuture = release.get_future().share();
+    std::atomic<bool> workerTimedOut = false;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        started.set_value();
+        workerTimedOut = releaseFuture.wait_for(std::chrono::seconds(5)) != std::future_status::ready;
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        EXPECT_EQ(startedFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+        release.set_value();
+    }));
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_FALSE(workerTimedOut.load());
+}
+
+TEST_F(TaskSchedulerTest, WorkerTasksCanRunConcurrently) {
+    if (std::thread::hardware_concurrency() < 2) GTEST_SKIP() << "Requires two worker threads";
+
+    std::promise<void> firstStarted;
+    std::promise<void> secondStarted;
+    auto firstFuture = firstStarted.get_future();
+    auto secondFuture = secondStarted.get_future();
+    std::promise<void> release;
+    auto releaseFuture = release.get_future().share();
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        firstStarted.set_value();
+        releaseFuture.wait();
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        secondStarted.set_value();
+        releaseFuture.wait();
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    auto phase = std::async(std::launch::async, [] { TaskScheduler::Update(); });
+    EXPECT_EQ(firstFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+    EXPECT_EQ(secondFuture.wait_for(std::chrono::seconds(5)), std::future_status::ready);
+    release.set_value();
+    phase.get();
+}
+
+TEST_F(TaskSchedulerTest, StoppedWorkerTasksDoNotRun) {
+    int runs = 0;
+    auto pending = scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }),
+        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->StopTask(pending);
+    auto active = scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { ++runs; }),
+        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+    scheduler->StopTask(active);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 0);
+}
+
+TEST_F(TaskSchedulerTest, StoppingRunningWorkerPreventsFutureUpdates) {
+    std::promise<void> started;
+    auto startedFuture = started.get_future();
+    std::promise<void> release;
+    auto releaseFuture = release.get_future().share();
+    std::atomic<int> runs = 0;
+    auto id = scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
+        ++runs;
+        started.set_value();
+        releaseFuture.wait();
+        return true;
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    auto phase = std::async(std::launch::async, [] { TaskScheduler::Update(); });
+    const auto status = startedFuture.wait_for(std::chrono::seconds(5));
+    EXPECT_EQ(status, std::future_status::ready);
+    scheduler->StopTask(id);
+    release.set_value();
+    phase.get();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 1);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, WorkerCanStopItselfAndReschedule) {
+    int runs = 0;
+    uint64_t id = 0;
+    Ref<OneshotTask> task;
+    task = NewRef<OneshotTask>([&]() {
+        if (++runs == 1) {
+            scheduler->StopTask(id);
+            scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                                    TaskScheduler::TaskQueue::WorkerThread);
+        }
+    });
+    id = scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                                 TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 2);
+}
+
+TEST_F(TaskSchedulerTest, WorkerCanDestroyItsScheduler) {
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { scheduler.reset(); }),
+        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(scheduler, nullptr);
+    TaskScheduler::Update();
+}
+
+TEST_F(TaskSchedulerTest, WorkerExceptionPropagatesAfterOtherWorkersFinish) {
+    std::atomic<bool> completed = false;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([]() {
+        throw std::runtime_error("worker failure");
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() { completed = true; }),
+        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+    EXPECT_THROW(TaskScheduler::Update(), std::runtime_error);
+    EXPECT_TRUE(completed.load());
+    EXPECT_EQ(scheduler->GetNumTask(), 1);
+}
+
+TEST_F(TaskSchedulerTest, MainThreadExceptionStillWaitsForDispatchedWorkers) {
+    std::promise<void> started;
+    auto startedFuture = started.get_future();
+    std::promise<void> release;
+    auto releaseFuture = release.get_future().share();
+    std::atomic<bool> completed = false;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        started.set_value();
+        releaseFuture.wait();
+        completed = true;
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]() {
+        startedFuture.wait();
+        release.set_value();
+        throw std::runtime_error("main failure");
+    }));
+    TaskScheduler::TransferPendingTasks();
+    EXPECT_THROW(TaskScheduler::Update(), std::runtime_error);
+    EXPECT_TRUE(completed.load());
+}
+
 TEST_F(TaskSchedulerTest, StopOnlyAffectsTheOwningScheduler) {
     TaskScheduler other;
     int runs = 0;

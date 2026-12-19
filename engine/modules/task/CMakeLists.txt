@@ -1,6 +1,8 @@
 set(TARGET_NAME nexus-task)
 set(NXS_TASK_PUBLIC_HEADER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+find_package(Threads REQUIRED)
+
 file(GLOB_RECURSE NXS_TASK_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
 )
@@ -15,4 +17,5 @@ target_link_libraries(${TARGET_NAME}
     PUBLIC nexus-container
     PUBLIC nexus-time
     PRIVATE nexus-3rdparty
+    PRIVATE Threads::Threads
 )
