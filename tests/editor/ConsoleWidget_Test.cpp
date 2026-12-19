@@ -89,6 +89,40 @@ namespace
             Draw();
         }
 
+        void FocusInput()
+        {
+            Draw();
+            ImGuiWindow* window = ImGui::FindWindowByName("Log - Console");
+            ASSERT_NE(window, nullptr);
+            auto& io = ImGui::GetIO();
+            io.AddMousePosEvent(window->Pos.x + ImGui::GetStyle().WindowPadding.x + 10.0f,
+                window->Pos.y + window->Size.y - ImGui::GetStyle().WindowPadding.y - ImGui::GetFrameHeight() * 0.5f);
+            io.AddMouseButtonEvent(0, true);
+            Draw();
+            io.AddMouseButtonEvent(0, false);
+            Draw();
+        }
+
+        void PressKey(ImGuiKey key)
+        {
+            auto& io = ImGui::GetIO();
+            io.AddKeyEvent(key, true);
+            Draw();
+            io.AddKeyEvent(key, false);
+            Draw();
+        }
+
+        void Type(const std::string& text)
+        {
+            ImGui::GetIO().AddInputCharactersUTF8(text.c_str());
+            Draw();
+        }
+
+        const char* InputText() const
+        {
+            return ImGui::GetCurrentContext()->InputTextState.TextA.Data;
+        }
+
         std::unique_ptr<nxs::ConsoleWidget> console;
         std::unique_ptr<nxs::RenderSystem> renderSystem;
     };
@@ -181,4 +215,61 @@ TEST_F(ConsoleWidgetTest, AutoScrollFollowsMessagesAndRespectsDisabledSetting)
     Draw();
     Draw();
     EXPECT_FLOAT_EQ(region->Scroll.y, 0.0f);
+}
+
+TEST_F(ConsoleWidgetTest, CommandHistoryNavigatesAndRestoresDraft)
+{
+    FocusInput();
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "");
+
+    Type("first");
+    PressKey(ImGuiKey_Enter);
+    Type("second");
+    PressKey(ImGuiKey_Enter);
+    Type("  ");
+    PressKey(ImGuiKey_Enter);
+    Type("draft");
+
+    ClickCheckbox(false);
+    PressKey(ImGuiKey_UpArrow);
+    FocusInput();
+    EXPECT_STREQ(InputText(), "draft");
+
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "second");
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "first");
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "first");
+    PressKey(ImGuiKey_DownArrow);
+    EXPECT_STREQ(InputText(), "second");
+    PressKey(ImGuiKey_DownArrow);
+    EXPECT_STREQ(InputText(), "draft");
+    PressKey(ImGuiKey_DownArrow);
+    EXPECT_STREQ(InputText(), "draft");
+
+    PressKey(ImGuiKey_UpArrow);
+    Type(" edited");
+    PressKey(ImGuiKey_Enter);
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "second edited");
+    PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "second");
+}
+
+TEST_F(ConsoleWidgetTest, CommandHistoryRetainsNewestEntriesAtCapacity)
+{
+    FocusInput();
+    for (int i = 0; i < 65; ++i)
+    {
+        Type("command" + std::to_string(i));
+        PressKey(ImGuiKey_Enter);
+    }
+
+    for (int i = 0; i < 65; ++i)
+        PressKey(ImGuiKey_UpArrow);
+    EXPECT_STREQ(InputText(), "command1");
+    PressKey(ImGuiKey_DownArrow);
+    EXPECT_STREQ(InputText(), "command2");
 }

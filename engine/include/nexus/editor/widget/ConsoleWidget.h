@@ -58,6 +58,9 @@ NXS_NAMESPACE
         char m_inputBuffer[CONSOLE_INPUT_BUFFER_SIZE] = {};
         Array<std::string> m_history;
         Array<std::string> m_messages;
+        CircularArray<std::string, 64> m_commandHistory;
+        int32_t m_historyIndex = -1;
+        std::string m_historyDraft;
         Array<Ptr<ConsoleCommand>> m_commands;
         sigslot::connection m_logConnection;
         bool m_scrollToBottom = false;
