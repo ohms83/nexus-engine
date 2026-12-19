@@ -7,8 +7,10 @@
 #include "helpers/TestRenderingInterface.h"
 
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
 #include <atomic>
 #include <barrier>
+#include <charconv>
 #include <cstddef>
 #include <cstring>
 #include <thread>
@@ -301,6 +303,31 @@ TEST_F(TransformGizmoTest, ExpandsOutlineShapesAndPreservesPointRendering)
     EXPECT_EQ(pointBuffer->vertices[0].side, 0.0f);
 }
 
+namespace
+{
+    bool SupportsGizmoOpenGL(const char* version)
+    {
+        if (!version) return false;
+        const char* end = version + std::strlen(version);
+        int major = 0;
+        int minor = 0;
+        const auto majorResult = std::from_chars(version, end, major);
+        if (majorResult.ec != std::errc{} || majorResult.ptr == end || *majorResult.ptr != '.') return false;
+        const auto minorResult = std::from_chars(majorResult.ptr + 1, end, minor);
+        return minorResult.ec == std::errc{} && (major > 4 || (major == 4 && minor >= 6));
+    }
+}
+
+TEST(GizmoRenderingTest, RequiresOpenGL46OrNewer)
+{
+    EXPECT_FALSE(SupportsGizmoOpenGL(nullptr));
+    EXPECT_FALSE(SupportsGizmoOpenGL("1.1.0"));
+    EXPECT_FALSE(SupportsGizmoOpenGL("4.5 Mesa"));
+    EXPECT_FALSE(SupportsGizmoOpenGL("OpenGL ES 4.6"));
+    EXPECT_TRUE(SupportsGizmoOpenGL("4.6.0 NVIDIA"));
+    EXPECT_TRUE(SupportsGizmoOpenGL("5.0"));
+}
+
 static void VerifyThickLinesRenderWithBackFaceCulling()
 {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
@@ -327,7 +354,26 @@ static void VerifyThickLinesRenderWithBackFaceCulling()
     {
         GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
     }
+    // SDL can return a legacy context when the requested version is unavailable.
+    using GetString = const GLubyte* (APIENTRY*)(GLenum);
+    const auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if (!getString)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not load glGetString: " << SDL_GetError();
+    }
+    const auto* version = reinterpret_cast<const char*>(getString(GL_VERSION));
+    if (!version)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not query the OpenGL context version";
+    }
+    const std::string versionString = version;
     SDL_GL_DestroyContext(probe);
+    if (!SupportsGizmoOpenGL(versionString.c_str()))
+    {
+        GTEST_SKIP() << "OpenGL 4.6 unavailable; actual version: " << versionString;
+    }
 
     GraphicsConfig config;
     config.api = GraphicsAPI::OpenGL;
