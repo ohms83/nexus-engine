@@ -90,16 +90,19 @@ int32_t Material::AddTexture(Ref<Texture> texture, std::string uniform)
     return slot;
 }
 
-Ref<Texture> Material::GetTexture(uint32_t slot)
+Ref<Texture> Material::GetTexture(uint32_t slot) const
 {
     if (slot < m_textures.size()) return m_textures[slot].texture;
     LOG_ERROR(LogMaterial, std::format("Invalid slot: {}", slot));
     return nullptr;
 }
 
-void Material::SetShader(Ref<Shader> shader)
+Ref<Texture> Material::GetTextureOfType(TextureType type) const
 {
-    m_shader = shader;
+    const auto itr = std::ranges::find_if(m_textures, [type](const TextureInfo& texture) {
+        return texture.type == type;
+    });
+    return itr != m_textures.end() ? itr->texture : nullptr;
 }
 
 bool Material::HasTextureType(TextureType type) const
@@ -108,6 +111,11 @@ bool Material::HasTextureType(TextureType type) const
         return texture.type == type;
     });
     return itr != m_textures.end();
+}
+
+void Material::SetShader(Ref<Shader> shader)
+{
+    m_shader = shader;
 }
 
 Ref<GpuProgram> Material::Use()

@@ -199,13 +199,14 @@ void GLRenderingInterface::DrawIndexed(const Ref<IndexBuffer> indexBuffer)
     const GLuint gl_drawMode = GL::NxsDrawModeToGL(indexBuffer->GetDrawMode());
     NXS_ASSERT_MSG(gl_drawMode != GL_QUADS, "GL_QUADS is not a valid primitive type.");
     
+    const auto numDrawn = indexBuffer->GetNumIndexDraw();
     {
 #ifdef NXS_TRACY_GPU_PROFILING
         TracyGpuZone("glDrawElements");
 #endif
         glDrawElements(
             gl_drawMode,      // mode
-            CAST<GLsizei>(indexBuffer->GetNumIndexDraw()),    // count
+            CAST<GLsizei>(numDrawn),    // count
             GL_UNSIGNED_INT,   // type
             R_CAST<void*>(0)           // element array buffer offset
         );
@@ -215,7 +216,7 @@ void GLRenderingInterface::DrawIndexed(const Ref<IndexBuffer> indexBuffer)
         }
     }
     // Record draw call for composition analysis
-    GraphicsProfiler::RecordDrawCall(indexBuffer->GetNumIndexDraw(), 1);
+    GraphicsProfiler::RecordDrawCall(numDrawn, 1);
 }
 
 void GLRenderingInterface::DrawIndexedInstanced(const Ref<IndexBuffer> indexBuffer, const uint32_t instanceCount)
