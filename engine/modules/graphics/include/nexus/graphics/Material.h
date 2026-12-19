@@ -140,23 +140,29 @@ NXS_NAMESPACE
          * @return Newly added texture's slot.
          */
         MAYBE_UNUSED int32_t AddTexture(Ref<Texture> texture, std::string uniform);
-        Ref<Texture> GetTexture(uint32_t slot) const;
+        NODISCARD Ref<Texture> GetTexture(uint32_t slot) const;
+        NODISCARD Ref<Texture> GetTextureOfType(TextureType type) const;
 
         //! Check whether a texture of the specified type is used in this material.
-        bool HasTextureType(TextureType type) const;
+        NODISCARD bool HasTextureType(TextureType type) const;
 
-        const Array<TextureInfo>& GetAllTextures() const
+        NODISCARD const Array<TextureInfo>& GetAllTextures() const
         {
             return m_textures;
         }
 
+        // Accessors for texture metadata
+        NODISCARD std::string GetTexturePath(uint32_t slot) const;
+        NODISCARD std::string GetTextureUniform(uint32_t slot) const;
+        NODISCARD TextureType GetTextureType(uint32_t slot) const;
+
         void SetShader(Ref<Shader> shader);
-        Ref<Shader> GetShader() const
+        NODISCARD Ref<Shader> GetShader() const
         {
             return m_shader;
         }
 
-        Ref<GpuProgram> GetGpuProgram() const
+        NODISCARD Ref<GpuProgram> GetGpuProgram() const
         {
             return m_shader ? m_shader->GetGpuProgram() : nullptr;
         }
@@ -164,22 +170,17 @@ NXS_NAMESPACE
         //! Create a default shader based on the material properties.
         void CreateDefaultShader(ResourceManager& resourceManager);
 
-        size_t TextureCount() const { return m_textures.size(); }
+        NODISCARD size_t TextureCount() const { return m_textures.size(); }
 
         void AcceptReflector(IReflector& r) override;
 
         // Serialization
-        VariantData Serialize() const override;
+        NODISCARD VariantData Serialize() const override;
         MAYBE_UNUSED bool Deserialize(const VariantData& data) override;
 
-        Ref<GpuProgram> Use();
+        MAYBE_UNUSED Ref<GpuProgram> Use();
 
         void Resolve(class ResourceManager& resourceManager);
-
-        // Accessors for texture metadata
-        NODISCARD std::string GetTexturePath(uint32_t slot) const;
-        NODISCARD std::string GetTextureUniform(uint32_t slot) const;
-        NODISCARD TextureType GetTextureType(uint32_t slot) const;
 
     private:
         Ref<Shader> m_shader;

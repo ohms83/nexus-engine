@@ -97,9 +97,12 @@ Ref<Texture> Material::GetTexture(uint32_t slot) const
     return nullptr;
 }
 
-void Material::SetShader(Ref<Shader> shader)
+Ref<Texture> Material::GetTextureOfType(TextureType type) const
 {
-    m_shader = shader;
+    const auto itr = std::ranges::find_if(m_textures, [type](const TextureInfo& texture) {
+        return texture.type == type;
+    });
+    return itr != m_textures.end() ? itr->texture : nullptr;
 }
 
 bool Material::HasTextureType(TextureType type) const
@@ -108,6 +111,11 @@ bool Material::HasTextureType(TextureType type) const
         return texture.type == type;
     });
     return itr != m_textures.end();
+}
+
+void Material::SetShader(Ref<Shader> shader)
+{
+    m_shader = shader;
 }
 
 Ref<GpuProgram> Material::Use()

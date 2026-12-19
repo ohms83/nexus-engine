@@ -3,6 +3,7 @@
 #include "nexus/graphics/debug/Gizmos.h"
 #include "nexus/memory/CopyBuffer.h"
 #include "nexus/scene/renderpass/OverlayPass.h"
+#include "nexus/scene/renderpass/ShadowPass.h"
 #include "gtest/gtest.h"
 #include "helpers/TestRenderingInterface.h"
 
@@ -326,6 +327,65 @@ TEST(GizmoRenderingTest, RequiresOpenGL46OrNewer)
     EXPECT_FALSE(SupportsGizmoOpenGL("OpenGL ES 4.6"));
     EXPECT_TRUE(SupportsGizmoOpenGL("4.6.0 NVIDIA"));
     EXPECT_TRUE(SupportsGizmoOpenGL("5.0"));
+}
+
+TEST(ShadowRenderingTest, ShadowShadersCompileAndLink)
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+    {
+        GTEST_SKIP() << "SDL video unavailable: " << SDL_GetError();
+    }
+    struct VideoGuard
+    {
+        ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    } videoGuard;
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
+        SDL_CreateWindow("Shadow shader test", 128, 128, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN),
+        SDL_DestroyWindow);
+    if (!window) GTEST_SKIP() << "OpenGL window unavailable: " << SDL_GetError();
+    const auto probe = SDL_GL_CreateContext(window.get());
+    if (!probe) GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
+
+    using GetString = const GLubyte* (APIENTRY*)(GLenum);
+    const auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if (!getString)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not load glGetString: " << SDL_GetError();
+    }
+    const auto* version = reinterpret_cast<const char*>(getString(GL_VERSION));
+    const bool supported = SupportsGizmoOpenGL(version);
+    SDL_GL_DestroyContext(probe);
+    if (!supported) GTEST_SKIP() << "OpenGL 4.6 unavailable";
+
+    GraphicsConfig config;
+    config.api = GraphicsAPI::OpenGL;
+    config.screenWidth = config.screenHeight = 128;
+    auto rendering = RenderingInterface::Create(window.get(), config);
+    ASSERT_NE(rendering, nullptr);
+
+    class ShaderFactory final : public FakeGpuResourceFactory
+    {
+    public:
+        Ref<GpuProgram> CreateGpuProgram() const override
+        {
+            auto program = GetGpuResourceFactory()->CreateGpuProgram();
+            programs.push_back(program);
+            return program;
+        }
+        mutable Array<Ref<GpuProgram>> programs;
+    } factory;
+
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    ASSERT_EQ(factory.programs.size(), 2u);
+    EXPECT_NE(factory.programs[0]->FindUniform("_FarPlane"), -1);
+    EXPECT_NE(factory.programs[0]->FindUniform("_ShadowMatrices[0]"), -1);
+    EXPECT_NE(factory.programs[1]->FindUniform("_LightSpaceMatrix"), -1);
 }
 
 static void VerifyThickLinesRenderWithBackFaceCulling()
