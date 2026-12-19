@@ -648,6 +648,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         Sphere lightBound(ld.pos, ld.farPlane);
         if (partition)
         {
+            ZoneScopedN("ShadowPass_QueryReciever");
             HashSet<SceneNode*> queryResults;
             SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
             partition->Query(lightBound, queryResults);
@@ -661,6 +662,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         }
         else
         {
+            ZoneScopedN("ShadowPass_QueryReciever_NoPartition");
             // A scene partition not found. All meshes will be included.
             // WARNING: This will greatly impact the performance.
             SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
@@ -683,72 +685,78 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
         }
 
         Array<ShadowMesh> shadowMeshes;
-        shadowMeshes.reserve(nodes.size());
-        for (auto* node : nodes)
         {
-            if (!node || !node->IsActive()) continue;
-            auto meshComponent = node->GetComponent<MeshComponent>();
-            if (!meshComponent) continue;
-            const auto mesh = meshComponent->GetMesh();
-            if (!mesh) continue;
-            const auto material = mesh->GetMaterial();
-            if (!material || !material->castShadow) continue;
+            ZoneScopedN("ShadowPass_PrepareShadowMesh");
+            shadowMeshes.reserve(nodes.size());
+            for (auto* node : nodes)
+            {
+                if (!node || !node->IsActive()) continue;
+                auto meshComponent = node->GetComponent<MeshComponent>();
+                if (!meshComponent) continue;
+                const auto mesh = meshComponent->GetMesh();
+                if (!mesh) continue;
+                const auto material = mesh->GetMaterial();
+                if (!material || !material->castShadow) continue;
 
-            shadowMeshes.push_back({
-                mesh,
-                Matrix::ExpandAffine(node->GetGlobalAffineTransform())});
+                shadowMeshes.push_back({
+                    mesh,
+                    Matrix::ExpandAffine(node->GetGlobalAffineTransform())});
+            }
         }
 
         if (shadowMeshes.empty()) continue;
 
-        glm::mat4 shadowProj =
-            glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, ld.farPlane);
-        std::array<glm::mat4, 6> shadowTransforms;
-        shadowTransforms[0] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
-        shadowTransforms[1] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
-        shadowTransforms[2] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
-        shadowTransforms[3] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
-        shadowTransforms[4] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
-        shadowTransforms[5] = shadowProj *
-            glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
-
-        auto& shadowMap = shadowLight->BindShadowMap(rs);
-        shadowMap.lightSpaceMatrices.clear();
-        shadowMap.lightSpaceMatrices.reserve(6);
-        for (int face = 0; face < 6; ++face)
         {
-            shadowProgram->SetUniformMatrix(
-                std::format("_ShadowMatrices[{}]", face),
-                shadowTransforms[face],
-                false);
-            shadowMap.lightSpaceMatrices.emplace_back(shadowTransforms[face]);
+            ZoneScopedN("ShadowPass_RenderShadowMesh");
+            glm::mat4 shadowProj =
+                glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, ld.farPlane);
+            std::array<glm::mat4, 6> shadowTransforms;
+            shadowTransforms[0] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+            shadowTransforms[1] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+            shadowTransforms[2] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
+            shadowTransforms[3] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
+            shadowTransforms[4] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
+            shadowTransforms[5] = shadowProj *
+                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
+
+            auto& shadowMap = shadowLight->BindShadowMap(rs);
+            shadowMap.lightSpaceMatrices.clear();
+            shadowMap.lightSpaceMatrices.reserve(6);
+            for (int face = 0; face < 6; ++face)
+            {
+                shadowProgram->SetUniformMatrix(
+                    std::format("_ShadowMatrices[{}]", face),
+                    shadowTransforms[face],
+                    false);
+                shadowMap.lightSpaceMatrices.emplace_back(shadowTransforms[face]);
+            }
+            shadowProgram->SetUniformVector("_LightPos", ld.pos);
+            shadowProgram->SetUniformFloat("_FarPlane", ld.farPlane);
+
+            rs.GetRenderInterface()->ClearDepth(1.0);
+
+            for (const auto& shadowMesh : shadowMeshes)
+            {
+                const auto& mesh = shadowMesh.mesh;
+                if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
+
+                shadowProgram->SetUniformMatrix(
+                    "_Model",
+                    shadowMesh.modelMatrix,
+                    false);
+                BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial().get());
+                mesh->GetVertexBuffer()->Bind();
+                rs.DrawIndexed(mesh->GetIndexBuffer());
+            }
+
+            shadowLight->UnbindShadowMap(rs);
+            sceneCtx.shadowMaps.emplace_back(shadowMap);
         }
-        shadowProgram->SetUniformVector("_LightPos", ld.pos);
-        shadowProgram->SetUniformFloat("_FarPlane", ld.farPlane);
-
-        rs.GetRenderInterface()->ClearDepth(1.0);
-
-        for (const auto& shadowMesh : shadowMeshes)
-        {
-            const auto& mesh = shadowMesh.mesh;
-            if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
-
-            shadowProgram->SetUniformMatrix(
-                "_Model",
-                shadowMesh.modelMatrix,
-                false);
-            BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial().get());
-            mesh->GetVertexBuffer()->Bind();
-            rs.DrawIndexed(mesh->GetIndexBuffer());
-        }
-
-        shadowLight->UnbindShadowMap(rs);
-        sceneCtx.shadowMaps.emplace_back(shadowMap);
     }
 
     shadowProgram->Unbind();
