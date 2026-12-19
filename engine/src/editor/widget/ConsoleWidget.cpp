@@ -15,10 +15,6 @@
 
 USING_NAMESPACE_NXS;
 
-static ConsoleVariable s_testVar(
-    "test", "Hello World!", "Test variable"
-);
-
 ConsoleWidget::ConsoleWidget()
     : EditorWidget("Log - Console")
 {
@@ -209,7 +205,11 @@ void ConsoleWidget::HandleCommand()
             m_messages.emplace_back("Unknown command: " + commandName);
             m_messages.emplace_back("Type \"help\" for all available commands.");
         }
+        m_commandHistory.Push(input);
     }
+
+    m_historyIndex = -1;
+    m_historyDraft.clear();
 
     // Reset input buffer
     memset(m_inputBuffer, 0, sizeof(m_inputBuffer));
@@ -218,6 +218,32 @@ void ConsoleWidget::HandleCommand()
 
 int ConsoleWidget::InputCallback(ImGuiInputTextCallbackData* data)
 {
+    if (data->EventFlag != ImGuiInputTextFlags_CallbackHistory || m_commandHistory.Empty())
+        return 0;
+
+    const int32_t previousIndex = m_historyIndex;
+    if (data->EventKey == ImGuiKey_UpArrow)
+    {
+        if (m_historyIndex < 0)
+        {
+            m_historyDraft.assign(data->Buf, data->BufTextLen);
+            m_historyIndex = static_cast<int32_t>(m_commandHistory.Size()) - 1;
+        }
+        else if (m_historyIndex > 0)
+            --m_historyIndex;
+    }
+    else if (data->EventKey == ImGuiKey_DownArrow && m_historyIndex >= 0)
+    {
+        if (++m_historyIndex >= static_cast<int32_t>(m_commandHistory.Size()))
+            m_historyIndex = -1;
+    }
+
+    if (m_historyIndex != previousIndex)
+    {
+        const auto& text = m_historyIndex < 0 ? m_historyDraft : m_commandHistory[m_historyIndex];
+        data->DeleteChars(0, data->BufTextLen);
+        data->InsertChars(0, text.c_str());
+    }
     return 0;
 }
 
