@@ -51,8 +51,5 @@ NXS_NAMESPACE
 
         //! A list of the handles of vertex, fragment, etc. shaders binding to this gpu program.
         Array<GLuint> m_shaderHandles;
-
-        //! The ID of the currently binding gpu program.
-        static std::atomic<uint32_t> s_bindingShader;
     };
 }

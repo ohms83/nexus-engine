@@ -63,8 +63,6 @@ NXS_NAMESPACE
 
 USING_NAMESPACE_NXS;
 
-std::atomic<uint32_t> GLGpuProgram::s_bindingShader(0);
-
 // Function to compile a shader
 static GLuint CompileShader(const std::string& source, GpuProgram::Type type)
 {
@@ -138,7 +136,9 @@ void GLGpuProgram::Compile()
 
 bool GLGpuProgram::IsBinding() const
 {
-    return GetHandle() == s_bindingShader.load();
+    GLint currentProgram = 0;
+    CALL_GL_FUNC(glGetIntegerv(GL_CURRENT_PROGRAM, &currentProgram));
+    return GetHandle() != 0 && GetHandle() == CAST<uint32_t>(currentProgram);
 }
 
 int32_t GLGpuProgram::FindUniform_Internal(const std::string& name) const
@@ -271,7 +271,6 @@ void GLGpuProgram::Bind()
     if (IsBinding()) return;
 
     CALL_GL_FUNC(glUseProgram(m_id));
-    s_bindingShader.store(GetHandle());
     // Record program bind for composition analysis
     GraphicsProfiler::RecordProgramBind(m_id);
 }
@@ -280,7 +279,6 @@ void GLGpuProgram::Unbind()
 {
     ZoneScopedN("GLGpuProgram_Unbind");
     CALL_GL_FUNC(glUseProgram(0));
-    if (IsBinding()) s_bindingShader.store(0);
 }
 
 uint32_t GLGpuProgram::Alloc()

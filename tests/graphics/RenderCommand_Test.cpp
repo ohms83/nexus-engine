@@ -1,4 +1,5 @@
 #include "nexus/Nexus.h"
+#include "nexus/console/ConsoleCommand.h"
 #include "nexus/graphics/debug/Gizmos.h"
 #include "nexus/memory/CopyBuffer.h"
 #include "nexus/scene/renderpass/OverlayPass.h"
@@ -6,8 +7,11 @@
 #include "helpers/TestRenderingInterface.h"
 
 #include <SDL3/SDL.h>
+#include <atomic>
+#include <barrier>
 #include <cstddef>
 #include <cstring>
+#include <thread>
 
 using namespace nxs;
 
@@ -69,6 +73,136 @@ namespace
         Ref<FakeRendering> rendering = NewRef<FakeRendering>();
         RenderSystem renderSystem {rendering, &factory};
     };
+}
+
+TEST_F(TransformGizmoTest, ReinitializationRegistersLineSizeAgain)
+{
+    Gizmos::Destroy();
+    Gizmos::Init(renderSystem, 6.0f);
+    EXPECT_EQ(Console::GetCVar("gizmo.linesize").GetFloat(), 6.0f);
+    Console::GetCVar("gizmo.linesize").SetArgs("8");
+
+    Gizmos::DrawLine(glm::vec3(0), glm::vec3(1), Color3F::White);
+    Array<RenderCommand> commands;
+    Gizmos::CreateRenderCommands(commands, renderSystem);
+    ASSERT_EQ(commands.size(), 1u);
+    const auto buffer = std::dynamic_pointer_cast<CapturingVertexBuffer>(commands[0].vertexBuffer);
+    ASSERT_NE(buffer, nullptr);
+    ASSERT_EQ(buffer->vertices.size(), 4u);
+    EXPECT_EQ(buffer->vertices[0].size, 8.0f);
+}
+
+TEST_F(TransformGizmoTest, ConcurrentDrawingAndUploadPreserveCompletePrimitives)
+{
+    constexpr int workerCount = 6;
+    constexpr int iterations = 40;
+    std::barrier start(workerCount + 1);
+    std::atomic<int> completed = 0;
+    auto& lineSize = Console::GetCVar("gizmo.linesize");
+    std::vector<std::thread> workers;
+    for (int worker = 0; worker < workerCount; ++worker)
+    {
+        workers.emplace_back([&, worker]
+        {
+            start.arrive_and_wait();
+            for (int i = 0; i < iterations; ++i)
+            {
+                if (worker == 0 && i % 10 == 0)
+                {
+                    lineSize.SetArgs(i % 20 == 0 ? "3" : "10");
+                }
+                Gizmos::DrawPoint(glm::vec3(worker, i, 0), Color3F::White);
+                Gizmos::DrawLine(glm::vec3(0), glm::vec3(1), Color3F::White);
+                Gizmos::DrawLocalAxes(glm::vec3(0));
+                Gizmos::DrawTransformGizmo(glm::mat4x3(1.0f));
+                Gizmos::DrawOutlineBox(glm::vec3(0), glm::vec3(1));
+                Gizmos::DrawOutlineSphere(glm::vec3(0), 1.0f, glm::mat4(1), 3);
+            }
+            ++completed;
+        });
+    }
+
+    start.arrive_and_wait();
+    do
+    {
+        Array<RenderCommand> commands;
+        Gizmos::CreateRenderCommands(commands, renderSystem);
+    } while (completed.load() != workerCount);
+    for (auto& worker : workers) worker.join();
+
+    Array<RenderCommand> commands;
+    Gizmos::CreateRenderCommands(commands, renderSystem);
+    ASSERT_EQ(commands.size(), 4u);
+    constexpr size_t shapes = workerCount * iterations;
+    const std::array<size_t, 4> vertices = {shapes, shapes * 7 * 4, shapes * 12 * 4, shapes * 9 * 4};
+    const std::array<size_t, 4> indices = {shapes, shapes * 7 * 6 - 2, shapes * 12 * 6 - 2, shapes * 9 * 6 - 2};
+    for (size_t i = 0; i < commands.size(); ++i)
+    {
+        EXPECT_EQ(commands[i].indexCount, indices[i]);
+        const auto buffer = std::dynamic_pointer_cast<CapturingVertexBuffer>(commands[i].vertexBuffer);
+        ASSERT_NE(buffer, nullptr);
+        ASSERT_EQ(buffer->vertices.size(), vertices[i]);
+        if (i == 0) continue;
+        for (size_t vertex = 0; vertex < buffer->vertices.size(); vertex += 4)
+        {
+            const auto& first = buffer->vertices[vertex];
+            EXPECT_TRUE(first.size == 3.0f || first.size == 10.0f);
+            for (size_t corner = 1; corner < 4; ++corner)
+            {
+                EXPECT_EQ(buffer->vertices[vertex + corner].position, first.position);
+                EXPECT_EQ(buffer->vertices[vertex + corner].otherPosition, first.otherPosition);
+                EXPECT_EQ(buffer->vertices[vertex + corner].size, first.size);
+            }
+        }
+    }
+}
+
+TEST_F(TransformGizmoTest, ConcurrentClearDrawingAndUploadKeepBatchesConsistent)
+{
+    std::barrier start(3);
+    std::atomic<int> completed = 0;
+    std::thread drawing([&]
+    {
+        start.arrive_and_wait();
+        for (int i = 0; i < 2000; ++i)
+        {
+            Gizmos::DrawLine(glm::vec3(0), glm::vec3(1), Color3F::White);
+        }
+        ++completed;
+    });
+    std::thread clearing([&]
+    {
+        start.arrive_and_wait();
+        for (int i = 0; i < 2000; ++i) Gizmos::Clear();
+        ++completed;
+    });
+
+    start.arrive_and_wait();
+    do
+    {
+        Array<RenderCommand> commands;
+        Gizmos::CreateRenderCommands(commands, renderSystem);
+        EXPECT_LE(commands.size(), 1u);
+        if (!commands.empty())
+        {
+            const auto buffer = std::dynamic_pointer_cast<CapturingVertexBuffer>(commands[0].vertexBuffer);
+            EXPECT_NE(buffer, nullptr);
+            EXPECT_EQ((commands[0].indexCount + 2) % 6, 0u);
+            if (buffer)
+            {
+                EXPECT_EQ(buffer->vertices.size(), (commands[0].indexCount + 2) / 6 * 4);
+            }
+        }
+    } while (completed.load() != 2);
+    drawing.join();
+    clearing.join();
+
+    Gizmos::Clear();
+    Gizmos::DrawLine(glm::vec3(0), glm::vec3(1), Color3F::White);
+    Array<RenderCommand> commands;
+    Gizmos::CreateRenderCommands(commands, renderSystem);
+    ASSERT_EQ(commands.size(), 1u);
+    EXPECT_EQ(commands[0].indexCount, 4u);
 }
 
 TEST_F(TransformGizmoTest, DrawsTransformedColoredAxesAndBatchesWithLines)
@@ -167,7 +301,7 @@ TEST_F(TransformGizmoTest, ExpandsOutlineShapesAndPreservesPointRendering)
     EXPECT_EQ(pointBuffer->vertices[0].side, 0.0f);
 }
 
-TEST(GizmoRenderingTest, ThickLinesRenderWithBackFaceCulling)
+static void VerifyThickLinesRenderWithBackFaceCulling()
 {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
     {
@@ -242,4 +376,13 @@ TEST(GizmoRenderingTest, ThickLinesRenderWithBackFaceCulling)
     EXPECT_GT(channelAt(13, 64, 2), 200);
     EXPECT_GT(channelAt(64, 88, 0), 200);
     EXPECT_GT(channelAt(64, 88, 1), 200);
+}
+
+TEST(GizmoRenderingTest, ThickLinesRenderWithBackFaceCulling)
+{
+    VerifyThickLinesRenderWithBackFaceCulling();
+    if (!testing::Test::HasFatalFailure() && !testing::Test::IsSkipped())
+    {
+        VerifyThickLinesRenderWithBackFaceCulling();
+    }
 }

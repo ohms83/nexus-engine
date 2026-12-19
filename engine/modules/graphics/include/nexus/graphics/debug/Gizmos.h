@@ -13,6 +13,13 @@ NXS_NAMESPACE
 {
     class RenderSystem;
 
+    //! Gizmo operations are serialized; drawing may be called from worker threads.
+    //! Init, Destroy and CreateRenderCommands require the graphics-context thread.
+    //! Init must precede drawing, and all drawing must finish before Destroy.
+    //! Console registry access and Gizmos initialization/teardown must not overlap.
+    //! Line-size writes are synchronized with drawing; callers must synchronize
+    //! other console reads and writes themselves.
+    //! Callers must keep the RenderSystem alive and synchronize access to outCommands.
     class Gizmos
     {
     public:

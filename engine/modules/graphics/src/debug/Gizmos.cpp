@@ -9,9 +9,10 @@
 #include "nexus/math/Math.h"
 #include "nexus/memory/BorrowBuffer.h"
 #include "nexus/console/ConsoleCommand.h"
-#include "nexus/console/ConsoleCommand.h"
 
 #include "tracy/Tracy.hpp"
+
+#include <mutex>
 
 USING_NAMESPACE_NXS;
 
@@ -222,21 +223,60 @@ namespace
         size_t m_newMaxIndex = 0;
     };
 
-    const int POINT     = 0;
-    const int LINE      = 1;
-    const int BOX       = 2;
-    const int SPHERE    = 3;
+    enum class ShapeType : int8_t
+    {
+        Point,
+        Line,
+        Box,
+        Sphere
+    };
 
-    std::map<int, Ref<VertexData>> s_vertexDataList;
+    std::mutex s_mutex;
+    std::map<ShapeType, Ref<VertexData>> s_vertexDataList;
     Ref<Shader> s_overlayShader;
     Ref<Material> s_overlayMaterial;
 
-    // Console variables
-    Ptr<ConsoleVariable> s_lineSize;
+    class LineSizeVariable final : public ConsoleVariable
+    {
+    public:
+        explicit LineSizeVariable(float lineSize)
+            : ConsoleVariable(
+                "gizmo.linesize",
+                std::format("{}", lineSize),
+                "Configure how thick the gizmos line should be in pixel")
+        {
+        }
+
+        void SetArgs(const Array<std::string>& args) override
+        {
+            std::lock_guard lock(s_mutex);
+            ConsoleVariable::SetArgs(args);
+        }
+
+        void SetArgs(const std::string& args) override
+        {
+            std::lock_guard lock(s_mutex);
+            ConsoleVariable::SetArgs(args);
+        }
+    };
+
+    Ptr<LineSizeVariable> s_lineSize;
+
+    VertexData& GetShapeVertex(ShapeType type)
+    {
+        NXS_ASSERT(s_vertexDataList.contains(type));
+        return *s_vertexDataList.at(type);
+    }
+
+    void AddLineVertex(ShapeType type, const glm::vec3& start, const glm::vec3& end, const Color3F& color)
+    {
+        NXS_ASSERT(s_lineSize);
+        GetShapeVertex(type).AddLine(start, end, color, s_lineSize->GetFloat());
+    }
 }
 
 // Shader sources
-static auto s_vertexShaderSource = R"(
+static constexpr auto s_vertexShaderSource = R"(
 #version 330 core
 layout (location = 0) in vec3 aPos;
 layout (location = 2) in vec3 aColor;
@@ -279,7 +319,7 @@ void main()
 }
 )";
 
-static auto s_fragmentShaderSource = R"(
+static constexpr auto s_fragmentShaderSource = R"(
 #version 330 core
 out vec4 FragColor;
 in vec3 Color;
@@ -307,6 +347,8 @@ void main()
 
 void Gizmos::Init(const RenderSystem& renderSystem, float lineSize)
 {
+    std::lock_guard lock(s_mutex);
+    NXS_ASSERT(s_vertexDataList.empty() && !s_lineSize);
     const auto& gpuResourceFactory = renderSystem.GetGpuResourceFactory();
 
     s_overlayShader = NewRef<Shader>("_OverlayShader", 0);
@@ -324,20 +366,18 @@ void Gizmos::Init(const RenderSystem& renderSystem, float lineSize)
     s_overlayMaterial->depthTest = false;
     s_overlayMaterial->depthWrite = false;
 
-    s_vertexDataList.emplace(POINT, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Point));
-    s_vertexDataList.emplace(LINE, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::TriangleStrip));
-    s_vertexDataList.emplace(BOX, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
-    s_vertexDataList.emplace(SPHERE, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
+    s_vertexDataList.emplace(ShapeType::Point, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::Point));
+    s_vertexDataList.emplace(ShapeType::Line, NewRef<VertexData>(100, gpuResourceFactory, DrawMode::TriangleStrip));
+    s_vertexDataList.emplace(ShapeType::Box, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
+    s_vertexDataList.emplace(ShapeType::Sphere, NewRef<VertexData>(200, gpuResourceFactory, DrawMode::TriangleStrip));
 
-    s_lineSize = NewPtr<ConsoleVariable>(
-        "gizmo.linesize",
-        std::format("{}", lineSize),
-        "Configure how thick the gizmos line should be in pixel"
-    );
+    s_lineSize = NewPtr<LineSizeVariable>(lineSize);
 }
 
 void Gizmos::Destroy()
 {
+    std::lock_guard lock(s_mutex);
+    s_lineSize.reset();
     s_overlayShader.reset();
     s_overlayMaterial.reset();
     s_vertexDataList.clear();
@@ -345,6 +385,7 @@ void Gizmos::Destroy()
 
 void Gizmos::Clear()
 {
+    std::lock_guard lock(s_mutex);
     for (auto [index, vertexData] : s_vertexDataList)
     {
         vertexData->Clear();
@@ -353,6 +394,7 @@ void Gizmos::Clear()
 
 void Gizmos::CreateRenderCommands(Array<RenderCommand>& outCommands, RenderSystem& renderSystem)
 {
+    std::lock_guard lock(s_mutex);
     static const Sphere boundingSphere { glm::vec3(0), FLT_MAX };
 
     auto renderInterface = renderSystem.GetRenderInterface();
@@ -389,9 +431,10 @@ void Gizmos::DrawPoint(
     const Color3F& color,
     float size)
 {
-    auto pointVertex = s_vertexDataList[POINT];
-    pointVertex->AddVertex(position, color, size);
-    pointVertex->AddIndex(pointVertex->NumIndex());
+    std::lock_guard lock(s_mutex);
+    auto& pointVertex = GetShapeVertex(ShapeType::Point);
+    pointVertex.AddVertex(position, color, size);
+    pointVertex.AddIndex(pointVertex.NumIndex());
 }
 
 void Gizmos::DrawLine(
@@ -399,8 +442,8 @@ void Gizmos::DrawLine(
     const glm::vec3& end,
     const Color3F& color)
 {
-    auto lineVertex = s_vertexDataList[LINE];
-    lineVertex->AddLine(start, end, color, s_lineSize->GetFloat());
+    std::lock_guard lock(s_mutex);
+    AddLineVertex(ShapeType::Line, start, end, color);
 }
 
 void Gizmos::DrawLocalAxes(
@@ -409,6 +452,7 @@ void Gizmos::DrawLocalAxes(
     float axisLength,
     const std::array<Color3F, 3>& axisColors)
 {
+    std::lock_guard lock(s_mutex);
     std::array<glm::vec3, 3> axes = {
         glm::vec3 {axisLength, 0, 0},
         glm::vec3 {0, axisLength, 0},
@@ -417,7 +461,7 @@ void Gizmos::DrawLocalAxes(
 
     for (int i = 0; i < 3; ++i)
     {
-        DrawLine(position, position + (rotation * axes[i]), axisColors[i]);
+        AddLineVertex(ShapeType::Line, position, position + (rotation * axes[i]), axisColors[i]);
     }
 }
 
@@ -427,6 +471,8 @@ void Gizmos::DrawOutlineBox(
     const glm::mat4& transform,
     const Color3F& color)
 {
+    std::lock_guard lock(s_mutex);
+    NXS_ASSERT(s_lineSize);
     const std::array<glm::vec3, 8> boxVertices = {
         glm::vec3 {-1.0f,  1.0f,  1.0f},
         glm::vec3 {-1.0f, -1.0f,  1.0f},
@@ -455,7 +501,7 @@ void Gizmos::DrawOutlineBox(
         3, 7,
     };
 
-    auto boxVertex = s_vertexDataList[BOX];
+    auto& boxVertex = GetShapeVertex(ShapeType::Box);
     std::array<glm::vec3, 8> transformedVertices;
     for (size_t i = 0; i < boxVertices.size(); ++i)
     {
@@ -464,7 +510,7 @@ void Gizmos::DrawOutlineBox(
 
     for (size_t i = 0; i < boxIndices.size(); i += 2)
     {
-        boxVertex->AddLine(
+        boxVertex.AddLine(
             transformedVertices[boxIndices[i]],
             transformedVertices[boxIndices[i + 1]],
             color,
@@ -487,7 +533,9 @@ void Gizmos::DrawOutlineSphere(
         return;
     }
 
-    auto sphereVertex = s_vertexDataList[SPHERE];
+    std::lock_guard lock(s_mutex);
+    NXS_ASSERT(s_lineSize);
+    auto& sphereVertex = GetShapeVertex(ShapeType::Sphere);
     const float theta = 2 * Math::PI / FLOAT_CAST(numSegments);
     const auto addCircle = [&](const auto& pointAt, const Color3F& color)
     {
@@ -497,7 +545,7 @@ void Gizmos::DrawOutlineSphere(
             const float endAngle = theta * FLOAT_CAST((i + 1) % numSegments);
             const auto start = glm::vec3(transform * glm::vec4(position + pointAt(startAngle), 1));
             const auto end = glm::vec3(transform * glm::vec4(position + pointAt(endAngle), 1));
-            sphereVertex->AddLine(start, end, color, s_lineSize->GetFloat());
+            sphereVertex.AddLine(start, end, color, s_lineSize->GetFloat());
         }
     };
 
@@ -509,10 +557,11 @@ void Gizmos::DrawOutlineSphere(
 
 void Gizmos::DrawTransformGizmo(const glm::mat4x3& globalTransform)
 {
+    std::lock_guard lock(s_mutex);
     const auto& origin = globalTransform[3];
     const std::array<Color3F, 3> axisColors = {Color3F::Red, Color3F::Green, Color3F::Blue};
     for (int i = 0; i < 3; ++i)
     {
-        DrawLine(origin, (origin + globalTransform[i]) * 20.f, axisColors[i]);
+        AddLineVertex(ShapeType::Line, origin, (origin + globalTransform[i]) * 20.f, axisColors[i]);
     }
 }
