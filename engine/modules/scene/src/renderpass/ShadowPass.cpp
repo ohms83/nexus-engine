@@ -17,23 +17,24 @@ DEFINE_LOG(ShadowPass);
 
 namespace
 {
-    void BindAlphaTestTextures(GpuProgram& shadowProgram, const Ref<Material>& material)
+    void BindAlphaTestTextures(GpuProgram& shadowProgram, const Material* material)
     {
-        Ref<Texture> diffuseMap;
-        Ref<Texture> opacityMap;
+        ZoneScopedN("ShadowPass_BindAlphaTestTextures");
+        Texture* diffuseMap = nullptr;
+        Texture* opacityMap = nullptr;
         if (material)
         {
-            for (uint32_t slot = 0; slot < material->TextureCount(); ++slot)
+            const auto& textures = material->GetAllTextures();
+            for (const auto& textureInfo : textures)
             {
-                const auto type = material->GetTextureType(slot);
-                const auto texture = material->GetTexture(slot);
+                const auto type = textureInfo.type;
                 if (type == TextureType::Diffuse)
                 {
-                    diffuseMap = texture;
+                    diffuseMap = textureInfo.texture.get();
                 }
                 else if (type == TextureType::Opacity)
                 {
-                    opacityMap = texture;
+                    opacityMap = textureInfo.texture.get();
                 }
             }
         }
@@ -205,14 +206,8 @@ bool ShadowPass::CreatePointShadowShader(const IGpuResourceFactory& factory)
         void main()
         {
             float alpha = 1.0;
-            if (_HasDiffuseMap != 0)
-            {
-                alpha *= texture(_DiffuseMap, ShadowTexCoord0).a;
-            }
-            if (_HasOpacityMap != 0)
-            {
-                alpha *= texture(_OpacityMap, ShadowTexCoord0).r;
-            }
+            alpha *= _HasDiffuseMap * texture(_DiffuseMap, ShadowTexCoord0).a;
+            alpha *= _HasOpacityMap * texture(_OpacityMap, ShadowTexCoord0).r;
             if (alpha < 0.5)
             {
                 discard;
@@ -345,8 +340,8 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         }
     }
 
-    auto shadowProgram = m_directShadowProgram;
-    shadowProgram->Bind();
+    auto& shadowProgram = *m_directShadowProgram;
+    shadowProgram.Bind();
 
     for (auto* light : lights)
     {
@@ -464,7 +459,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         auto& shadowMap = shadowLight->BindShadowMap(rs);
         shadowMap.lightSpaceMatrices.clear();
         shadowMap.lightSpaceMatrices.emplace_back(m_lightSpaceMatrix);
-        shadowProgram->SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
+        shadowProgram.SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
     
         {
             ZoneScopedN("ShadowPass_RenderShadowMap");
@@ -473,15 +468,25 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
             {
                 ZoneScopedN("ShadowPass_RenderShadowMesh");
                 const auto& mesh = shadowMesh.mesh;
-                if (!mesh->GetVertexBuffer() || !mesh->GetIndexBuffer()) continue;
-
+                const auto vertexBuffer = mesh->GetVertexBuffer();
                 const auto indexBuffer = mesh->GetIndexBuffer();
-                shadowProgram->SetUniformMatrix(
+                if (!vertexBuffer || !indexBuffer) continue;
+
+                shadowProgram.SetUniformMatrix(
                     "_Model",
                     shadowMesh.modelMatrix,
                     false);
-                BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial());
-                mesh->GetVertexBuffer()->Bind();
+                const auto material = mesh->GetMaterial().get();
+                if (material->blendMode == BlendMode::None)
+                {
+                    shadowProgram.SetUniformInt("_HasDiffuseMap", 0);
+                    shadowProgram.SetUniformInt("_HasOpacityMap", 0);
+                }
+                else
+                {
+                    BindAlphaTestTextures(shadowProgram, material);
+                }
+                vertexBuffer->Bind();
                 rs.DrawIndexed(indexBuffer);
             }
         }
@@ -490,7 +495,7 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         sceneCtx.shadowMaps.emplace_back(shadowMap);
     }
 
-    shadowProgram->Unbind();
+    shadowProgram.Unbind();
 }
 
 void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
@@ -651,7 +656,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
                 "_Model",
                 shadowMesh.modelMatrix,
                 false);
-            BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial());
+            BindAlphaTestTextures(*shadowProgram, mesh->GetMaterial().get());
             mesh->GetVertexBuffer()->Bind();
             rs.DrawIndexed(mesh->GetIndexBuffer());
         }

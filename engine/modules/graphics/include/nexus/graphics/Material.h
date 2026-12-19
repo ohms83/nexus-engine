@@ -94,6 +94,14 @@ NXS_NAMESPACE
     public:
         explicit Material(std::string path, uint32_t resourceId);
 
+        struct TextureInfo
+        {
+            Ref<Texture> texture;
+            TextureType type;
+            std::string uniformName;
+            std::string path;
+        };
+
         MaterialShadingModel shadingModel = MaterialShadingModel::BlinnPhong;
         Color3F ambient {0.2f, 0.2f, 0.2f};
         Color3F diffuse {0.8f, 0.8f, 0.8f};
@@ -132,10 +140,15 @@ NXS_NAMESPACE
          * @return Newly added texture's slot.
          */
         MAYBE_UNUSED int32_t AddTexture(Ref<Texture> texture, std::string uniform);
-        Ref<Texture> GetTexture(uint32_t slot);
+        Ref<Texture> GetTexture(uint32_t slot) const;
 
         //! Check whether a texture of the specified type is used in this material.
         bool HasTextureType(TextureType type) const;
+
+        const Array<TextureInfo>& GetAllTextures() const
+        {
+            return m_textures;
+        }
 
         void SetShader(Ref<Shader> shader);
         Ref<Shader> GetShader() const
@@ -172,13 +185,6 @@ NXS_NAMESPACE
         Ref<Shader> m_shader;
         std::string m_shaderPath;
 
-        struct TextureInfo
-        {
-            Ref<Texture> texture;
-            TextureType type;
-            std::string uniformName;
-            std::string path;
-        };
         Array<TextureInfo> m_textures;
     };
 }

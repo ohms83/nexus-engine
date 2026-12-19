@@ -90,7 +90,7 @@ int32_t Material::AddTexture(Ref<Texture> texture, std::string uniform)
     return slot;
 }
 
-Ref<Texture> Material::GetTexture(uint32_t slot)
+Ref<Texture> Material::GetTexture(uint32_t slot) const
 {
     if (slot < m_textures.size()) return m_textures[slot].texture;
     LOG_ERROR(LogMaterial, std::format("Invalid slot: {}", slot));
