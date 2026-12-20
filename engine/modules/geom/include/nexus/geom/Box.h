@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nexus/NxsCommon.h"
+#include "nexus/container/Array.h"
 
 NXS_NAMESPACE
 {
@@ -58,6 +59,22 @@ NXS_NAMESPACE
             auto max = glm::min(GetMax(), b.GetMax());
             center = (min + max) * 0.5f;
             extent = (max - min) * 0.5f;
+        }
+
+        /** 
+         * @brief Compute a bounding box that covers all the points.
+         */
+        void Cover(const Array<glm::vec3>& points)
+        {
+            glm::vec3 minPoint(FLT_MAX);
+            glm::vec3 maxPoint(-FLT_MAX);
+            for (const auto& point : points)
+            {
+                minPoint = glm::min(minPoint, point);
+                maxPoint = glm::max(maxPoint, point);
+            }
+            center = (minPoint + maxPoint) * 0.5f;
+            extent = (maxPoint - minPoint) * 0.5f;
         }
 
         glm::vec3 center;
