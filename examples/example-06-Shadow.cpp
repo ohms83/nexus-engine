@@ -50,12 +50,6 @@ public:
             glm::vec3(0, 1, 0)));
     }
 
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        if (!m_scene) return;
-        m_scene->Render(renderSystem);
-    }
-
     void DrawUI() override
     {
         ImGui::Begin("Shadow Settings");
@@ -291,6 +285,7 @@ private:
 
 protected:
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     nxs::CameraComponent m_camera;
     glm::vec3 m_euler {};
     glm::vec3 m_modelOffset {};

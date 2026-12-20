@@ -43,7 +43,7 @@ public:
     {
     }
 
-    void Render(nxs::RenderSystem& renderSystem) override
+    void Render(nxs::RenderSystem& rs) override
     {
         const auto inputManager = nxs::Engine::Instance().GetInputManager();
         const glm::vec2 euler = inputManager->GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
@@ -80,7 +80,7 @@ public:
             }
         }
 
-        m_scene->Render(renderSystem);
+        m_renderer->Render(rs, *m_scene);
     }
 
     void DrawUI() override
@@ -156,15 +156,18 @@ public:
 protected:
     bool Init_Internal() override
     {
-        auto& renderSystem = GetRenderSystem();
-        renderSystem.GetRenderInterface()->SetClearColor(0x303030ff);
+        auto& rs = GetRenderSystem();
+        rs.GetRenderInterface()->SetClearColor(0x303030ff);
 
         const auto engine = nxs::Engine::Instance();
-        m_modelLoader = std::make_unique<nxs::ModelLoader>(
+        m_modelLoader = nxs::NewPtr<nxs::ModelLoader>(
             engine.GetResourceManager()
         );
 
         m_scene = nxs::NewRef<nxs::Scene>("Main Scene");
+
+        m_renderer = nxs::NewRef<nxs::ForwardSceneRenderer>();
+        m_renderer->Init(nxs::GetGpuResourceFactory(), rs);
 
         InitScene();
         InitLights();
@@ -284,6 +287,7 @@ private:
 
 protected:
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     nxs::CameraComponent m_camera;
     nxs::Ref<nxs::PointLight> m_pointLights[2] {};
     nxs::Ref<nxs::DirectionalLight> m_directionalLight;

@@ -12,14 +12,12 @@ static const nxs::Array<std::string> modelLabels = {
     "Old Car",
 };
 static const nxs::Array<glm::vec3> modelScales = {
-    glm::vec3(0.01f),
+    glm::vec3(0.5f),
 };
 
 static const char* currentLabel = modelLabels[0].c_str();
 static int selectedModel = 0;
 static float scale = 1.0f;
-static bool drawBox = false;
-static bool drawSphere = false;
 
 class Example_07 final : public nxs::Application
 {
@@ -36,12 +34,6 @@ public:
             m_lightRoot->GetOrientation(),
             glm::radians(30.f * dt),
             glm::vec3(0, 1, 0)));
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        if (!m_scene) return;
-        m_scene->Render(renderSystem);
     }
 
     void DrawUI() override
@@ -72,8 +64,6 @@ public:
                 }
                 ImGui::EndCombo();
             }
-            ImGui::Checkbox("Draw Sphere", &drawSphere);
-            ImGui::Checkbox("Draw Box", &drawBox);
         }
         ImGui::End();
 
@@ -139,6 +129,8 @@ protected:
         auto model = PTR_CAST<nxs::Model>(m_loadedModels[index]->resource);
         if (!model) return;
 
+        const auto mesh = model->GetMeshes()[0];
+        meshComp->meshPath = modelPaths[index];
         meshComp->SetMesh(model->GetMeshes()[0]);
     }
 
@@ -181,19 +173,16 @@ private:
         camera->SetPosition({8, 8, 8});
         camera->LookAt(glm::vec3(0), glm::vec3(0, 1, 0));
 
-        if (m_loadModel)
+        for (int i = 0; i < modelPaths.size(); i++)
         {
-            for (int i = 0; i < modelPaths.size(); i++)
-            {
-                // Preload models
-                m_loadedModels.emplace_back(LoadModel(i));
-            }
-
-            auto node = m_scene->EmplaceChild<nxs::SceneNode>("Model");
-            node->AddComponent<nxs::MeshComponent>();
-            node->SetScale(modelScales[0]);
-            node->SetPosition({0, 0.2f, 0});
+            // Preload models
+            m_loadedModels.emplace_back(LoadModel(i));
         }
+
+        auto node = m_scene->EmplaceChild<nxs::SceneNode>("Model");
+        node->AddComponent<nxs::MeshComponent>();
+        node->SetScale(modelScales[0]);
+        node->SetPosition({0, 0.2f, 0});
 
         auto resourceManager = nxs::Engine::Instance().GetResourceManager();
         const auto roadAlbedo = resourceManager->Get<nxs::Texture>(
@@ -235,7 +224,11 @@ private:
         auto result = m_modelLoader->LoadAsync(assetPath, index, *taskScheduler, [this](nxs::Ref<nxs::Resource> resource)
         {
             const auto model = PTR_CAST<nxs::Model>(resource);
-            if (model) ApplyPbrTextures(model);
+            if (model)
+            {
+                model->ComputeBounds();
+                ApplyPbrTextures(model);
+            }
         });
 
         taskScheduler->ScheduleTask(nxs::NewRef<nxs::RepeatTask>(-1, [result]() -> bool
@@ -301,8 +294,6 @@ private:
 
     void UpdateModel()
     {
-        if (!m_loadModel) return;
-
         const auto inputManager = nxs::Engine::Instance().GetInputManager();
         const glm::vec2 euler = inputManager->GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
         m_euler.x += euler.x;
@@ -317,6 +308,7 @@ private:
 
 protected:
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     nxs::Ref<nxs::SceneNode> m_lightRoot;
     nxs::CameraComponent m_camera;
     nxs::Color3F m_ambient {0.5, 0.5, 0.5};

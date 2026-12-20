@@ -11,7 +11,7 @@
 
 USING_NAMESPACE_NXS;
 
-ForwardSceneRenderer::ForwardSceneRenderer(const RenderSystem& renderSystem)
+ForwardSceneRenderer::ForwardSceneRenderer()
 {
     RegisterPerFrameRenderPass(RenderPassQueue::Shadow, NewRef<ShadowPass>());
 

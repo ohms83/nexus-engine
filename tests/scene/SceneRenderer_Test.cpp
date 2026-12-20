@@ -458,29 +458,6 @@ TEST(SceneRendererTest, ViewportResizeConnectionFollowsRendererLifetime)
     EXPECT_EQ(renderSystem.onViewportResize.slot_count(), 0u);
 }
 
-TEST(SceneRendererTest, FailedRendererInitializationKeepsPreviousRenderer)
-{
-    auto scene = NewRef<Scene>("scene");
-    auto rendering = NewRef<FakeRendering>();
-    FakeGpuResourceFactory factory;
-    RenderSystem renderSystem(rendering, &factory);
-    GraphicsConfig fakeConfig {};
-    auto previous = NewRef<CountingRenderer>(false);
-    auto failing = NewRef<CountingRenderer>(true);
-    previous->Init(&factory, renderSystem);
-    failing->Init(&factory, renderSystem);
-
-    scene->SetRenderer(previous);
-    scene->SetRenderer(failing);
-    scene->Render(renderSystem);
-    EXPECT_EQ(previous->renders, 1);
-    EXPECT_EQ(failing->renders, 0);
-
-    scene->SetRenderer(nullptr);
-    scene->Render(renderSystem);
-    EXPECT_EQ(previous->renders, 1);
-}
-
 TEST(SceneRendererTest, InactiveAncestorExcludesCameraAndLight)
 {
     auto scene = NewRef<Scene>("scene");

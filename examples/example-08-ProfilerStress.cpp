@@ -27,7 +27,8 @@ public:
         LOG_DEBUG(LogTemp, std::format("Num nodes={}", m_numNodes));
         m_scene = nxs::NewRef<nxs::Scene>("ProfilerScene");
         m_scene->AddChild(m_root);
-        m_scene->SetRenderer(std::make_unique<nxs::ForwardSceneRenderer>(GetRenderSystem()));
+        m_renderer = nxs::NewPtr<nxs::ForwardSceneRenderer>();
+        m_renderer->Init(nxs::GetGpuResourceFactory(), GetRenderSystem());
         return true;
     }
 
@@ -98,6 +99,7 @@ private:
     nxs::Array<nxs::Ref<nxs::SceneNode>> m_leaveNodes;
     nxs::Ref<nxs::SceneNode> m_root;
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     uint64_t m_lastLogMs = 0;
     uint32_t m_numNodes = 0;
 };

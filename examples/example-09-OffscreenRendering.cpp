@@ -12,7 +12,7 @@ class Example_09 final : public nxs::Application
 public:
     ~Example_09() override = default;
 
-    void Render(nxs::RenderSystem& renderSystem) override
+    void Render(nxs::RenderSystem& rs) override
     {
         m_cubeOrientation.Rotate(
             45.f * GetDeltaTime(),
@@ -25,7 +25,7 @@ public:
 
         if (m_scene)
         {
-            m_scene->Render(renderSystem);
+            m_renderer->Render(rs, *m_scene);
         }
     }
 
@@ -49,8 +49,8 @@ public:
 protected:
     bool Init_Internal() override
     {
-        auto& renderSystem = GetRenderSystem();
-        renderSystem.GetRenderInterface()->SetClearColor(0x202020ff);
+        auto& rs = GetRenderSystem();
+        rs.GetRenderInterface()->SetClearColor(0x202020ff);
 
         m_scene = nxs::NewRef<nxs::Scene>("Offscreen Scene");
         m_scene->Ambient() = {0.25f, 0.25f, 0.25f};
@@ -88,13 +88,15 @@ protected:
         light->Properties().color = {1.f, 1.f, 1.f};
         light->Direction() = {0.5f, -1.f, 0.25f};
 
-        m_scene->SetRenderer(nxs::NewPtr<nxs::ForwardSceneRenderer>(renderSystem));
+        m_renderer = nxs::NewPtr<nxs::ForwardSceneRenderer>();
+        m_renderer->Init(nxs::GetGpuResourceFactory(), GetRenderSystem());
         return true;
     }
 
 private:
     nxs::Ref<nxs::Scene> m_scene;
     nxs::Ref<nxs::SceneNode> m_cube;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     nxs::Ref<nxs::RenderTarget> m_offscreenTarget;
     nxs::TransformComponent m_cubeOrientation;
 };

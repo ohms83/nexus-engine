@@ -26,7 +26,6 @@ NXS_NAMESPACE
         {
             NXS_ASSERT(!name.empty());
             auto scene = NewRef<SceneType>(name, std::forward(args)...);
-            scene->SetRenderer(m_renderer);
             m_sceneList.push_back(scene);
             return scene;
         }
@@ -57,6 +56,8 @@ NXS_NAMESPACE
 
         Ref<Scene> GetCurrentScene() const { return m_current; }
         Ref<Scene> GetNextScene() const { return m_next; }
+
+        Ref<SceneRenderer> GetRenderer() const { return m_renderer; }
 
         void Update(float dt);
         void Render(RenderSystem &renderSystem);

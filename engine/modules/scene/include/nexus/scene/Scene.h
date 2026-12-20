@@ -6,14 +6,12 @@
 
 #include "SceneNode.h"
 #include "ScenePartition.h"
-#include "renderer/SceneRenderer.h"
 #include "component/LightComponent.h"
 
 DECLARE_LOG_EXTERN(Scene);
 
 NXS_NAMESPACE
 {
-    class RenderSystem;
     class TaskScheduler;
     class TextureProxy;
 
@@ -30,10 +28,6 @@ NXS_NAMESPACE
 
         virtual void OnEnter() {}
         virtual void OnExit() {}
-        virtual void Render(RenderSystem& renderSystem) const;
-
-        void SetRenderer(Ref<SceneRenderer> renderer);
-        Ref<const SceneRenderer> GetRenderer() const { return m_renderer; };
 
         void SetPartition(Ref<IScenePartition> partition);
         void RefreshPartition();
@@ -56,7 +50,6 @@ NXS_NAMESPACE
 
     protected:
         // --- Rendering ---
-        Ref<SceneRenderer> m_renderer;
         Ref<IScenePartition> m_partition;
         Ref<TextureProxy> m_skybox;
     };

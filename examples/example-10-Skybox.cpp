@@ -41,11 +41,6 @@ public:
         }
     }
 
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        if (m_scene) m_scene->Render(renderSystem);
-    }
-
 protected:
     bool Init_Internal() override
     {
