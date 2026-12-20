@@ -52,7 +52,7 @@ void Mesh::ComputeBounds()
 void Mesh::AcceptReflector(IReflector& r)
 {
     r.SetMarker("Mesh");
-    r.VisitObject("Material", D_CAST<IReflectable&>(*m_material));
+    r.VisitObject("Material", D_CAST<IReflectable*>(m_material.get()));
 }
 
 VariantData Mesh::Serialize() const

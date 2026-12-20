@@ -143,17 +143,17 @@ bool PropertyWindow::VisitColor4_Implement(const std::string& name, Color4F& val
     return ImGui::ColorEdit4(name.c_str(), R_CAST<float*>(&value), ImGuiColorEditFlags_NoInputs);
 }
 
-bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflectable&value)
+bool PropertyWindow::VisitObject_Implement(const std::string &name, IReflectable* value)
 {
     ImGui::PushID(name.c_str());
     bool valueChanged = false;
     {
-        const ObjectScope scope(*this, &value);
+        const ObjectScope scope(*this, value);
         SetMarker(name.c_str());
         auto connection = onValueChangedEvent.connect([&valueChanged](const std::string& name) {
             valueChanged = true;
         });
-        value.AcceptReflector(*this);
+        value->AcceptReflector(*this);
         connection.disconnect();
     }
     ImGui::PopID();

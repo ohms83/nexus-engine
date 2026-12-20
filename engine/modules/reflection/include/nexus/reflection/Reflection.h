@@ -182,8 +182,10 @@ NXS_NAMESPACE
             }
             return false;
         }
-        MAYBE_UNUSED bool VisitObject(const std::string& name, IReflectable& value)
+        MAYBE_UNUSED bool VisitObject(const std::string& name, IReflectable* value)
         {
+            if (!value) return false;
+
             if (VisitObject_Implement(name, value)) {
                 onValueChangedEvent(name);
                 return true;
@@ -283,7 +285,10 @@ NXS_NAMESPACE
             }
             else if constexpr (std::is_base_of_v<IReflectable, T>)
             {
-                VISIT(Object);
+                if (VisitObject_Implement(name, &value)) {
+                    onValueChangedEvent(name); 
+                    return true;
+                }
             }
             else {
                 static_assert(false);
@@ -308,7 +313,7 @@ NXS_NAMESPACE
         NODISCARD virtual bool VisitVec4_Implement(const std::string& name, glm::vec4& value) = 0;
         NODISCARD virtual bool VisitColor3_Implement(const std::string& name, Color3F& value) = 0;
         NODISCARD virtual bool VisitColor4_Implement(const std::string& name, Color4F& value) = 0;
-        NODISCARD virtual bool VisitObject_Implement(const std::string& name, IReflectable& value) = 0;
+        NODISCARD virtual bool VisitObject_Implement(const std::string& name, IReflectable* value) = 0;
         NODISCARD virtual bool VisitEnum_Implement(const std::string& name, int32_t& value, const Array<std::string>& enumStrings) = 0;
         NODISCARD virtual bool VisitBitfield_Implement(const std::string& name, uint32_t& value, const Array<BitfieldOption>& options) = 0;
     };
