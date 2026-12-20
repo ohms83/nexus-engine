@@ -12,7 +12,7 @@ class Example_09 final : public nxs::Application
 public:
     ~Example_09() override = default;
 
-    void Render(nxs::RenderSystem& rs) override
+    void OnRender(nxs::RenderSystem& rs) override
     {
         m_cubeOrientation.Rotate(
             45.f * GetDeltaTime(),
@@ -25,7 +25,7 @@ public:
 
         if (m_scene)
         {
-            m_renderer->Render(rs, *m_scene);
+            m_renderer->Render(rs);
         }
     }
 

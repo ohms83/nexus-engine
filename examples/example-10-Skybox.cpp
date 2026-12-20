@@ -9,7 +9,7 @@ class Example_10 final : public nxs::Application
 public:
     ~Example_10() override = default;
 
-    void Update() override
+    void OnUpdate() override
     {
         if (!m_scene) return;
         auto camera = PTR_CAST<nxs::Camera>(m_scene->FindNodeWithName("Camera"));

@@ -59,7 +59,7 @@ namespace
             if (fails) RegisterRenderPass(RenderPassQueue::Opaque, NewRef<FailedInitPass>());
         }
 
-        void Render(RenderSystem&, const Scene&) override { ++renders; }
+        void Render(RenderSystem&) override { ++renders; }
         int renders = 0;
     };
 
@@ -294,8 +294,9 @@ TEST(SceneRendererTest, ExecutesSelectedPassesPerViewWithFreshCommandsAndClearMa
     renderer.RegisterRenderPass(RenderPassQueue::DepthFill, depth);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, opaque);
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(first->visibilityCalls, 2u);
     EXPECT_EQ(second->visibilityCalls, 2u);
@@ -328,7 +329,8 @@ TEST(SceneRendererTest, EmptyViewStillRunsPassLifecycle)
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(begins, 1);
     EXPECT_EQ(ends, 1);
     EXPECT_EQ(pass->appendCalls, 1);
@@ -348,7 +350,7 @@ TEST(SceneRendererTest, DisabledPassDoesNotRun)
     RenderSystem renderSystem(rendering, &factory);
 
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(pass->appendCalls, 0);
     EXPECT_TRUE(rendering->drawMasks.empty());
@@ -376,7 +378,8 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
 
     view->profile.depthFill = true;
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{
         RenderPassQueue::DepthFill, RenderPassQueue::Opaque,
         RenderPassQueue::Alpha, RenderPassQueue::Overlay}));
@@ -385,14 +388,15 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
     view->profile.depthFill = false;
     view->profile.culling = static_cast<CullingFlags>(
         static_cast<uint32_t>(CullingFlags::Opaque) | static_cast<uint32_t>(CullingFlags::Alpha));
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{RenderPassQueue::Overlay}));
 
     executed.clear();
     view->profile.culling = CullingFlags::None;
     alpha->enabled = false;
     overlay->enabled = false;
-    renderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{RenderPassQueue::Opaque}));
 }
 
@@ -415,7 +419,8 @@ TEST(SceneRendererTest, RendersVisibleMeshThroughSceneCamera)
     SceneRenderer renderer;
     renderer.Init(&factory, renderSystem);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(rendering->clears, 1);
     EXPECT_EQ(rendering->drawMasks.size(), 1u);
@@ -468,19 +473,20 @@ TEST(SceneRendererTest, InactiveAncestorExcludesCameraAndLight)
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer viewRenderer;
-    viewRenderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
+    SceneRenderer renderer;
+    renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto program = NewRef<ShadowTestProgram>();
     LightParamsTestPass lightParamsPass;
 
-    viewRenderer.Init(&factory, renderSystem);
-    viewRenderer.Render(renderSystem, *scene);
+    renderer.Init(&factory, renderSystem);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(pass->appendCalls, 1);
     lightParamsPass.SetDirectLightParams(*program, *scene);
     EXPECT_EQ(program->ints["_NumDirectLight"], 1);
 
     parent->Activate(false);
-    viewRenderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(pass->appendCalls, 1);
     lightParamsPass.SetDirectLightParams(*program, *scene);
     EXPECT_EQ(program->ints["_NumDirectLight"], 0);

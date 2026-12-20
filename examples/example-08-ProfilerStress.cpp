@@ -32,31 +32,29 @@ public:
         return true;
     }
 
-    void Update() override
+    void OnUpdate() override
     {
-        Application::Update();
-
         {
-        ZoneScopedN("MakeDirty");
-        m_root->SetPosition(glm::vec3(1));
-        m_root->SetOrientation(glm::quat {1, 0, 0, 0});
-        m_root->SetScale(glm::vec3(1));
-        m_root->VisitDescendants([](nxs::SceneNode& node) {
-            node.SetPosition(glm::vec3(1));
-            node.SetOrientation(glm::quat {1, 0, 0, 0});
-            node.SetScale(glm::vec3(1));
-        });
+            ZoneScopedN("MakeDirty");
+            m_root->SetPosition(glm::vec3(1));
+            m_root->SetOrientation(glm::quat {1, 0, 0, 0});
+            m_root->SetScale(glm::vec3(1));
+            m_root->VisitDescendants([](nxs::SceneNode& node) {
+                node.SetPosition(glm::vec3(1));
+                node.SetOrientation(glm::quat {1, 0, 0, 0});
+                node.SetScale(glm::vec3(1));
+            });
         }
 
         auto begin = std::chrono::high_resolution_clock::now();
         {
-        ZoneScopedN("StressTest");
-        for (auto node : m_leaveNodes)
-        {
-            (void)node->GetGlobalPosition();
-            (void)node->GetGlobalOrientation();
-            (void)node->GetGlobalScale();
-        }
+            ZoneScopedN("StressTest");
+            for (auto node : m_leaveNodes)
+            {
+                (void)node->GetGlobalPosition();
+                (void)node->GetGlobalOrientation();
+                (void)node->GetGlobalScale();
+            }
         }
 
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -67,12 +65,6 @@ public:
             LOG_INFO(LogTemp, std::format("ProfilerStress: {} ms for {} nodes", elapsed, m_numNodes));
             m_lastLogMs = static_cast<uint64_t>(elapsed);
         }
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        renderSystem.BeginDraw();
-        renderSystem.EndDraw();
     }
 
 private:

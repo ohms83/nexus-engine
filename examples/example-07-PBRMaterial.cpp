@@ -24,7 +24,7 @@ class Example_07 final : public nxs::Application
 public:
     ~Example_07() override = default;
 
-    void Update() override
+    void OnUpdate() override
     {
         const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
         m_propertyWindow->SetSceneNode(selectedNode);

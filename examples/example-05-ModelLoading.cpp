@@ -39,11 +39,7 @@ class Example_05 final : public nxs::Application
 public:
     ~Example_05() override = default;
 
-    void Update() override
-    {
-    }
-
-    void Render(nxs::RenderSystem& rs) override
+    void OnRender(nxs::RenderSystem& rs) override
     {
         const auto inputManager = nxs::Engine::Instance().GetInputManager();
         const glm::vec2 euler = inputManager->GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
@@ -80,7 +76,7 @@ public:
             }
         }
 
-        m_renderer->Render(rs, *m_scene);
+        m_renderer->Render(rs);
     }
 
     void DrawUI() override

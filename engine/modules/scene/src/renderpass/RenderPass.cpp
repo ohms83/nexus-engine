@@ -132,6 +132,11 @@ Array<RenderCommand> RenderPass::CreateRenderCommands(const ViewContext& viewCtx
     return commands;
 }
 
+void RenderPass::BeginFrame(SceneRenderingContext& sceneCtx)
+{
+    m_scene = sceneCtx.scene;
+}
+
 void RenderPass::Begin(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
     ZoneScopedN("RenderPass_Begin");

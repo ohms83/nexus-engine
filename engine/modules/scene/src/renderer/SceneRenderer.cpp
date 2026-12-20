@@ -122,15 +122,32 @@ bool SceneRenderer::Init(const IGpuResourceFactory* factory, RenderSystem& rs)
     return true;
 }
 
-void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
+void SceneRenderer::BeginFrame(const Scene& scene)
 {
-    ZoneScopedN("SceneRenderer_Render");
+    m_sceneCtx.Clear();
+    m_sceneCtx.scene = &scene;
 
+    for (auto& [queue, pass] : m_passesByQueue)
+    {
+        pass->BeginFrame(m_sceneCtx);
+    }
+    for (auto& [queue, pass] : m_perFramePasses)
+    {
+        pass->BeginFrame(m_sceneCtx);
+    }
+}
+
+void SceneRenderer::Render(RenderSystem &rs)
+{
     NXS_ASSERT_MSG(m_initialized, "Scene renderer hasn't been initialized!!");
-    SceneRenderingContext sceneCtx = {
-        .scene = &scene
-    };
 
+    ZoneScopedN("SceneRenderer_Render");
+    if (!m_sceneCtx.scene) {
+        LOG_WARNING(LogSceneRenderer, "m_sceneCtx.scene is null! Did you forget to call BeginFrame?");
+        return;
+    }
+
+    const Scene &scene = *m_sceneCtx.scene;
     for (auto& [queue, pass] : m_perFramePasses)
     {
         if (pass->targetType != RenderTargetType::Offscreen && m_screenBuffer) {
@@ -138,9 +155,9 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
         }
 
         const uint32_t id = TracySectionEnter("%s", pass->name.c_str());
-        pass->Begin(rs, sceneCtx);
-        pass->Render(rs, sceneCtx);
-        pass->End(rs, sceneCtx);
+        pass->Begin(rs, m_sceneCtx);
+        pass->Render(rs, m_sceneCtx);
+        pass->End(rs, m_sceneCtx);
         TracySectionLeave(id);
 
         if (pass->targetType != RenderTargetType::Offscreen && m_screenBuffer) {
@@ -211,9 +228,9 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
             auto& pass = queuedPass.pass;
 
             const uint32_t id = TracySectionEnter("%s", pass->name.c_str());
-            pass->Begin(rs, sceneCtx);
-            pass->Render(rs, viewCtx, sceneCtx);
-            pass->End(rs, sceneCtx);
+            pass->Begin(rs, m_sceneCtx);
+            pass->Render(rs, viewCtx, m_sceneCtx);
+            pass->End(rs, m_sceneCtx);
             TracySectionLeave(id);
         }
 

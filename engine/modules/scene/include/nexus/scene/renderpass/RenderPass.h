@@ -69,6 +69,13 @@ NXS_NAMESPACE
         const Scene* scene = nullptr;
         Array<AttachmentDesc> offscreenTargets;
         Array<ShadowMap> shadowMaps;
+
+        void Clear()
+        {
+            scene = nullptr;
+            offscreenTargets.clear();
+            shadowMaps.clear();
+        }
     };
 
     /**
@@ -126,19 +133,18 @@ NXS_NAMESPACE
         /**< @brief Release all resources held by this render pass. */
         void ReleaseResources();
 
+        void BeginFrame(SceneRenderingContext& sceneCtx);
+
         /**
          * @brief
          *
          * @param rs
-         * @param sampleTargets A list of offscreen targets from the previous passes
          */
         void Begin(RenderSystem& rs, SceneRenderingContext& sceneCtx);
         /**
          * @brief
          *
          * @param rs
-         * @param outTargets The render pass will append its own @c offscreenTarget
-         * to the output parameter.
          */
         void End(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
@@ -190,5 +196,6 @@ NXS_NAMESPACE
          * from. @see readTargets)
          */
         Array<AttachmentDesc> m_sampleTargets;
+        const Scene* m_scene = nullptr;
     };
 }

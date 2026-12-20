@@ -59,8 +59,11 @@ NXS_NAMESPACE
 
         Ref<SceneRenderer> GetRenderer() const { return m_renderer; }
 
+        void PreUpdate();
         void Update(float dt);
+        void PostUpdate();
         void Render(RenderSystem &renderSystem);
+        void PostRender(RenderSystem &renderSystem);
 
         sigslot::signal<Ref<Scene>, Ref<Scene>> sceneChangedCallback;
 

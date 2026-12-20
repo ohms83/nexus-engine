@@ -40,7 +40,8 @@ NXS_NAMESPACE
         virtual bool Init(const IGpuResourceFactory* factory, RenderSystem& rs);
         bool IsInit() const { return m_initialized; }
 
-        virtual void Render(RenderSystem& rs, const Scene& scene);
+        virtual void BeginFrame(const Scene& scene);
+        virtual void Render(RenderSystem& rs);
 
         void RegisterRenderPass(RenderPassQueue queue, Ref<RenderPass> renderPass)
         {
@@ -100,5 +101,6 @@ NXS_NAMESPACE
         //! A list of render passes sorted by their priority.
         Dict<RenderPassQueue, Ref<RenderPass>> m_passesByQueue;
         Dict<RenderPassQueue, Ref<RenderPass>> m_perFramePasses;
+        SceneRenderingContext m_sceneCtx{};
     };
 }

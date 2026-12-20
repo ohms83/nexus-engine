@@ -206,16 +206,15 @@ int Application::BeginMainLoop()
 
         {
             ZoneScopedN("Update");
-            TaskScheduler::PreUpdate();
+            PreUpdate();
 
             // Update input
             inputManager->Update();
 
             Update();
-            TaskScheduler::Update();
 
             if (m_editor) m_editor->Update();
-            TaskScheduler::PostUpdate();
+            PostUpdate();
         }
 
         {
@@ -225,7 +224,6 @@ int Application::BeginMainLoop()
 
             // Render the scene
             Render(*m_renderSystem);
-            TaskScheduler::PostRender();
 
             BeginDrawUI();
 
@@ -236,6 +234,7 @@ int Application::BeginMainLoop()
             EndDrawUI();
             m_renderSystem->EndDraw();
 
+            PostRender(*m_renderSystem);
             TaskScheduler::TransferPendingTasks();
         }
     }
@@ -262,6 +261,18 @@ WindowContext Application::GetWindowContext() const
     return m_window;
 }
 
+void Application::PreUpdate()
+{
+    ZoneScopedN("Application_PreUpdate");
+    if (m_sceneManager)
+    {
+        m_sceneManager->PreUpdate();
+    }
+    TaskScheduler::PreUpdate();
+
+    OnPreUpdate();
+}
+
 void Application::Update()
 {
     ZoneScopedN("Application_Update");
@@ -269,15 +280,42 @@ void Application::Update()
     {
         m_sceneManager->Update(GetDeltaTime());
     }
+    TaskScheduler::Update();
+
+    OnUpdate();
 }
 
-void Application::Render(RenderSystem& renderSystem)
+void Application::PostUpdate()
+{
+    ZoneScopedN("Application_PostUpdate");
+    if (m_sceneManager)
+    {
+        m_sceneManager->PostUpdate();
+    }
+    TaskScheduler::PreUpdate();
+
+    OnPostUpdate();
+}
+
+void Application::Render(RenderSystem& rs)
 {
     ZoneScopedN("Application_Render");
     if (m_sceneManager)
     {
-        m_sceneManager->Render(renderSystem);
+        m_sceneManager->Render(rs);
     }
+}
+
+void Application::PostRender(RenderSystem& rs)
+{
+    ZoneScopedN("Application_PostRender");
+    if (m_sceneManager)
+    {
+        m_sceneManager->PostRender(rs);
+    }
+    TaskScheduler::PostRender();
+
+    OnPostRender(rs);
 }
 
 void Application::OnEvent(const SDL_Event& e)

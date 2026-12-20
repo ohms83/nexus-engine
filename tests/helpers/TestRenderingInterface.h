@@ -136,5 +136,5 @@ public:
     FakeRenderer() = default;
     ~FakeRenderer() override = default;
 
-    void Render(RenderSystem& renderSystem, const Scene& scene) override {}
+    void Render(RenderSystem& renderSystem) override {}
 };
