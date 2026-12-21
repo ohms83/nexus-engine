@@ -87,6 +87,7 @@ namespace
         bool SetUniformMatrix(const std::string& name, const glm::mat4& value, bool) override
         {
             matrices[name] = value;
+            if (name == "_LightSpaceMatrix") lightSpaceMatrices.push_back(value);
             return true;
         }
         bool SetUniformTexture2D(const std::string& name, Ref<const TextureProxy>, int32_t unit) override
@@ -104,6 +105,7 @@ namespace
         std::unordered_map<std::string, int32_t> ints;
         std::unordered_map<std::string, int> intCalls;
         std::unordered_map<std::string, glm::mat4> matrices;
+        Array<glm::mat4> lightSpaceMatrices;
         std::unordered_map<std::string, int32_t> textureUnits;
         std::unordered_map<std::string, int> texture2DCalls;
         std::unordered_map<std::string, float> floats;
@@ -548,6 +550,90 @@ TEST(SceneRendererShadowTest, SelectsEnabledLightAndUpdatesPassParameters)
     EXPECT_EQ(factory.program->ints.at(selectedUniform), 1);
     EXPECT_EQ(factory.program->ints.at(otherUniform), 0);
     EXPECT_EQ(factory.program->ints["_HasShadowMap"], 1);
+}
+
+TEST(SceneRendererShadowTest, ScheduledDirectionalPreparationUsesEachLightMatrix)
+{
+    auto scene = NewRef<Scene>("shadow");
+    auto first = scene->EmplaceChild<DirectionalLight>("first");
+    first->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto second = scene->EmplaceChild<DirectionalLight>("second");
+    second->Direction() = glm::vec3(-1.0f, 0.0f, 0.0f);
+    auto invalid = scene->EmplaceChild<DirectionalLight>("invalid");
+    invalid->Direction() = glm::vec3(0.0f);
+
+    auto material = NewRef<Material>("shadow", 1);
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    caster->SetPosition(glm::vec3(50.0f, 0.0f, 0.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(MakeShadowTestMesh(material));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    // The prepared meshes must be consumed rather than gathered again during rendering.
+    material->castShadow = false;
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+
+    ASSERT_EQ(context.shadowMaps.size(), 2u);
+    ASSERT_EQ(factory.program->lightSpaceMatrices.size(), 2u);
+    EXPECT_EQ(rendering->draws, 2);
+    for (size_t i = 0; i < context.shadowMaps.size(); ++i)
+    {
+        const auto& matrix = context.shadowMaps[i].lightSpaceMatrices.front();
+        EXPECT_EQ(matrix, factory.program->lightSpaceMatrices[i]);
+        const auto clip = matrix * glm::vec4(50.0f, 0.0f, 0.0f, 1.0f);
+        EXPECT_LE(std::abs(clip.x / clip.w), 1.0f);
+        EXPECT_LE(std::abs(clip.y / clip.w), 1.0f);
+        EXPECT_LE(std::abs(clip.z / clip.w), 1.0f);
+    }
+    EXPECT_NE(context.shadowMaps[0].lightSpaceMatrices.front(),
+              context.shadowMaps[1].lightSpaceMatrices.front());
+
+    SceneRenderingContext nextContext{.scene = scene.get()};
+    pass.BeginFrame(nextContext);
+    TaskScheduler::PostUpdate();
+    pass.Begin(renderSystem, nextContext);
+    pass.Render(renderSystem, nextContext);
+    pass.End(renderSystem, nextContext);
+    EXPECT_TRUE(nextContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 2);
+}
+
+TEST(SceneRendererShadowTest, PreparedDirectionalDataIsNotUsedForAnotherScene)
+{
+    auto firstScene = NewRef<Scene>("first");
+    auto light = firstScene->EmplaceChild<DirectionalLight>("light");
+    light->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto caster = firstScene->EmplaceChild<SceneNode>("caster");
+    caster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("shadow", 1)));
+    auto secondScene = NewRef<Scene>("second");
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext firstContext{.scene = firstScene.get()};
+    pass.BeginFrame(firstContext);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    SceneRenderingContext secondContext{.scene = secondScene.get()};
+    pass.Begin(renderSystem, secondContext);
+    pass.Render(renderSystem, secondContext);
+    pass.End(renderSystem, secondContext);
+    EXPECT_TRUE(secondContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 0);
 }
 
 TEST(SceneRendererShadowTest, ClearsEachDirectionalMapAndTracksAlphaTexturesPerDraw)

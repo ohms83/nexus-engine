@@ -187,6 +187,8 @@ NXS_NAMESPACE
         static void SetCameraUniforms(GpuProgram& gpuProgram, const glm::vec3& cameraPos, const glm::mat4& viewMtx, const glm::mat4& projectionMtx);
         static void SetShadowMapParams(GpuProgram& gpuProgram, const SceneRenderingContext& sceneCtx);
 
+        const Scene* GetScene() const { return m_scene; }
+
     private:
         virtual void Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) {}
         virtual void End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) {}
