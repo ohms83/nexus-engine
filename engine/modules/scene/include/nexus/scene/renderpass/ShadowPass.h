@@ -30,7 +30,6 @@ NXS_NAMESPACE
         void RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
         glm::mat4 m_lightSpaceMatrix{1.0f};
-        Identifier m_shadowLightId{};
         bool m_shadowMapRendered = false;
         Ref<GpuProgram> m_directShadowProgram;
         Ref<GpuProgram> m_pointShadowProgram;

@@ -525,7 +525,6 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
             nearPlane,
             farPlane);
         m_lightSpaceMatrix = lightProjection * lightView;
-        m_shadowLightId = shadowLight->GetId();
 
         auto& shadowMap = shadowLight->BindShadowMap(rs);
         shadowMap.lightSpaceMatrices.clear();
