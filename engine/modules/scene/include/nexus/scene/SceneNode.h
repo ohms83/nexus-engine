@@ -152,12 +152,6 @@ NXS_NAMESPACE
         }
 
         NODISCARD Ref<SceneNode> FindChild(Identifier id, bool recursive = false);
-        /**
-         * Find a node with the specified @c id.
-         * @param id Node ID
-         * @return A scene node with specified ID or a nullptr, if not found
-         */
-        NODISCARD static SceneNode* FindNode(Identifier id);
 
         /**
          * Find a node with the specified @c name.
@@ -274,6 +268,20 @@ NXS_NAMESPACE
         virtual void OnDeactivate() {};
         virtual void OnDestroy() {};
         virtual void OnUpdate(float dt) {}
+
+        /**
+         * Find a node with the specified @c id.
+         * @param id Node ID
+         * @return A scene node with specified ID or a nullptr, if not found
+         */
+        NODISCARD static SceneNode* FindNode(Identifier id);
+
+        /**
+         * Determine whether the specified node is active.
+         * @param id Node ID
+         * @return true if the node is found and active; otherwise, false.
+         */
+        NODISCARD static bool IsNodeActive(Identifier id);
 
     private:
         void InvalidateGlobalTransform();

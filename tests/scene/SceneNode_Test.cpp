@@ -744,6 +744,25 @@ TEST_F(SceneNodeTest, FindNodeById)
     EXPECT_EQ(found, node);
 }
 
+TEST_F(SceneNodeTest, FindNodeByIdStatic)
+{
+    auto node = scene->EmplaceChild<SceneNode>("Test Node");
+    auto found = SceneNode::FindNode(node->GetId());
+    EXPECT_EQ(found, node.get());
+    EXPECT_EQ(SceneNode::FindNode(Identifier{}), nullptr);
+}
+
+TEST_F(SceneNodeTest, CheckActiveNode)
+{
+    auto node = scene->EmplaceChild<SceneNode>("Test Node");
+    node->Activate(true);
+    EXPECT_EQ(SceneNode::IsNodeActive(node->GetId()), true);
+    node->Activate(false);
+    EXPECT_EQ(SceneNode::IsNodeActive(node->GetId()), false);
+    // Unregistered node should return false
+    EXPECT_EQ(SceneNode::IsNodeActive(Identifier{}), false);
+}
+
 TEST_F(SceneNodeTest, RemoveAllChildren)
 {
     auto parent = scene->EmplaceChild<SceneNode>("Parent");

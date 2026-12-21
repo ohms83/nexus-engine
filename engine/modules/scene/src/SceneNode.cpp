@@ -670,13 +670,6 @@ Ref<SceneNode> SceneNode::FindChild(const Identifier id, bool recursive)
     return nullptr;
 }
 
-NODISCARD SceneNode* SceneNode::FindNode(Identifier id)
-{
-    ZoneScopedN("SceneNode_FindNode");
-    auto it = s_nodeRegistry.find(id);
-    return (it != s_nodeRegistry.end()) ? it->second : nullptr;
-}
-
 Ref<SceneNode> SceneNode::FindNodeWithName(const std::string& name)
 {
     ZoneScopedN("SceneNode_FindNodeWithName");
@@ -765,4 +758,19 @@ void SceneNode::RemoveSimulation(uint32_t id)
     if (auto itr = std::ranges::find(m_simulations, id, &Simulation::id); itr != m_simulations.end()) {
         m_simulations.erase(itr);
     }
+}
+
+SceneNode* SceneNode::FindNode(Identifier id)
+{
+    ZoneScopedN("SceneNode_FindNode");
+    auto it = s_nodeRegistry.find(id);
+    return (it != s_nodeRegistry.end()) ? it->second : nullptr;
+}
+
+bool SceneNode::IsNodeActive(Identifier id)
+{
+    if (auto node = FindNode(id); node != nullptr) {
+        return node->IsActive();
+    }
+    return false;
 }
