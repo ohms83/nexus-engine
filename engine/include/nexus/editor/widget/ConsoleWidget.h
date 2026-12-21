@@ -7,6 +7,7 @@
 #include <functional>
 #include "nexus/container/Array.h"
 #include <map>
+#include <mutex>
 #include <string>
 #include "nexus/NxsDefine.h"
 
@@ -35,6 +36,7 @@ NXS_NAMESPACE
         //! Add a message to the console
         void Log(LogLevel level, const std::string& message) override;
         void Flush() override {}
+        void ClearMessages();
 
         void ShowHelp(const Array<std::string>& commands);
         void ListCommands();
@@ -58,6 +60,8 @@ NXS_NAMESPACE
         char m_inputBuffer[CONSOLE_INPUT_BUFFER_SIZE] = {};
         Array<std::string> m_history;
         Array<std::string> m_messages;
+        // Messages can be added from worker threads (e.g. async loading logs)
+        std::mutex m_messagesMutex;
         CircularArray<std::string, 64> m_commandHistory;
         int32_t m_historyIndex = -1;
         std::string m_historyDraft;

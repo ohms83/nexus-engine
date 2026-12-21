@@ -32,7 +32,7 @@ ConsoleWidget::ConsoleWidget()
         ListCommands();
     }, "List all available console commands."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
-        m_messages.clear();
+        ClearMessages();
     }, "Clear the console"));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
         if (args.size() < 1) {
@@ -78,7 +78,7 @@ void ConsoleWidget::Draw_Internal(RenderSystem& renderSystem)
 
     if (ImGui::BeginPopupContextWindow("Console Context Menu", ImGuiPopupFlags_MouseButtonRight)) {
         if (ImGui::MenuItem("Clear All", nullptr, false, true)) {
-            m_messages.clear();
+            ClearMessages();
         }
         ImGui::EndPopup();
     }
@@ -86,8 +86,11 @@ void ConsoleWidget::Draw_Internal(RenderSystem& renderSystem)
     if (m_textWrap) {
         ImGui::PushTextWrapPos(0.0f);
     }
-    for (const auto& message : m_messages) {
-        ImGui::TextUnformatted(message.c_str());
+    {
+        std::lock_guard lock(m_messagesMutex);
+        for (const auto& message : m_messages) {
+            ImGui::TextUnformatted(message.c_str());
+        }
     }
     if (m_textWrap) {
         ImGui::PopTextWrapPos();
@@ -132,6 +135,12 @@ void ConsoleWidget::Log(LogLevel level, const std::string& message)
 {
     // TODO: Coloring messages based on log level.
     AddMessage(message);
+}
+
+void ConsoleWidget::ClearMessages()
+{
+    std::lock_guard lock(m_messagesMutex);
+    m_messages.clear();
 }
 
 void ConsoleWidget::ShowHelp(const Array<std::string>& commands)
@@ -191,7 +200,7 @@ Array<std::string> ConsoleWidget::ParseCommand(const std::string& input)
 void ConsoleWidget::HandleCommand()
 {
     const std::string input = m_inputBuffer;
-    m_messages.emplace_back("> " + input); // Echo the command
+    AddMessage("> " + input); // Echo the command
 
     if (const Array<std::string> args = ParseCommand(input); !args.empty())
     {
@@ -202,8 +211,8 @@ void ConsoleWidget::HandleCommand()
 
         if (!Console::Execute(commandName, params))
         {
-            m_messages.emplace_back("Unknown command: " + commandName);
-            m_messages.emplace_back("Type \"help\" for all available commands.");
+            AddMessage("Unknown command: " + commandName);
+            AddMessage("Type \"help\" for all available commands.");
         }
         m_commandHistory.Push(input);
     }
@@ -249,6 +258,7 @@ int ConsoleWidget::InputCallback(ImGuiInputTextCallbackData* data)
 
 void ConsoleWidget::AddMessage(const std::string& message)
 {
+    std::lock_guard lock(m_messagesMutex);
     m_messages.push_back(message);
     m_scrollToBottom = m_autoScroll;
 }
