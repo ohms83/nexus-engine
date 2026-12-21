@@ -52,14 +52,19 @@ NXS_NAMESPACE
         void HandleCommand();
         int InputCallback(ImGuiInputTextCallbackData* data);
 
-        void AddMessage(const std::string& message);
+        void AddMessage(const std::string& message, LogLevel level = LogLevel::Info);
 
         Array<std::string> GetAvailableCommands() const;
 
     private:
         char m_inputBuffer[CONSOLE_INPUT_BUFFER_SIZE] = {};
         Array<std::string> m_history;
-        Array<std::string> m_messages;
+        struct Message
+        {
+            std::string text;
+            LogLevel level;
+        };
+        Array<Message> m_messages;
         // Messages can be added from worker threads (e.g. async loading logs)
         std::mutex m_messagesMutex;
         CircularArray<std::string, 64> m_commandHistory;

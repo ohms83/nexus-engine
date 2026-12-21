@@ -15,6 +15,21 @@
 
 USING_NAMESPACE_NXS;
 
+namespace
+{
+    ImVec4 MessageColor(LogLevel level)
+    {
+        switch (level)
+        {
+        case LogLevel::Debug:   return ImVec4(0.65f, 0.65f, 0.65f, 1.0f);
+        case LogLevel::Warning: return ImVec4(1.0f, 0.8f, 0.3f, 1.0f);
+        case LogLevel::Error:   return ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
+        case LogLevel::Fatal:   return ImVec4(1.0f, 0.3f, 0.8f, 1.0f);
+        default:                return ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        }
+    }
+}
+
 ConsoleWidget::ConsoleWidget()
     : EditorWidget("Log - Console")
 {
@@ -34,6 +49,37 @@ ConsoleWidget::ConsoleWidget()
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
         ClearMessages();
     }, "Clear the console"));
+    m_commands.emplace_back(NewPtr<ConsoleCommand>("log", [&](Array<std::string> args) {
+        if (args.size() < 2) {
+            AddMessage("Invalid argument!", LogLevel::Warning);
+            ShowHelp(Array<std::string>{"log"});
+            return;
+        }
+        const auto& logLevelStr = args[0];
+        LogLevel level = LogLevel::Info;
+        if (logLevelStr == "info") {
+            level = LogLevel::Info;
+        }
+        else if (logLevelStr == "debug") {
+            level = LogLevel::Debug;
+        }
+        else if (logLevelStr == "warning") {
+            level = LogLevel::Warning;
+        }
+        else if (logLevelStr == "error") {
+            level = LogLevel::Error;
+        }
+        else if (logLevelStr == "fatal") {
+            level = LogLevel::Fatal;
+        }
+        else {
+            AddMessage(std::format("Invalid log level! Level={}", logLevelStr), LogLevel::Warning);
+            ShowHelp(Array<std::string>{"log"});
+            return;
+        }
+        const auto message = StrUtil::Join(args.begin() + 1, args.end(), " ");
+        LogDispatcher::Instance().Log(level, LogConsole, message);
+    }, "Printing out logs", "Usage: log <level> <message>\n  level can be only one of the following: info, debug, warning, error, or fatal."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
         if (args.size() < 1) {
             LOG_ERROR(LogConsole, "Argument list can't be empty!");
@@ -89,7 +135,9 @@ void ConsoleWidget::Draw_Internal(RenderSystem& renderSystem)
     {
         std::lock_guard lock(m_messagesMutex);
         for (const auto& message : m_messages) {
-            ImGui::TextUnformatted(message.c_str());
+            ImGui::PushStyleColor(ImGuiCol_Text, MessageColor(message.level));
+            ImGui::TextUnformatted(message.text.c_str());
+            ImGui::PopStyleColor();
         }
     }
     if (m_textWrap) {
@@ -133,8 +181,7 @@ void ConsoleWidget::Draw_Internal(RenderSystem& renderSystem)
 
 void ConsoleWidget::Log(LogLevel level, const std::string& message)
 {
-    // TODO: Coloring messages based on log level.
-    AddMessage(message);
+    AddMessage(message, level);
 }
 
 void ConsoleWidget::ClearMessages()
@@ -163,6 +210,7 @@ void ConsoleWidget::ShowHelp(const Array<std::string>& commands)
         if (itr == registry.end()) continue;
 
         AddMessage(std::format("{}: {}", cmdName, itr->shortDesc));
+        AddMessage(std::format("{}", itr->longDesc));
     }
 }
 
@@ -256,10 +304,10 @@ int ConsoleWidget::InputCallback(ImGuiInputTextCallbackData* data)
     return 0;
 }
 
-void ConsoleWidget::AddMessage(const std::string& message)
+void ConsoleWidget::AddMessage(const std::string& message, LogLevel level)
 {
     std::lock_guard lock(m_messagesMutex);
-    m_messages.push_back(message);
+    m_messages.push_back({message, level});
     m_scrollToBottom = m_autoScroll;
 }
 

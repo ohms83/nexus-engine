@@ -9,6 +9,7 @@
 #include "imgui_internal.h"
 
 #include <cstring>
+#include <map>
 
 namespace
 {
@@ -152,6 +153,51 @@ TEST_F(ConsoleWidgetTest, WrappingUsesVisibleWidthAndTreatsMessagesAsLiteralText
     Draw();
     EXPECT_GT(region->ScrollMax.x, 0.0f);
     EXPECT_FLOAT_EQ(region->ContentSize.y, unwrappedHeight);
+}
+
+TEST_F(ConsoleWidgetTest, MessagesUseLogLevelColorsAndInfoUsesTheme)
+{
+    ImGui::GetStyle().Colors[ImGuiCol_Text] = ImVec4(0.2f, 0.9f, 0.9f, 1.0f);
+    console->ClearMessages();
+    console->Log(nxs::LogLevel::Debug, "MMMM");
+    console->Log(nxs::LogLevel::Info, "MMMM");
+    console->Log(nxs::LogLevel::Warning, "MMMM");
+    console->Log(nxs::LogLevel::Error, "MMMM");
+    console->Log(nxs::LogLevel::Fatal, "MMMM");
+    Draw();
+    Draw();
+
+    const auto* region = ScrollingRegion();
+    ASSERT_NE(region, nullptr);
+    auto* font = ImGui::GetIO().Fonts->Fonts[0];
+    auto* baked = font->GetFontBaked(font->LegacySize);
+    ASSERT_NE(baked, nullptr);
+    const auto* glyph = baked->FindGlyph('M');
+    ASSERT_NE(glyph, nullptr);
+    std::map<float, ImU32> lines;
+    for (const auto& vertex : region->DrawList->VtxBuffer)
+    {
+        if (vertex.uv.x == glyph->U0 && vertex.uv.y == glyph->V0)
+            lines.emplace(vertex.pos.y, vertex.col);
+    }
+    ASSERT_EQ(lines.size(), 5);
+    auto line = lines.begin();
+    const ImVec4 debug = ImGui::ColorConvertU32ToFloat4((line++)->second);
+    const ImU32 info = (line++)->second;
+    const ImVec4 warning = ImGui::ColorConvertU32ToFloat4((line++)->second);
+    const ImVec4 error = ImGui::ColorConvertU32ToFloat4((line++)->second);
+    const ImVec4 fatal = ImGui::ColorConvertU32ToFloat4((line++)->second);
+    EXPECT_NEAR(debug.x, debug.y, 0.01f);
+    EXPECT_NEAR(debug.y, debug.z, 0.01f);
+    EXPECT_EQ(info, ImGui::ColorConvertFloat4ToU32(ImGui::GetStyle().Colors[ImGuiCol_Text]));
+    EXPECT_GT(warning.x, warning.z);
+    EXPECT_GT(warning.y, warning.z);
+    EXPECT_GT(error.x, error.y);
+    EXPECT_GT(error.x, error.z);
+    EXPECT_GT(fatal.x, fatal.y);
+    EXPECT_GT(fatal.z, fatal.y);
+    EXPECT_NE(ImGui::ColorConvertFloat4ToU32(error), ImGui::ColorConvertFloat4ToU32(fatal));
+    EXPECT_TRUE(ImGui::GetCurrentContext()->ColorStack.empty());
 }
 
 TEST_F(ConsoleWidgetTest, AutoScrollFollowsMessagesAndRespectsDisabledSetting)
