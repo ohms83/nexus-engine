@@ -198,7 +198,7 @@ Array<std::string> StrUtil::Split(std::string_view str, char delimiter)
     return tokens;
 }
 
-std::string StrUtil::Join(Array<std::string_view> tokens, std::string_view delimiter)
+std::string StrUtil::Join(const Array<std::string_view>& tokens, std::string_view delimiter)
 {
     if (tokens.empty()) return {};
 
@@ -209,13 +209,15 @@ std::string StrUtil::Join(Array<std::string_view> tokens, std::string_view delim
     return result;
 }
 
-std::string StrUtil::Join(Array<std::string> tokens, std::string_view delimiter)
+std::string StrUtil::Join(const Array<std::string>& tokens, std::string_view delimiter)
 {
     if (tokens.empty()) return {};
 
     std::string result;
     size_t total_size = delimiter.size() * (tokens.size() - 1);
-    result.reserve(total_size);
+    result.reserve(total_size + std::ranges::fold_left(tokens, size_t{0}, [](size_t sum, const std::string& token) {
+        return sum + token.size();
+    }));
 
     result.append(tokens[0]);
     for (size_t i = 1; i < tokens.size(); ++i) {
@@ -223,6 +225,18 @@ std::string StrUtil::Join(Array<std::string> tokens, std::string_view delimiter)
         result.append(tokens[i]);
     }
     return result;
+}
+
+std::string StrUtil::Join(const Array<std::string>::iterator& begin, const Array<std::string>::iterator& end, std::string_view delimiter)
+{
+    if (begin >= end) return {};
+    return Join(Array<std::string>(begin, end), delimiter);
+}
+
+std::string StrUtil::Join(const Array<std::string_view>::iterator& begin, const Array<std::string_view>::iterator& end, std::string_view delimiter)
+{
+    if (begin >= end) return {};
+    return Join(Array<std::string_view>(begin, end), delimiter);
 }
 
 std::optional<bool> StrUtil::ParseBool(const std::string_view str)
