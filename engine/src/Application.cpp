@@ -292,7 +292,7 @@ void Application::PostUpdate()
     {
         m_sceneManager->PostUpdate();
     }
-    TaskScheduler::PreUpdate();
+    TaskScheduler::PostUpdate();
 
     OnPostUpdate();
 }
