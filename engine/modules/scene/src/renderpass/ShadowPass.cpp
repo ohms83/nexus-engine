@@ -160,6 +160,7 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
     if (ok)
     {
         m_taskScheduler = NewRef<TaskScheduler>();
+        // Schedule a heavy task on the main thread since it has a higher priority.
         m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [this] {
             // Release old GPU resources on the rendering thread before replacing the snapshot.
             {
@@ -167,21 +168,14 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
                 m_directShadowList.infoList.clear();
                 m_directShadowList.prepared = false;
             }
-            {
-                std::lock_guard lock(m_pointShadowList.mutex);
-                m_pointShadowList.infoList.clear();
-                m_pointShadowList.prepared = false;
-            }
-            const auto* scene = GetScene();
-            return true;
-        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
-        m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [this] {
             const auto* scene = GetScene();
             m_directShadowInput = scene ? GatherDirectLightData(*scene) : DirectShadowInput{};
             ProcessDirectLightData(m_directShadowInput);
             return true;
-        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::WorkerThread);
+        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
+        // Gathering point-light data concurrently on the worker threads
         m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [this] {
+            // Release old GPU resources on the rendering thread before replacing the snapshot.
             {
                 std::lock_guard lock(m_pointShadowList.mutex);
                 m_pointShadowList.infoList.clear();
@@ -464,6 +458,7 @@ void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& scene
 
 ShadowPass::PointShadowInput ShadowPass::GatherPointLightData(const Scene& scene)
 {
+    ZoneScopedN("ShadowPass_GatherPointLightData");
     PointShadowInput input;
     input.scene = &scene;
     const auto* mainView = ISceneView::GetMainView();
@@ -502,7 +497,7 @@ ShadowPass::PointShadowInput ShadowPass::GatherPointLightData(const Scene& scene
         SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", lightNode->GetName()));
         if (partition)
         {
-            ZoneScopedN("ShadowPass_QueryReceiver");
+            ZoneScopedN("QueryReceiver");
             HashSet<SceneNode*> results;
             partition->Query(lightBound, results);
             nodes.reserve(results.size());
@@ -511,7 +506,7 @@ ShadowPass::PointShadowInput ShadowPass::GatherPointLightData(const Scene& scene
         }
         else
         {
-            ZoneScopedN("ShadowPass_QueryReceiver_NoPartition");
+            ZoneScopedN("QueryReceiver_NoPartition");
             for (const auto meshView = registry.view<const SceneNodeComponent, const MeshComponent>();
                  const auto& [meshEntity, meshNode, meshComponent] : meshView.each())
             {
@@ -591,6 +586,7 @@ void ShadowPass::ProcessPointLightData(const PointShadowInput& input)
 
 ShadowPass::DirectShadowInput ShadowPass::GatherDirectLightData(const Scene& scene)
 {
+    ZoneScopedN("ShadowPass_GatherDirectLightData");
     DirectShadowInput input;
     input.scene = &scene;
     input.receiverBoundsMin = glm::vec3(std::numeric_limits<float>::max());
@@ -600,6 +596,7 @@ ShadowPass::DirectShadowInput ShadowPass::GatherDirectLightData(const Scene& sce
     for (const auto view = registry.view<const SceneNodeComponent, const DirectLightComponent>();
          const auto& [entity, nodeComponent, light] : view.each())
     {
+        ZoneScopedN("GetAllShadowLights");
         auto lightNode = SceneNode::FindNode(nodeComponent.id);
         if (!lightNode)
         {
@@ -627,7 +624,7 @@ ShadowPass::DirectShadowInput ShadowPass::GatherDirectLightData(const Scene& sce
     const auto mainView = ISceneView::GetMainView();
     const auto viewFrustum = mainView ? mainView->GetViewFrustum() : Frustum {};
     {
-        ZoneScopedN("ShadowPass_PopulateReceivers");
+        ZoneScopedN("PopulateReceivers");
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
         {

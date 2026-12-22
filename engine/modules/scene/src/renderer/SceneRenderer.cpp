@@ -293,6 +293,7 @@ void SceneRenderer::OnViewportResize(uint32_t w, uint32_t h)
 
 void SceneRenderer::GatherViewInfos()
 {
+    ZoneScopedN("SceneRenderer_GatherViewInfos");
     std::lock_guard lock(m_mutex);
 
     if (!m_sceneCtx.scene) return;
