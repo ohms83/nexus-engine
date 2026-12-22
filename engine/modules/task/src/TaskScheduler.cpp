@@ -177,7 +177,10 @@ void TaskScheduler::TransferPendingTasks()
 
 void TaskScheduler::UpdateTaskGroup(UpdatePhase phase)
 {
+    static WorkerPool workerPool;
+
     using TaskEntry = std::pair<Ref<State>, Ref<ScheduledTask>>;
+    Array<TaskEntry> mainThreadTasks;
     Array<TaskEntry> workerTasks;
     auto runTask = [phase](const TaskEntry& entry)
     {
@@ -210,35 +213,49 @@ void TaskScheduler::UpdateTaskGroup(UpdatePhase phase)
         for (const auto& task : tasks)
         {
             const auto scheduled = PTR_CAST<ScheduledTask>(task);
-            if (scheduled->GetQueue() == TaskQueue::WorkerThread)
+            if (scheduled->GetQueue() == TaskQueue::WorkerThread) {
                 workerTasks.emplace_back(state, scheduled);
-            else
-                runTask({state, scheduled});
+            }
+            else {
+                mainThreadTasks.emplace_back(state, scheduled);
+            }
         }
     }
 
-    if (workerTasks.empty()) return;
-
-    Array<Array<TaskEntry>> groups;
-    HashMap<IRunnable*, size_t> groupIndices;
-    for (auto& entry : workerTasks)
+    Ref<WorkerPool::ScopedBatch> batch;
+    if (!workerTasks.empty())
     {
-        auto* task = entry.second->GetTask().get();
-        const auto [it, inserted] = groupIndices.emplace(task, groups.size());
-        if (inserted) groups.emplace_back();
-        groups[it->second].push_back(std::move(entry));
+        Array<Array<TaskEntry>> groups;
+        HashMap<IRunnable*, size_t> groupIndices;
+        for (auto& entry : workerTasks)
+        {
+            auto* task = entry.second->GetTask().get();
+            const auto [it, inserted] = groupIndices.emplace(task, groups.size());
+            if (inserted) groups.emplace_back();
+            groups[it->second].push_back(std::move(entry));
+        }
+
+        Thread::JobList jobs;
+        jobs.reserve(groups.size());
+        for (auto& group : groups)
+        {
+            jobs.emplace_back([runTask, entries = std::move(group)] {
+                for (const auto& entry : entries) runTask(entry);
+            });
+        }
+        batch = workerPool.StartScoped(std::move(jobs));
     }
 
-    Array<std::function<void()>> jobs;
-    jobs.reserve(groups.size());
-    for (auto& group : groups)
+    for (const auto& entry : mainThreadTasks)
     {
-        jobs.emplace_back([runTask, entries = std::move(group)] {
-            for (const auto& entry : entries) runTask(entry);
-        });
+        runTask(entry);
     }
-    static WorkerPool workerPool;
-    workerPool.Run(std::move(jobs));
+    if (batch) batch->Wait();
+}
+
+void TaskScheduler::UpdateMainThreadTask(UpdatePhase phase)
+{
+    
 }
 
 TaskList TaskScheduler::GetAllTasks(bool includePending) const

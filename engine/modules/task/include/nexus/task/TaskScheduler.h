@@ -146,5 +146,6 @@ NXS_NAMESPACE
          * @param phase The update phase of the group to update.
          */
         static void UpdateTaskGroup(UpdatePhase phase);
+        static void UpdateMainThreadTask(UpdatePhase phase);
     };
 }

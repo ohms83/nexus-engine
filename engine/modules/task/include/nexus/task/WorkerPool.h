@@ -4,7 +4,6 @@
 #include "nexus/container/Array.h"
 
 #include <atomic>
-#include <algorithm>
 #include <condition_variable>
 #include <exception>
 #include <functional>
@@ -13,88 +12,67 @@
 
 NXS_NAMESPACE
 {
+    namespace Thread
+    {
+        using Job = std::function<void()>;
+        using JobList = Array<Thread::Job>;
+    }
+
     class WorkerPool
     {
+    public:
         struct Batch
         {
-            explicit Batch(Array<std::function<void()>> work, size_t workerCount)
-                : jobs(std::move(work)), remainingWorkers(workerCount) {}
+            explicit Batch(Thread::JobList works, size_t workerCount);
 
-            Array<std::function<void()>> jobs;
+            Thread::JobList jobs;
             std::atomic<size_t> nextJob{0};
             size_t remainingWorkers;
             std::exception_ptr error;
             std::mutex errorMutex;
         };
 
-    public:
-        WorkerPool()
-        {
-            const auto hardwareThreads = std::thread::hardware_concurrency();
-            const auto count = std::clamp(hardwareThreads, 2u, 8u);
-            m_workers.reserve(count);
-            for (unsigned int i = 0; i < count; ++i) {
-                m_workers.emplace_back([this](std::stop_token stop) { Work(stop); });
-            }
-        }
+        using BatchHandle = Ref<Batch>;
 
-        void Run(Array<std::function<void()>> jobs)
+        WorkerPool();
+        BatchHandle Start(Thread::JobList jobs);
+        void Wait(BatchHandle& batch);
+        void Run(Thread::JobList jobs);
+        void ProcessJobs(Batch& batch);
+
+        class NODISCARD ScopedBatch
         {
-            auto batch = NewRef<Batch>(std::move(jobs), m_workers.size());
-            {
-                std::lock_guard lock(m_mutex);
-                m_batch = batch;
-                ++m_generation;
-            }
-            m_ready.notify_all();
-            {
-                std::unique_lock lock(m_mutex);
-                m_finished.wait(lock, [&] { return batch->remainingWorkers == 0; });
-                m_batch.reset();
-            }
-            if (batch->error) std::rethrow_exception(batch->error);
-        }
+        public:
+            ScopedBatch(WorkerPool& pool, Thread::JobList jobs);
+
+            // Non-copyable
+            ScopedBatch(const ScopedBatch&) = delete;
+            ScopedBatch& operator=(const ScopedBatch&) = delete;
+
+            // Movable (optional, useful if returning from a factory helper)
+            ScopedBatch(ScopedBatch&& other) noexcept;
+            ScopedBatch& operator=(ScopedBatch&& other) noexcept;
+            ~ScopedBatch() noexcept;
+
+            // Normal path: waits for completion and rethrows the first worker exception.
+            void Wait();
+
+        private:
+            void WaitNoThrow() noexcept;
+
+            WorkerPool* m_pool = nullptr;
+            BatchHandle m_handle = nullptr;
+        };
+
+        Ref<ScopedBatch> StartScoped(Thread::JobList jobs);
 
     private:
-        void Work(std::stop_token stop)
-        {
-            size_t generation = 0;
-            while (true)
-            {
-                Ref<Batch> batch;
-                {
-                    std::unique_lock lock(m_mutex);
-                    if (!m_ready.wait(lock, stop, [&] { return m_generation != generation; })) {
-                        return;
-                    }
-                    generation = m_generation;
-                    batch = m_batch;
-                }
-
-                for (size_t index = batch->nextJob.fetch_add(1); index < batch->jobs.size();
-                     index = batch->nextJob.fetch_add(1))
-                {
-                    try
-                    {
-                        batch->jobs[index]();
-                    }
-                    catch (...)
-                    {
-                        std::lock_guard lock(batch->errorMutex);
-                        if (!batch->error) batch->error = std::current_exception();
-                    }
-                }
-                {
-                    std::lock_guard lock(m_mutex);
-                    if (--batch->remainingWorkers == 0) m_finished.notify_one();
-                }
-            }
-        }
+        void Work(std::stop_token stop);
 
         std::mutex m_mutex;
         std::condition_variable_any m_ready;
         std::condition_variable m_finished;
-        Ref<Batch> m_batch;
+        BatchHandle m_batch;
         size_t m_generation = 0;
         Array<std::jthread> m_workers;
     };
