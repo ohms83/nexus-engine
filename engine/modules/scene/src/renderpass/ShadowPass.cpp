@@ -168,9 +168,10 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
                 m_directShadowList.infoList.clear();
                 m_directShadowList.prepared = false;
             }
-            const auto* scene = GetScene();
-            m_directShadowInput = scene ? GatherDirectLightData(*scene) : DirectShadowInput{};
-            ProcessDirectLightData(m_directShadowInput);
+            if (const auto* scene = GetScene())
+            {
+                ProcessDirectLightData(GatherDirectLightData(*scene));
+            }
             return true;
         }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
         // Gathering point-light data concurrently on the worker threads
@@ -181,11 +182,12 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
                 m_pointShadowList.infoList.clear();
                 m_pointShadowList.prepared = false;
             }
-            const auto* scene = GetScene();
-            m_pointShadowInput = scene ? GatherPointLightData(*scene) : PointShadowInput{};
-            ProcessPointLightData(m_pointShadowInput);
+            if (const auto* scene = GetScene())
+            {
+                ProcessPointLightData(GatherPointLightData(*scene));
+            }
             return true;
-        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::WorkerThread);
+        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
     }
     else
     {
@@ -512,9 +514,11 @@ ShadowPass::PointShadowInput ShadowPass::GatherPointLightData(const Scene& scene
             {
                 auto* node = SceneNode::FindNode(meshNode.id);
                 if (!node) continue;
-                if (SceneProfiler::IsProfiling() &&
-                    !Geom::IsIntersect(lightBound, node->GetBoundingSphere()))
-                    SceneProfiler::RecordNodeCulled(*node);
+                if (!Geom::IsIntersect(lightBound, node->GetBoundingSphere()))
+                {
+                    if (SceneProfiler::IsProfiling() ) SceneProfiler::RecordNodeCulled(*node);
+                    continue;
+                }
                 nodes.push_back(node);
             }
         }
@@ -556,8 +560,9 @@ void ShadowPass::ProcessPointLightData(const PointShadowInput& input)
         info.shadowMeshes.reserve(light.candidates.size());
         for (const auto& candidate : light.candidates)
         {
-            if (!light.cullCandidates || Geom::IsIntersect(lightBound, candidate.bound))
+            if (!light.cullCandidates || Geom::IsIntersect(lightBound, candidate.bound)) {
                 info.shadowMeshes.push_back(candidate.shadowMesh);
+            }
         }
         if (info.shadowMeshes.empty()) continue;
 

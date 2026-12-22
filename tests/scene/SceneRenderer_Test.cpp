@@ -248,6 +248,31 @@ namespace
         mesh->SetIndexBuffer(NewRef<FakeIndexBuffer>());
         return mesh;
     }
+
+    /**
+     * @brief A convenient scene renderer that perform all the preparation
+     * steps in the main thread. This is mainly used for testing any other 
+     * rendering processes that doesn't require the preparation steps to
+     * be concurrent.
+     * 
+     */
+    class SynchrohousSceneRenderer : public SceneRenderer
+    {
+    public:
+        using Base = SceneRenderer;
+        bool Init(const IGpuResourceFactory* factory, RenderSystem& rs) override
+        {
+            bool ok = Base::Init(factory, rs);
+            GetScheduler()->RemoveAllPendingTasks();
+            return ok;
+        }
+
+        void Render(RenderSystem& rs) override
+        {
+            GatherViewInfos();
+            Base::Render(rs);
+        }
+    };
 }
 
 TEST(RenderSystemTest, UsesRenderingInterfaceConfigAndTracksResize)
@@ -315,7 +340,7 @@ TEST(SceneRendererTest, ExecutesSelectedPassesPerViewWithFreshCommandsAndClearMa
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::DepthFill, depth);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, opaque);
     renderer.Init(&factory, renderSystem);
@@ -348,7 +373,7 @@ TEST(SceneRendererTest, EmptyViewStillRunsPassLifecycle)
     int begins = 0, ends = 0;
     pass->onBegin = [&](RenderSystem&, SceneRenderingContext&) { ++begins; };
     pass->onEnd = [&](RenderSystem&, SceneRenderingContext&) { ++ends; };
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
@@ -368,7 +393,7 @@ TEST(SceneRendererTest, DisabledPassDoesNotRun)
     scene->EmplaceChild<CountingSceneView>("view");
     auto pass = NewRef<ViewTestPass>();
     pass->enabled = false;
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
@@ -385,7 +410,7 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
 {
     auto scene = NewRef<Scene>("scene");
     auto view = scene->EmplaceChild<CountingSceneView>("view");
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     Array<RenderPassQueue> executed;
     auto registerPass = [&](RenderPassQueue queue) {
         auto pass = NewRef<ViewTestPass>();
@@ -441,7 +466,7 @@ TEST(SceneRendererTest, RendersVisibleMeshThroughSceneCamera)
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.Init(&factory, renderSystem);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     renderer.BeginFrame(*scene);
@@ -498,7 +523,7 @@ TEST(SceneRendererTest, InactiveAncestorExcludesCameraAndLight)
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto program = NewRef<ShadowTestProgram>();
     LightParamsTestPass lightParamsPass;
@@ -871,9 +896,10 @@ TEST(SceneRendererShadowTest, ScheduledPointPreparationUsesSnapshotAndUpdatesNex
     ASSERT_EQ(rendering->drawModels.size(), 1u);
     EXPECT_FLOAT_EQ(rendering->drawModels[0][3].x, 2.0f);
     EXPECT_FLOAT_EQ(factory.pointProgram->floats["_FarPlane"], 10.0f);
-    for (size_t face = 0; face < 6; ++face)
+    for (size_t face = 0; face < 6; ++face) {
         EXPECT_EQ(context.shadowMaps[0].lightSpaceMatrices[face],
                   factory.pointProgram->matrices[std::format("_ShadowMatrices[{}]", face)]);
+    }
 
     SceneRenderingContext nextContext{.scene = scene.get()};
     pass.BeginFrame(nextContext);

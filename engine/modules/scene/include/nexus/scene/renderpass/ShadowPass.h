@@ -124,8 +124,6 @@ NXS_NAMESPACE
 
         DirectLightShadowList m_directShadowList;
         PointShadowList m_pointShadowList;
-        DirectShadowInput m_directShadowInput;
-        PointShadowInput m_pointShadowInput;
 
         Ref<TaskScheduler> m_taskScheduler;
     };

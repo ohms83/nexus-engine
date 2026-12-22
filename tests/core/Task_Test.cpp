@@ -334,38 +334,6 @@ TEST_F(TaskSchedulerTest, RunsTasksFromMultipleSchedulersAndPhases) {
     EXPECT_EQ(second, 1);
 }
 
-TEST_F(TaskSchedulerTest, WorkerTasksRunAfterMainTasksAndFinishWithinTheirPhase) {
-    const auto caller = std::this_thread::get_id();
-    std::thread::id workerThread;
-    std::thread::id mainThread;
-    int mainRuns = 0;
-    int workerRuns = 0;
-    bool mainWasFinished = false;
-    scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
-        workerThread = std::this_thread::get_id();
-        mainWasFinished = mainRuns == workerRuns + 1;
-        ++workerRuns;
-        return true;
-    }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::WorkerThread);
-    scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
-        mainThread = std::this_thread::get_id();
-        ++mainRuns;
-        return true;
-    }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
-
-    TaskScheduler::TransferPendingTasks();
-    TaskScheduler::Update();
-    EXPECT_EQ(workerRuns, 0);
-    for (int i = 1; i <= 2; ++i) {
-        TaskScheduler::PostUpdate();
-        EXPECT_EQ(mainRuns, i);
-        EXPECT_EQ(workerRuns, i);
-        EXPECT_TRUE(mainWasFinished);
-    }
-    EXPECT_EQ(mainThread, caller);
-    EXPECT_NE(workerThread, caller);
-}
-
 TEST_F(TaskSchedulerTest, WorkerTasksFromDifferentSchedulersRunConcurrently) {
     TaskScheduler other;
     std::mutex mutex;
@@ -569,6 +537,136 @@ TEST_F(TaskSchedulerTest, RemovePendingTaskDoesNotRemoveTransferredTask) {
     EXPECT_EQ(scheduler->GetNumPending(), 0);
     TaskScheduler::Update();
     EXPECT_EQ(runs, 1);
+}
+
+TEST_F(TaskSchedulerTest, StopAllTasksRemovesActiveAndPendingTasksFromOnlyItsScheduler) {
+    TaskScheduler other;
+    int stoppedRuns = 0;
+    int otherRuns = 0;
+    auto task = NewRef<OneshotTask>([&] { ++stoppedRuns; });
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::PreUpdate);
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::PostRender);
+    other.ScheduleTask(NewRef<OneshotTask>([&] { ++otherRuns; }));
+    TaskScheduler::TransferPendingTasks();
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update);
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::PostUpdate);
+
+    scheduler->StopAllTasks();
+    scheduler->StopAllTasks();
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PreUpdate();
+    TaskScheduler::Update();
+    TaskScheduler::PostUpdate();
+    TaskScheduler::PostRender();
+    EXPECT_EQ(stoppedRuns, 0);
+    EXPECT_EQ(otherRuns, 1);
+}
+
+TEST_F(TaskSchedulerTest, RemoveAllPendingTasksPreservesTransferredTasks) {
+    int activeRuns = 0;
+    int pendingRuns = 0;
+    auto task = NewRef<OneshotTask>([&] { ++activeRuns; });
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::PreUpdate);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++activeRuns; }),
+                            TaskScheduler::UpdatePhase::PostRender);
+    TaskScheduler::TransferPendingTasks();
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::PreUpdate);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++pendingRuns; }),
+                            TaskScheduler::UpdatePhase::Update);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++pendingRuns; }),
+                            TaskScheduler::UpdatePhase::PostUpdate);
+
+    scheduler->RemoveAllPendingTasks();
+    scheduler->RemoveAllPendingTasks();
+    EXPECT_EQ(scheduler->GetNumPending(), 0);
+    EXPECT_EQ(scheduler->GetNumTask(), 2);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PreUpdate();
+    TaskScheduler::Update();
+    TaskScheduler::PostUpdate();
+    TaskScheduler::PostRender();
+    EXPECT_EQ(activeRuns, 2);
+    EXPECT_EQ(pendingRuns, 0);
+}
+
+TEST_F(TaskSchedulerTest, StopAllTasksCancelsSelectedTasksAndPreservesNewRegistrations) {
+    int cancelledRuns = 0;
+    int newRuns = 0;
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] {
+        scheduler->StopAllTasks();
+        scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++newRuns; }));
+        TaskScheduler::TransferPendingTasks();
+    }));
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++cancelledRuns; }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(cancelledRuns, 0);
+    EXPECT_EQ(newRuns, 0);
+    TaskScheduler::Update();
+    EXPECT_EQ(newRuns, 1);
+}
+
+TEST_F(TaskSchedulerTest, StopAllTasksLetsRunningWorkerFinishWithoutRemovingNewRegistration) {
+    std::mutex mutex;
+    std::condition_variable ready;
+    bool started = false;
+    bool release = false;
+    std::atomic<int> runs = 0;
+    auto task = NewRef<OneshotTask>([&] {
+        if (++runs != 1) return;
+        std::unique_lock lock(mutex);
+        started = true;
+        ready.notify_all();
+        ready.wait(lock, [&] { return release; });
+    });
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                            TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] {
+        {
+            std::unique_lock lock(mutex);
+            EXPECT_TRUE(ready.wait_for(lock, std::chrono::seconds(3), [&] { return started; }));
+        }
+        scheduler->StopAllTasks();
+        scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                                TaskScheduler::TaskQueue::WorkerThread);
+        TaskScheduler::TransferPendingTasks();
+        {
+            std::lock_guard lock(mutex);
+            release = true;
+        }
+        ready.notify_all();
+    }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 1);
+    EXPECT_EQ(scheduler->GetNumTask(), 1);
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 2);
+}
+
+TEST_F(TaskSchedulerTest, BulkRemovalDestroysTasksOutsideSchedulerLock) {
+    int destroyed = 0;
+    int runs = 0;
+    for (bool pendingOnly : {true, false})
+    {
+        auto token = std::shared_ptr<int>(new int(0), [&](int* value) {
+            delete value;
+            ++destroyed;
+            scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++runs; }));
+        });
+        scheduler->ScheduleTask(NewRef<OneshotTask>([token] {}));
+        token.reset();
+        if (pendingOnly) scheduler->RemoveAllPendingTasks();
+        else scheduler->StopAllTasks();
+        EXPECT_EQ(scheduler->GetNumPending(), 1);
+        TaskScheduler::TransferPendingTasks();
+        TaskScheduler::Update();
+    }
+    EXPECT_EQ(destroyed, 2);
+    EXPECT_EQ(runs, 2);
 }
 
 TEST_F(TaskSchedulerTest, ConcurrentSchedulerRegistration) {

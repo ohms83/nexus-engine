@@ -99,8 +99,16 @@ NXS_NAMESPACE
          */
         void StopTask(uint64_t id);
 
+         /// Removes all active and pending tasks owned by this scheduler.
+         /// Thread-safe; a task already selected for execution may still finish.
+        void StopAllTasks();
+
         /// Removes a pending task without affecting already transferred tasks.
         void RemovePendingTask(uint64_t id);
+
+         /// Removes all pending tasks without affecting already transferred tasks.
+         /// Thread-safe.
+        void RemoveAllPendingTasks();
 
         /**
          * @brief Executes all tasks scheduled for the PreUpdate phase.

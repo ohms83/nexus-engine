@@ -44,6 +44,8 @@ NXS_NAMESPACE
         virtual void BeginFrame(const Scene& scene);
         virtual void Render(RenderSystem& rs);
 
+        void GatherViewInfos();
+
         void RegisterRenderPass(RenderPassQueue queue, Ref<RenderPass> renderPass)
         {
             renderPass->priority = INT_CAST(queue);
@@ -84,6 +86,11 @@ NXS_NAMESPACE
          */
         void RenderToScreen(RenderSystem& rs);
 
+        Ref<TaskScheduler> GetScheduler() const
+        {
+            return m_taskScheduler;
+        }
+
         void OnViewportResize(uint32_t w, uint32_t h);
         sigslot::scoped_connection m_viewportResizeConnection;
 
@@ -99,8 +106,6 @@ NXS_NAMESPACE
     private:
         bool InitResources(const IGpuResourceFactory& factory, const GraphicsConfig& config);
         void CreateOffscreenBuffer(int32_t width, int32_t height);
-
-        void GatherViewInfos();
 
         //! A list of render passes sorted by their priority.
         Dict<RenderPassQueue, Ref<RenderPass>> m_passesByQueue;
