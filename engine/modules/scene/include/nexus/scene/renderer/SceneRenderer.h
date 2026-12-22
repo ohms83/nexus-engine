@@ -30,6 +30,7 @@ NXS_NAMESPACE
     class VertexBuffer;
     class IndexBuffer;
     class RenderTarget;
+    class TaskScheduler;
 
     class SceneRenderer
     {
@@ -45,6 +46,7 @@ NXS_NAMESPACE
 
         void RegisterRenderPass(RenderPassQueue queue, Ref<RenderPass> renderPass)
         {
+            renderPass->priority = INT_CAST(queue);
             m_passesByQueue[queue] = renderPass;
         }
 
@@ -98,9 +100,16 @@ NXS_NAMESPACE
         bool InitResources(const IGpuResourceFactory& factory, const GraphicsConfig& config);
         void CreateOffscreenBuffer(int32_t width, int32_t height);
 
+        void GatherViewInfos();
+
         //! A list of render passes sorted by their priority.
         Dict<RenderPassQueue, Ref<RenderPass>> m_passesByQueue;
         Dict<RenderPassQueue, Ref<RenderPass>> m_perFramePasses;
         SceneRenderingContext m_sceneCtx{};
+
+        struct ViewPasses;
+        Array<ViewPasses> m_views;
+        Ref<TaskScheduler> m_taskScheduler;
+        std::mutex m_mutex;
     };
 }
