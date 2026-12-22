@@ -164,6 +164,18 @@ namespace
         std::thread::id& destroyedOn;
     };
 
+    class ThreadTrackingPartition final : public DefaultScenePartition
+    {
+    public:
+        void Query(const Sphere& sphere, HashSet<SceneNode*>& nodes, QueryInfo* info = nullptr) const override
+        {
+            queryThread = std::this_thread::get_id();
+            DefaultScenePartition::Query(sphere, nodes, info);
+        }
+
+        mutable std::thread::id queryThread;
+    };
+
     class LightParamsTestPass final : public RenderPass
     {
     public:
@@ -812,6 +824,170 @@ TEST(SceneRendererShadowTest, BatchesPointShadowsAndPreservesPerDrawState)
         EXPECT_FLOAT_EQ(rendering->drawModels[i][3].x, static_cast<float>(index));
     }
     EXPECT_EQ(drawsPerMesh, (std::array<int, 6>{4, 4, 4, 4, 4, 4}));
+}
+
+TEST(SceneRendererShadowTest, ScheduledPointPreparationUsesSnapshotAndUpdatesNextFrame)
+{
+    auto scene = NewRef<Scene>("point shadows");
+    scene->SetPartition(nullptr);
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    auto light = scene->EmplaceChild<PointLight>("point");
+    light->Properties().cutoffRange = 10.0f;
+    auto disabled = scene->EmplaceChild<PointLight>("disabled");
+    disabled->Properties().canCastShadows = false;
+    auto material = NewRef<Material>("near", 1);
+    auto nearNode = scene->EmplaceChild<SceneNode>("near");
+    nearNode->SetPosition(glm::vec3(2.0f, 0.0f, 0.0f));
+    nearNode->AddComponent<MeshComponent>()->SetMesh(MakeShadowTestMesh(material));
+    auto farNode = scene->EmplaceChild<SceneNode>("far");
+    farNode->SetPosition(glm::vec3(30.0f, 0.0f, 0.0f));
+    farNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("far", 2)));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    rendering->program = factory.pointProgram;
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler other;
+    other.ScheduleTask(NewRef<OneshotTask>([&] {
+        material->castShadow = false;
+        nearNode->SetPosition(glm::vec3(4.0f, 0.0f, 0.0f));
+        light->Properties().cutoffRange = 3.0f;
+    }), TaskScheduler::UpdatePhase::PostUpdate);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+    ASSERT_EQ(context.shadowMaps.size(), 1u);
+    EXPECT_EQ(context.shadowMaps[0].lightId, light->GetId());
+    ASSERT_EQ(context.shadowMaps[0].lightSpaceMatrices.size(), 6u);
+    ASSERT_EQ(rendering->drawModels.size(), 1u);
+    EXPECT_FLOAT_EQ(rendering->drawModels[0][3].x, 2.0f);
+    EXPECT_FLOAT_EQ(factory.pointProgram->floats["_FarPlane"], 10.0f);
+    for (size_t face = 0; face < 6; ++face)
+        EXPECT_EQ(context.shadowMaps[0].lightSpaceMatrices[face],
+                  factory.pointProgram->matrices[std::format("_ShadowMatrices[{}]", face)]);
+
+    SceneRenderingContext nextContext{.scene = scene.get()};
+    pass.BeginFrame(nextContext);
+    TaskScheduler::PostUpdate();
+    pass.Begin(renderSystem, nextContext);
+    pass.Render(renderSystem, nextContext);
+    pass.End(renderSystem, nextContext);
+    EXPECT_TRUE(nextContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 1);
+}
+
+TEST(SceneRendererShadowTest, PointPartitionQueryUsesMainThreadAndItsResults)
+{
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("point shadows");
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    scene->EmplaceChild<PointLight>("point");
+    auto nearNode = scene->EmplaceChild<SceneNode>("near");
+    nearNode->SetPosition(glm::vec3(2.0f, 0.0f, 0.0f));
+    nearNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("near", 1)));
+    auto farNode = scene->EmplaceChild<SceneNode>("far");
+    farNode->SetPosition(glm::vec3(30.0f, 0.0f, 0.0f));
+    farNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("far", 2)));
+    auto partition = NewRef<ThreadTrackingPartition>();
+    scene->SetPartition(partition);
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    rendering->program = factory.pointProgram;
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(partition->queryThread, caller);
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+    ASSERT_EQ(context.shadowMaps.size(), 1u);
+    ASSERT_EQ(rendering->drawModels.size(), 1u);
+    EXPECT_FLOAT_EQ(rendering->drawModels[0][3].x, 2.0f);
+}
+
+TEST(SceneRendererShadowTest, PreparedPointDataIsNotUsedForAnotherScene)
+{
+    auto first = NewRef<Scene>("first");
+    first->SetPartition(nullptr);
+    auto view = first->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    first->EmplaceChild<PointLight>("first light");
+    auto firstCaster = first->EmplaceChild<SceneNode>("first caster");
+    firstCaster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("first", 1)));
+
+    auto second = NewRef<Scene>("second");
+    second->SetPartition(nullptr);
+    auto secondLight = second->EmplaceChild<PointLight>("second light");
+    auto secondCaster = second->EmplaceChild<SceneNode>("second caster");
+    secondCaster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("second", 2)));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext firstContext{.scene = first.get()};
+    pass.BeginFrame(firstContext);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    SceneRenderingContext secondContext{.scene = second.get()};
+    pass.Begin(renderSystem, secondContext);
+    pass.Render(renderSystem, secondContext);
+    pass.End(renderSystem, secondContext);
+    ASSERT_EQ(secondContext.shadowMaps.size(), 1u);
+    EXPECT_EQ(secondContext.shadowMaps.front().lightId, secondLight->GetId());
+    EXPECT_EQ(rendering->draws, 1);
+}
+
+TEST(SceneRendererShadowTest, ReplacingUnrenderedPointSnapshotReleasesMeshesOnMainThread)
+{
+    std::thread::id destroyedOn;
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("point shadows");
+    scene->SetPartition(nullptr);
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    scene->EmplaceChild<PointLight>("point");
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    auto mesh = NewRef<ThreadTrackingMesh>(destroyedOn);
+    mesh->SetMaterial(NewRef<Material>("shadow", 1));
+    mesh->SetSphere(Sphere(glm::vec3(0.0f), 1.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(mesh);
+
+    ShadowTestFactory factory;
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    caster->RemoveComponent<MeshComponent>();
+    mesh.reset();
+    EXPECT_EQ(destroyedOn, std::thread::id{});
+    pass.BeginFrame(context);
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(destroyedOn, caller);
 }
 
 TEST(SceneRendererShadowTest, PointLightShadowFlagsUseLightPropertiesUniform)
