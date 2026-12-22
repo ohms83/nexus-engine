@@ -32,7 +32,29 @@ NXS_NAMESPACE
             bool prepared = false;
         };
 
-        struct ShadowBounds;
+        struct ShadowBounds
+        {
+            glm::vec3 center;
+            float radius;
+        };
+
+        struct DirectionalLightInput
+        {
+            Identifier lightId;
+            glm::vec3 direction;
+            std::string name;
+        };
+
+        struct DirectShadowInput
+        {
+            const Scene* scene = nullptr;
+            Array<DirectionalLightInput> lights;
+            Array<ShadowMesh> shadowMeshes;
+            Array<ShadowBounds> receivers;
+            Array<ShadowBounds> casters;
+            glm::vec3 receiverBoundsMin;
+            glm::vec3 receiverBoundsMax;
+        };
 
         void Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) override;
         void End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) override;
@@ -49,16 +71,13 @@ NXS_NAMESPACE
          */
         void RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
-        // Gather all the necessary information for the directional shadow rendering.
-        void PrepareDirectLightData(const Scene& scene);
-        bool ComputeLightSpaceMatrix(
+        DirectShadowInput GatherDirectLightData(const Scene& scene);
+        void ProcessDirectLightData(const DirectShadowInput& input);
+        void ComputeLightSpaceMatrix(
             LightShadowInfo& lightInfo,
-            const glm::vec3& receiverBoundsMin,
-            const glm::vec3& receiverBoundsMax,
-            const Array<ShadowBounds>& receivers,
-            const Array<ShadowBounds>& casters);
+            const DirectionalLightInput& light,
+            const DirectShadowInput& shadow);
 
-        glm::mat4 m_lightSpaceMatrix{1.0f};
         bool m_shadowMapRendered = false;
         Ref<GpuProgram> m_directShadowProgram;
         Ref<GpuProgram> m_pointShadowProgram;

@@ -4,6 +4,7 @@
 
 #include "helpers/TestRenderingInterface.h"
 
+#include <thread>
 #include <tuple>
 
 using namespace nxs;
@@ -151,6 +152,16 @@ namespace
         Array<int> drawsAtClear;
         Array<std::tuple<const IndexBuffer*, int32_t, int32_t>> drawStates;
         Array<glm::mat4> drawModels;
+    };
+
+    class ThreadTrackingMesh final : public Mesh
+    {
+    public:
+        explicit ThreadTrackingMesh(std::thread::id& destroyedOn) : destroyedOn(destroyedOn) {}
+        ~ThreadTrackingMesh() override { destroyedOn = std::this_thread::get_id(); }
+
+    private:
+        std::thread::id& destroyedOn;
     };
 
     class LightParamsTestPass final : public RenderPass
@@ -574,11 +585,13 @@ TEST(SceneRendererShadowTest, ScheduledDirectionalPreparationUsesEachLightMatrix
     ASSERT_TRUE(pass.Init(factory));
     SceneRenderingContext context{.scene = scene.get()};
     pass.BeginFrame(context);
+    TaskScheduler other;
+    other.ScheduleTask(NewRef<OneshotTask>([&] { material->castShadow = false; }),
+                       TaskScheduler::UpdatePhase::PostUpdate);
     TaskScheduler::TransferPendingTasks();
     TaskScheduler::PostUpdate();
 
-    // The prepared meshes must be consumed rather than gathered again during rendering.
-    material->castShadow = false;
+    // The worker and renderer must use the snapshot gathered before the material changed.
     pass.Begin(renderSystem, context);
     pass.Render(renderSystem, context);
     pass.End(renderSystem, context);
@@ -634,6 +647,35 @@ TEST(SceneRendererShadowTest, PreparedDirectionalDataIsNotUsedForAnotherScene)
     pass.End(renderSystem, secondContext);
     EXPECT_TRUE(secondContext.shadowMaps.empty());
     EXPECT_EQ(rendering->draws, 0);
+}
+
+TEST(SceneRendererShadowTest, ReplacingUnrenderedSnapshotReleasesMeshesOnMainThread)
+{
+    std::thread::id destroyedOn;
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("shadow");
+    auto light = scene->EmplaceChild<DirectionalLight>("light");
+    light->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    auto mesh = NewRef<ThreadTrackingMesh>(destroyedOn);
+    mesh->SetMaterial(NewRef<Material>("shadow", 1));
+    mesh->SetSphere(Sphere(glm::vec3(0.0f), 1.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(mesh);
+
+    ShadowTestFactory factory;
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    caster->RemoveComponent<MeshComponent>();
+    mesh.reset();
+    EXPECT_EQ(destroyedOn, std::thread::id{});
+    pass.BeginFrame(context);
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(destroyedOn, caller);
 }
 
 TEST(SceneRendererShadowTest, ClearsEachDirectionalMapAndTracksAlphaTexturesPerDraw)
