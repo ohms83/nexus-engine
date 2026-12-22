@@ -2,6 +2,7 @@
 #include "nexus/Nexus.h"
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <queue>
@@ -331,6 +332,134 @@ TEST_F(TaskSchedulerTest, RunsTasksFromMultipleSchedulersAndPhases) {
     EXPECT_EQ(second, 0);
     TaskScheduler::PostRender();
     EXPECT_EQ(second, 1);
+}
+
+TEST_F(TaskSchedulerTest, WorkerTasksRunAfterMainTasksAndFinishWithinTheirPhase) {
+    const auto caller = std::this_thread::get_id();
+    std::thread::id workerThread;
+    std::thread::id mainThread;
+    int mainRuns = 0;
+    int workerRuns = 0;
+    bool mainWasFinished = false;
+    scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
+        workerThread = std::this_thread::get_id();
+        mainWasFinished = mainRuns == workerRuns + 1;
+        ++workerRuns;
+        return true;
+    }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
+        mainThread = std::this_thread::get_id();
+        ++mainRuns;
+        return true;
+    }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
+
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(workerRuns, 0);
+    for (int i = 1; i <= 2; ++i) {
+        TaskScheduler::PostUpdate();
+        EXPECT_EQ(mainRuns, i);
+        EXPECT_EQ(workerRuns, i);
+        EXPECT_TRUE(mainWasFinished);
+    }
+    EXPECT_EQ(mainThread, caller);
+    EXPECT_NE(workerThread, caller);
+}
+
+TEST_F(TaskSchedulerTest, WorkerTasksFromDifferentSchedulersRunConcurrently) {
+    TaskScheduler other;
+    std::mutex mutex;
+    std::condition_variable ready;
+    int started = 0;
+    int overlapped = 0;
+    auto action = [&]() {
+        std::unique_lock lock(mutex);
+        ++started;
+        ready.notify_all();
+        if (ready.wait_for(lock, std::chrono::seconds(3), [&] { return started == 2; }))
+            ++overlapped;
+    };
+    scheduler->ScheduleTask(NewRef<OneshotTask>(action), TaskScheduler::UpdatePhase::Update,
+                            TaskScheduler::TaskQueue::WorkerThread);
+    other.ScheduleTask(NewRef<OneshotTask>(action), TaskScheduler::UpdatePhase::Update,
+                       TaskScheduler::TaskQueue::WorkerThread);
+
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(started, 2);
+    EXPECT_EQ(overlapped, 2);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+    EXPECT_EQ(other.GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, MainTaskCanCancelWorkerBeforeItStarts) {
+    int runs = 0;
+    const auto id = scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++runs; }),
+        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { scheduler->StopTask(id); }));
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 0);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, WorkerCanStopItselfAndScheduleAnotherTask) {
+    std::atomic<int> runs = 0;
+    uint64_t id = 0;
+    id = scheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&] {
+        ++runs;
+        scheduler->StopTask(id);
+        scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++runs; }),
+            TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+        return true;
+    }), TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 1);
+    EXPECT_EQ(scheduler->GetNumPending(), 1);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 2);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+TEST_F(TaskSchedulerTest, RegistrationsOfSameWorkerTaskAreSerialized) {
+    TaskScheduler other;
+    std::atomic<int> active = 0;
+    std::atomic<int> runs = 0;
+    std::atomic<bool> concurrent = false;
+    auto task = NewRef<OneshotTask>([&] {
+        if (active.fetch_add(1) != 0) concurrent = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        ++runs;
+        --active;
+    });
+    scheduler->ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                            TaskScheduler::TaskQueue::WorkerThread);
+    other.ScheduleTask(task, TaskScheduler::UpdatePhase::Update,
+                       TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    TaskScheduler::Update();
+    EXPECT_EQ(runs.load(), 2);
+    EXPECT_FALSE(concurrent.load());
+}
+
+TEST_F(TaskSchedulerTest, WorkerExceptionsArePropagatedAfterOtherWorkersFinish) {
+    std::atomic<bool> finished = false;
+    auto failing = NewRef<OneshotTask>([] { throw std::runtime_error("worker failure"); });
+    scheduler->ScheduleTask(failing, TaskScheduler::UpdatePhase::Update,
+                            TaskScheduler::TaskQueue::WorkerThread);
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { finished = true; }),
+                            TaskScheduler::UpdatePhase::Update,
+                            TaskScheduler::TaskQueue::WorkerThread);
+    TaskScheduler::TransferPendingTasks();
+
+    EXPECT_THROW(TaskScheduler::Update(), std::runtime_error);
+    EXPECT_TRUE(finished.load());
+    EXPECT_EQ(scheduler->GetNumTask(), 1);
 }
 
 TEST_F(TaskSchedulerTest, StopOnlyAffectsTheOwningScheduler) {

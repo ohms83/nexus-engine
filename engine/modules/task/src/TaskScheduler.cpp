@@ -1,7 +1,7 @@
 #include "nexus/task/TaskScheduler.h"
+#include "nexus/task/WorkerPool.h"
 
-#include <algorithm>
-#include <mutex>
+#include "nexus/container/HashMap.h"
 
 #include "tracy/Tracy.hpp"
 
@@ -12,14 +12,17 @@ namespace
     class ScheduledTask final : public IRunnable
     {
     public:
-        explicit ScheduledTask(Ref<IRunnable> task) : m_task(std::move(task)) {}
+        ScheduledTask(Ref<IRunnable> task, TaskScheduler::TaskQueue queue)
+            : m_task(std::move(task)), m_queue(queue) {}
         bool Update() override { return m_task->Update(); }
         const Ref<IRunnable>& GetTask() const { return m_task; }
+        TaskScheduler::TaskQueue GetQueue() const { return m_queue; }
         bool IsRegistered() const { return m_registered; }
         void Unregister() { m_registered = false; }
 
     private:
         Ref<IRunnable> m_task;
+        TaskScheduler::TaskQueue m_queue;
         bool m_registered = true;
     };
 
@@ -40,7 +43,7 @@ struct TaskScheduler::State
 struct TaskScheduler::Registry
 {
     std::mutex mutex;
-    std::vector<Ref<State>> schedulers;
+    Array<Ref<State>> schedulers;
 };
 
 TaskScheduler::Registry& TaskScheduler::GetRegistry()
@@ -49,7 +52,7 @@ TaskScheduler::Registry& TaskScheduler::GetRegistry()
     return registry;
 }
 
-std::vector<Ref<TaskScheduler::State>> TaskScheduler::GetSchedulers()
+Array<Ref<TaskScheduler::State>> TaskScheduler::GetSchedulers()
 {
     auto& registry = GetRegistry();
     std::lock_guard lock(registry.mutex);
@@ -87,7 +90,7 @@ uint64_t TaskScheduler::ScheduleTask(Ref<IRunnable> task, UpdatePhase phase, Tas
 
     std::lock_guard lock(m_state->mutex);
     const uint64_t id = R_CAST<uint64_t>(task.get());
-    m_state->pendingTasks.at(phase)->Add(NewRef<ScheduledTask>(task));
+    m_state->pendingTasks.at(phase)->Add(NewRef<ScheduledTask>(task, queue));
     return id;
 }
 
@@ -174,6 +177,27 @@ void TaskScheduler::TransferPendingTasks()
 
 void TaskScheduler::UpdateTaskGroup(UpdatePhase phase)
 {
+    using TaskEntry = std::pair<Ref<State>, Ref<ScheduledTask>>;
+    Array<TaskEntry> workerTasks;
+    auto runTask = [phase](const TaskEntry& entry)
+    {
+        const auto& [state, scheduled] = entry;
+        {
+            std::lock_guard lock(state->mutex);
+            if (!state->active || !scheduled->IsRegistered()) return;
+        }
+
+        if (!scheduled->Update())
+        {
+            std::lock_guard lock(state->mutex);
+            if (scheduled->IsRegistered())
+            {
+                scheduled->Unregister();
+                state->taskGroups.at(phase)->Remove(scheduled);
+            }
+        }
+    };
+
     for (const auto& state : GetSchedulers())
     {
         TaskList tasks;
@@ -186,23 +210,35 @@ void TaskScheduler::UpdateTaskGroup(UpdatePhase phase)
         for (const auto& task : tasks)
         {
             const auto scheduled = PTR_CAST<ScheduledTask>(task);
-            {
-                std::lock_guard lock(state->mutex);
-                if (!state->active) break;
-                if (!scheduled->IsRegistered()) continue;
-            }
-
-            if (!task->Update())
-            {
-                std::lock_guard lock(state->mutex);
-                if (scheduled->IsRegistered())
-                {
-                    scheduled->Unregister();
-                    state->taskGroups.at(phase)->Remove(task);
-                }
-            }
+            if (scheduled->GetQueue() == TaskQueue::WorkerThread)
+                workerTasks.emplace_back(state, scheduled);
+            else
+                runTask({state, scheduled});
         }
     }
+
+    if (workerTasks.empty()) return;
+
+    Array<Array<TaskEntry>> groups;
+    HashMap<IRunnable*, size_t> groupIndices;
+    for (auto& entry : workerTasks)
+    {
+        auto* task = entry.second->GetTask().get();
+        const auto [it, inserted] = groupIndices.emplace(task, groups.size());
+        if (inserted) groups.emplace_back();
+        groups[it->second].push_back(std::move(entry));
+    }
+
+    Array<std::function<void()>> jobs;
+    jobs.reserve(groups.size());
+    for (auto& group : groups)
+    {
+        jobs.emplace_back([runTask, entries = std::move(group)] {
+            for (const auto& entry : entries) runTask(entry);
+        });
+    }
+    static WorkerPool workerPool;
+    workerPool.Run(std::move(jobs));
 }
 
 TaskList TaskScheduler::GetAllTasks(bool includePending) const

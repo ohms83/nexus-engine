@@ -23,12 +23,16 @@ NXS_NAMESPACE
      *
      * The TaskScheduler provides a flexible system for managing and running tasks
      * within a main game loop. Tasks can be organized into different update phases
-     * to ensure they run in the correct order. WorkerThread is currently not
-     * implemented; all tasks run on the thread invoking the phase methods.
+     * to ensure they run in the correct order. In each phase, main-thread tasks
+     * run first, followed by worker-thread tasks in parallel. The phase method
+     * waits for all its worker tasks before returning.
      *
      * Each instance owns its tasks. The static phase methods run tasks from all
      * live schedulers and must be called serially by the main loop, not recursively.
-     * Pending tasks become runnable after TransferPendingTasks().
+     * Pending tasks become runnable after TransferPendingTasks(). Worker tasks
+     * must synchronize access to shared state and must not call phase methods.
+     * Main-thread tasks must not wait for worker tasks in the same phase.
+     * Worker exceptions are rethrown on the phase caller after all workers finish.
      */
     class TaskScheduler
     {
@@ -40,7 +44,7 @@ NXS_NAMESPACE
         enum class TaskQueue
         {
             MainThread,   ///< The task is scheduled to run on the main thread.
-            WorkerThread, ///< Reserved for future worker-thread execution.
+            WorkerThread, ///< The task runs on a worker thread.
             Num
         };
 
@@ -77,9 +81,10 @@ NXS_NAMESPACE
          *
          * @param task The task to be scheduled.
          * @param phase The update phase in which the task should run.
-         * @param queue Reserved execution context; all tasks currently run on the calling thread.
+         * @param queue Main-thread or worker-thread execution.
          * @return The task's ID, shared by registrations of the same task object.
-         * @note This function is thread-safe.
+         * @note This function is thread-safe. Registrations of the same task object
+         * are executed serially, even across schedulers.
          */
         MAYBE_UNUSED uint64_t ScheduleTask(Ref<IRunnable> task, UpdatePhase phase = UpdatePhase::Update, TaskQueue queue = TaskQueue::MainThread);
 
@@ -134,7 +139,7 @@ NXS_NAMESPACE
         Ref<State> m_state;
 
         static Registry& GetRegistry();
-        static std::vector<Ref<State>> GetSchedulers();
+        static Array<Ref<State>> GetSchedulers();
 
         /**
          * @brief Internal helper to update a specific task group.
