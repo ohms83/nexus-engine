@@ -14,7 +14,7 @@ namespace
 {
     struct TextureLoadedData
     {
-        Ptr<stbi_uc> pixels;
+        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels{nullptr, &stbi_image_free};
         TextureDescription desc;
     };
 
@@ -23,11 +23,27 @@ namespace
         TextureLoadedData result {};
         TextureDescription& desc = result.desc;
 
-        stbi_set_flip_vertically_on_load(0);
-        const auto pixels = stbi_load(path.c_str(), &desc.width, &desc.height, &desc.channels, 0);
-        if (!pixels) return TextureLoadedData {};
+        const bool hdr = stbi_is_hdr(path.c_str()) != 0;
+        stbi_set_flip_vertically_on_load_thread(hdr ? 1 : 0);
+        if (hdr)
+        {
+            int fileChannels = 0;
+            result.pixels.reset(reinterpret_cast<stbi_uc*>(
+                stbi_loadf(path.c_str(), &desc.width, &desc.height, &fileChannels, 3)));
+            desc.channels = 3;
+            desc.format = PixelFormat::RGB_16F;
+            desc.componentType = DataType::Float;
+            desc.colorSpace = TextureColorSpace::Linear;
+            stbi_set_flip_vertically_on_load_thread(0);
+            if (result.pixels && colorSpace == TextureColorSpace::SRgb)
+            {
+                LOG_WARNING(LogResource, std::format("HDR texture '{}' is loaded as linear, not sRGB.", path));
+            }
+            return result;
+        }
 
-        result.pixels.reset(pixels);
+        result.pixels.reset(stbi_load(path.c_str(), &desc.width, &desc.height, &desc.channels, 0));
+        if (!result.pixels) return result;
 
         switch (desc.channels)
         {
@@ -47,7 +63,6 @@ namespace
             NXS_ASSERT_MSG(false, std::format("Texture loading failed! Unsupported pixel format. Texture={} NumChannel={}", path, desc.channels));
             break;
         }
-        // TODO: Supporting other component types.
         desc.componentType = DataType::UByte;
         desc.colorSpace = colorSpace;
         return result;
@@ -77,7 +92,11 @@ Ref<Resource> TextureLoader::Load(const std::string& path, uint32_t id, const ui
 
     const auto texture = NewRef<Texture>(path, id);
     texture->DescribeTexture(desc);
-    texture->AllocateGpuResource(pixels.get());
+    if (!texture->AllocateGpuResource(pixels.get()))
+    {
+        LOG_ERROR(LogResource, std::format("Failed to upload texture '{}'.", path));
+        return nullptr;
+    }
     return PTR_CAST<Resource>(texture);
 }
 
@@ -115,6 +134,8 @@ Ref<IResourceLoader::LoadResult> TextureLoader::LoadAsync(
     {
         if (!loadedData.pixels)
         {
+            result->error = std::format("Failed to load texture '{}'.", path);
+            LOG_ERROR(LogResource, result->error);
             result->status.store(LoadResult::Status::Failed);
             onFinishCallback(nullptr);
             return;
@@ -122,11 +143,26 @@ Ref<IResourceLoader::LoadResult> TextureLoader::LoadAsync(
 
         const auto texture = NewRef<Texture>(path, id);
         texture->DescribeTexture(loadedData.desc);
-        texture->AllocateGpuResource(loadedData.pixels.get());
+        if (!texture->AllocateGpuResource(loadedData.pixels.get()))
+        {
+            result->error = std::format("Failed to upload texture '{}'.", path);
+            LOG_ERROR(LogResource, result->error);
+            result->status.store(LoadResult::Status::Failed);
+            onFinishCallback(nullptr);
+            return;
+        }
 
-        result->status.store(LoadResult::Status::Ready);
         result->resource = texture;
+        result->status.store(LoadResult::Status::Ready);
         onFinishCallback(texture);
+    }, [onFinishCallback, path, result](const std::string& error)
+    {
+        // A completion callback that throws must not be invoked a second time.
+        if (result->status.load() != LoadResult::Status::Loading) throw;
+        result->error = std::format("Failed to load texture '{}': {}", path, error);
+        LOG_ERROR(LogResource, result->error);
+        result->status.store(LoadResult::Status::Failed);
+        onFinishCallback(nullptr);
     });
 
     scheduler.ScheduleTask(waitingTask);
