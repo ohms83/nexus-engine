@@ -360,13 +360,65 @@ TEST_F(TaskSchedulerTest, WorkerTasksFromDifferentSchedulersRunConcurrently) {
     EXPECT_EQ(other.GetNumTask(), 0);
 }
 
+// Cancels the worker tasks from the main task in the earlier phase
 TEST_F(TaskSchedulerTest, MainTaskCanCancelWorkerBeforeItStarts) {
     int runs = 0;
-    const auto id = scheduler->ScheduleTask(NewRef<OneshotTask>([&] { ++runs; }),
-        TaskScheduler::UpdatePhase::Update, TaskScheduler::TaskQueue::WorkerThread);
-    scheduler->ScheduleTask(NewRef<OneshotTask>([&] { scheduler->StopTask(id); }));
+    const auto id = scheduler->ScheduleTask(NewRef<OneshotTask>([&]
+        {
+            ++runs;
+        }),
+        TaskScheduler::UpdatePhase::Update,
+        TaskScheduler::TaskQueue::WorkerThread
+    );
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]
+        {
+            scheduler->StopTask(id);
+        }),
+        TaskScheduler::UpdatePhase::PreUpdate,
+        TaskScheduler::TaskQueue::MainThread
+    );
     TaskScheduler::TransferPendingTasks();
 
+    TaskScheduler::PreUpdate();
+    TaskScheduler::Update();
+    EXPECT_EQ(runs, 0);
+    EXPECT_EQ(scheduler->GetNumTask(), 0);
+}
+
+// Cancels the waiting workers in the same phase from the main threads
+TEST_F(TaskSchedulerTest, MainTaskCanCancelWaitingWorkerBeforeItStarts) {
+    std::mutex mutex;
+    std::condition_variable ready;
+    bool unblock = false;
+    int runs = 0;
+    const auto id = scheduler->ScheduleTask(NewRef<OneshotTask>([&]
+        {
+            // Waiting to be unblock by the main-thread.
+            {
+                std::unique_lock lock(mutex);
+                ready.wait(lock, [unblock]() {
+                    return unblock;
+                });
+            }
+            ++runs; 
+        }),
+        TaskScheduler::UpdatePhase::Update,
+        TaskScheduler::TaskQueue::WorkerThread
+    );
+    scheduler->ScheduleTask(NewRef<OneshotTask>([&]
+        {
+            scheduler->StopTask(id);
+            {
+                std::unique_lock lock(mutex);
+                unblock = true;
+            }
+            ready.notify_all();
+        }),
+        TaskScheduler::UpdatePhase::Update,
+        TaskScheduler::TaskQueue::MainThread
+    );
+
+    TaskScheduler::TransferPendingTasks();
     TaskScheduler::Update();
     EXPECT_EQ(runs, 0);
     EXPECT_EQ(scheduler->GetNumTask(), 0);
