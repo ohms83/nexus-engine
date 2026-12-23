@@ -7,6 +7,7 @@
 #include "nexus/GLGpuProgram.h"
 #include "nexus/GLTexture.h"
 #include "nexus/GLRenderTarget.h"
+#include "nexus/GLEquirectangularConversion.h"
 
 NXS_NAMESPACE
 {
@@ -69,6 +70,12 @@ NXS_NAMESPACE
                 .numMips = 1,
             };
             return CreateTextureProxy(desc);
+        }
+
+        NODISCARD Ref<TextureProxy> CreateCubeTextureFromEquirectangular(
+            Ref<const TextureProxy> panorama, int32_t faceSize) const override
+        {
+            return GL::ConvertEquirectangularToCube(panorama, faceSize);
         }
 
         NODISCARD virtual Ref<GpuProgram> CreateGpuProgram() const override

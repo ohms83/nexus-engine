@@ -15,6 +15,12 @@ NXS_NAMESPACE
     class TaskScheduler;
     class TextureProxy;
 
+    struct Cubemap
+    {
+        bool panorma = false;
+        Ref<TextureProxy> texture;
+    };
+
     class Scene : public SceneNode
     {
     public:
@@ -45,12 +51,16 @@ NXS_NAMESPACE
         Color3F& Ambient();
         NODISCARD const Color3F& Ambient() const;
 
-        NODISCARD Ref<TextureProxy> Skybox() const { return m_skybox; }
-        void SetSkybox(Ref<TextureProxy> cubemap) { m_skybox = cubemap; }
+        NODISCARD const Cubemap& Skybox() const { return m_skybox; }
+        void SetSkybox(Ref<TextureProxy> cubemap, bool panorama = false)
+        {
+            m_skybox.texture = cubemap;
+            m_skybox.panorma = panorama;
+        }
 
     protected:
         // --- Rendering ---
         Ref<IScenePartition> m_partition;
-        Ref<TextureProxy> m_skybox;
+        Cubemap m_skybox;
     };
 }

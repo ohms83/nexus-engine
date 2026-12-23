@@ -100,6 +100,7 @@ public:
     Ref<GpuProgram> CreateGpuProgram() const override { return NewRef<FakeGpuProgram>(); }
     Ref<TextureProxy> CreateTextureProxy(const TextureDescription&) const override { return NewRef<FakeTexture>(); }
     Ref<TextureProxy> CreateCubeTexture(int32_t, int32_t) const override { return nullptr; }
+    Ref<TextureProxy> CreateCubeTextureFromEquirectangular(Ref<const TextureProxy>, int32_t) const override { return nullptr; }
     Ref<IndexBuffer> CreateIndexBuffer() const override { return NewRef<FakeIndexBuffer>(); }
     Ref<VertexBuffer> CreateVertexBuffer() const override { return NewRef<FakdeVertexBuffer>(); }
     Ref<RenderTarget> CreateRenderTarget(const TextureDescription&) const override

@@ -57,6 +57,21 @@ NXS_NAMESPACE
         NODISCARD virtual Ref<TextureProxy> CreateCubeTexture(int32_t width, int32_t height) const = 0;
 
         /**
+         * @brief Converts a 2D equirectangular texture into a linear HDR cubemap.
+         * @param panorama Allocated 2D color texture; its bottom row represents the south pole.
+         * @param faceSize Width and height of each output face in pixels.
+         * @return A linear RGBA16F cubemap with one mip level, or nullptr if conversion fails.
+         * @note Requires an active rendering context on the calling thread. sRGB input is
+         * decoded when sampled. OpenGL requires version 4.3 or newer.
+         * @code
+         * auto cube = factory->CreateCubeTextureFromEquirectangular(panorama, 512);
+         * if (cube) scene->SetSkybox(cube);
+         * @endcode
+         */
+        NODISCARD virtual Ref<TextureProxy> CreateCubeTextureFromEquirectangular(
+            Ref<const TextureProxy> panorama, int32_t faceSize) const = 0;
+
+        /**
          * @brief Creates an uninitialized GPU shader program.
          * @return A shared GPU-program resource for the active graphics API.
          */
