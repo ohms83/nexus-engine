@@ -89,8 +89,10 @@ ConsoleWidget::ConsoleWidget()
         AddMessage(std::format("{}={}", var.GetName(), var.GetValue()));
     }, "Print out the values of the given variable to console."));
 
-    // Example of a custom command
-    AddMessage(LogDispatcher::Instance().Message());
+    for (const auto& entry : LogDispatcher::Instance().GetHistory())
+    {
+        AddMessage(entry.message, entry.level);
+    }
 }
 
 ConsoleWidget::~ConsoleWidget()

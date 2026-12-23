@@ -7,6 +7,7 @@
 #include <fstream>
 #include "nexus/container/Array.h"
 #include <format>
+#include <mutex>
 #include <string>
 #include <set>
 
@@ -56,6 +57,12 @@ namespace nxs
     class NXS_API LogDispatcher final
     {
     public:
+        struct Entry
+        {
+            LogLevel level;
+            std::string message;
+        };
+
         static void Init();
         static void Destroy();
         static LogDispatcher& Instance();
@@ -89,6 +96,8 @@ namespace nxs
         {
             return m_message;
         }
+        //! Returns a snapshot of previously dispatched messages with their log levels.
+        NODISCARD Array<Entry> GetHistory() const;
     private:
         LogDispatcher();
         ~LogDispatcher();
@@ -97,6 +106,8 @@ namespace nxs
 
         Array<Ref<ILogger>> m_loggers;
         std::string m_message;
+        Array<Entry> m_history;
+        mutable std::mutex m_historyMutex;
 
         LogLevel m_minimumLogLevel = LogLevel::Debug;
         //! A set of disabled log categories.

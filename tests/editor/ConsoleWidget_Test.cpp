@@ -13,6 +13,13 @@
 
 namespace
 {
+    class TestLogger : public nxs::ILogger
+    {
+    public:
+        void Log(nxs::LogLevel, const std::string&) override {}
+        void Flush() override {}
+    };
+
     class ConsoleWidgetTest : public testing::Test
     {
     protected:
@@ -198,6 +205,40 @@ TEST_F(ConsoleWidgetTest, MessagesUseLogLevelColorsAndInfoUsesTheme)
     EXPECT_GT(fatal.z, fatal.y);
     EXPECT_NE(ImGui::ColorConvertFloat4ToU32(error), ImGui::ColorConvertFloat4ToU32(fatal));
     EXPECT_TRUE(ImGui::GetCurrentContext()->ColorStack.empty());
+}
+
+TEST_F(ConsoleWidgetTest, EarlierMultilineRhiErrorsRetainTheirColor)
+{
+    console.reset();
+    auto& dispatcher = nxs::LogDispatcher::Instance();
+    dispatcher.AddLogger(nxs::NewRef<TestLogger>());
+    dispatcher.Log(nxs::LogLevel::Error, "OpenGL", "MMMM\nMMMM");
+    dispatcher.Log(nxs::LogLevel::Info, "OpenGL", "MMMM");
+    console = std::make_unique<nxs::ConsoleWidget>();
+    Draw();
+    Draw();
+
+    const auto* region = ScrollingRegion();
+    ASSERT_NE(region, nullptr);
+    auto* font = ImGui::GetIO().Fonts->Fonts[0];
+    auto* baked = font->GetFontBaked(font->LegacySize);
+    ASSERT_NE(baked, nullptr);
+    const auto* glyph = baked->FindGlyph('M');
+    ASSERT_NE(glyph, nullptr);
+    std::map<float, ImU32> lines;
+    for (const auto& vertex : region->DrawList->VtxBuffer)
+    {
+        if (vertex.uv.x == glyph->U0 && vertex.uv.y == glyph->V0)
+            lines.emplace(vertex.pos.y, vertex.col);
+    }
+    ASSERT_EQ(lines.size(), 3);
+    auto line = lines.begin();
+    const ImU32 error = (line++)->second;
+    EXPECT_EQ((line++)->second, error);
+    const auto color = ImGui::ColorConvertU32ToFloat4(error);
+    EXPECT_GT(color.x, color.y);
+    EXPECT_GT(color.x, color.z);
+    EXPECT_EQ((line++)->second, ImGui::ColorConvertFloat4ToU32(ImGui::GetStyle().Colors[ImGuiCol_Text]));
 }
 
 TEST_F(ConsoleWidgetTest, AutoScrollFollowsMessagesAndRespectsDisabledSetting)
