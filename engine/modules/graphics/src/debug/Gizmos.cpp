@@ -126,7 +126,7 @@ namespace
             float side = 0,
             float endpoint = 0)
         {
-            m_vertices.emplace_back(pos, color, size, otherPos, side, endpoint);
+            m_vertices.push_back(Vertex{pos, color, size, otherPos, side, endpoint});
 
             if (m_vertices.capacity() > m_maxVertex)
             {

@@ -60,6 +60,28 @@ target_compile_definitions(nexus-config INTERFACE
     $<$<BOOL:${NXS_ENABLE_TRACY_GPU_PROFILING}>:NXS_TRACY_GPU_PROFILING>
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:NXS_PROFILE_ENABLE>
 )
+
+include(CheckCXXSourceCompiles)
+
+check_cxx_source_compiles("
+    #include <string_view>
+    #include <string>
+    #include <vector>
+    using namespace std;
+    int main() {
+        auto joined_view = vector<string> | views::join_with(\" \");
+        return joined_view ? 0 : 1;
+    }
+" HAS_CPP23_JOINVIEW)
+
+if (NOT HAS_CPP23_JOINVIEW)
+    message("Compiler does not support a C++23 feature: std::joined_view")
+    target_compile_definitions(nexus-config INTERFACE NXS_HAS_CPP23_JOINVIEW=0)
+else ()
+    target_compile_definitions(nexus-config INTERFACE NXS_HAS_CPP23_JOINVIEW=1)
+endif()
+
+
 target_include_directories(nexus-config INTERFACE
     ${ENGINE_INCLUDE_DIR}
     ${ENGINE_3RD_PARTY_DIR}

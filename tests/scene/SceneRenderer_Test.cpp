@@ -838,8 +838,8 @@ TEST(SceneRendererShadowTest, BatchesPointShadowsAndPreservesPerDrawState)
     for (size_t i = 0; i < rendering->drawStates.size(); ++i)
     {
         const auto& [buffer, hasDiffuse, hasOpacity] = rendering->drawStates[i];
-        const auto mesh = std::ranges::find_if(meshes, [buffer](const auto& candidate) {
-            return candidate->GetIndexBuffer().get() == buffer;
+        const auto mesh = std::ranges::find_if(meshes, [indexBuffer = buffer](const auto& candidate) {
+            return candidate->GetIndexBuffer().get() == indexBuffer;
         });
         ASSERT_NE(mesh, meshes.end());
         const auto index = static_cast<size_t>(mesh - meshes.begin());

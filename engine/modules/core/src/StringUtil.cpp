@@ -202,10 +202,26 @@ std::string StrUtil::Join(const Array<std::string_view>& tokens, std::string_vie
 {
     if (tokens.empty()) return {};
 
+#if NXS_HAS_CPP23_JOINVIEW
     auto joined_view = tokens | std::views::join_with(delimiter);
     
     // Materialize into a single std::string (C++23)
     std::string result = joined_view | std::ranges::to<std::string>(); 
+#else
+    size_t total_size = delimiter.size() * (tokens.size() - 1);
+    for (std::string_view part : tokens) {
+        total_size += part.size();
+    }
+
+    std::string result;
+    result.reserve(total_size); // Single heap allocation
+
+    result.append(tokens[0]);
+    for (size_t i = 1; i < tokens.size(); ++i) {
+        result.append(delimiter);
+        result.append(tokens[i]);
+    }
+#endif
     return result;
 }
 
@@ -213,6 +229,7 @@ std::string StrUtil::Join(const Array<std::string>& tokens, std::string_view del
 {
     if (tokens.empty()) return {};
 
+#if NXS_HAS_CPP23_JOINVIEW
     std::string result;
     size_t total_size = delimiter.size() * (tokens.size() - 1);
     result.reserve(total_size + std::ranges::fold_left(tokens, size_t{0}, [](size_t sum, const std::string& token) {
@@ -225,6 +242,14 @@ std::string StrUtil::Join(const Array<std::string>& tokens, std::string_view del
         result.append(tokens[i]);
     }
     return result;
+#else
+    Array<std::string_view> views;
+    views.reserve(tokens.size());
+    for (const auto& str : tokens) {
+        views.emplace_back(str);
+    }
+    return Join(views, delimiter);
+#endif
 }
 
 std::string StrUtil::Join(const Array<std::string>::iterator& begin, const Array<std::string>::iterator& end, std::string_view delimiter)

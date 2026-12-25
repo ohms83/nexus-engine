@@ -8,6 +8,8 @@
 #include "nexus/container/HashMap.h"
 #include "glm/glm.hpp"
 
+#include <initializer_list>
+
 #include <SDL3/SDL.h>
 
 NXS_NAMESPACE
@@ -16,6 +18,11 @@ NXS_NAMESPACE
     {
         HashMap<SDL_Keycode, int32_t> keyAxisMap;
         int32_t keyState = 0;
+
+        KeyInputMap() = default;
+        KeyInputMap(std::initializer_list<HashMap<SDL_Keycode, int32_t>::value_type> init)
+            : keyAxisMap(init)
+        {}
 
         void OnKeyDown(SDL_Keycode key);
         void OnKeyUp(SDL_Keycode key);
