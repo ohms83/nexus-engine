@@ -291,7 +291,7 @@ NXS_NAMESPACE
                 }
             }
             else {
-                static_assert(false);
+                static_assert(!std::is_same_v<T, T>, "Unsupported type in IReflector::Visit");
             }
             #undef VISIT
             return false;
