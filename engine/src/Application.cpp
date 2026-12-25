@@ -338,7 +338,6 @@ void Application::OnEvent(const SDL_Event& e)
         OnMouseUp(e.button.button, e.button.x, e.button.y);
         break;
     case SDL_EVENT_MOUSE_MOTION:
-        // OnMouseMove(e.motion.xrel, e.motion.yrel);
         OnMouseMove(e.motion.x, e.motion.y);
         break;
     case SDL_EVENT_WINDOW_METAL_VIEW_RESIZED:
