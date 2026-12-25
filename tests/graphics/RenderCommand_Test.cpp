@@ -387,13 +387,14 @@ TEST(EnvironmentRenderingTest, DrawsCubemapAndPanoramaInEitherOrder)
     auto cubemap = factory->CreateCubeTexture(1, 1);
     ASSERT_NE(panorama, nullptr);
     ASSERT_NE(cubemap, nullptr);
-    const uint8_t pixel[] = {255, 0, 0, 255};
+    const uint8_t panoramaPixel[] = {0, 255, 0, 255};
+    const uint8_t cubemapPixel[] = {255, 0, 0, 255};
     panorama->Bind();
-    panorama->LoadData(pixel, sizeof(pixel));
+    panorama->LoadData(panoramaPixel, sizeof(panoramaPixel));
     cubemap->Bind();
     for (int face = 1; face < static_cast<int>(TextureTarget::Num); ++face)
     {
-        cubemap->LoadData(static_cast<TextureTarget>(face), pixel, 3);
+        cubemap->LoadData(static_cast<TextureTarget>(face), cubemapPixel, 3);
     }
 
     auto scene = NewRef<Scene>("environment-rendering-test");
@@ -414,7 +415,9 @@ TEST(EnvironmentRenderingTest, DrawsCubemapAndPanoramaInEitherOrder)
             pass.Render(renderSystem, viewContext, sceneContext);
             auto pixels = NewRef<CopyBuffer>();
             renderSystem.ReadFrameData(FrameBufferType::Color4, pixels);
-            EXPECT_GT(pixels->Data()[(64 * 128 + 64) * 4], 200);
+            const auto offset = (64 * 128 + 64) * 4;
+            EXPECT_GT(pixels->Data()[offset + (usePanorama ? 1 : 0)], 200);
+            EXPECT_LT(pixels->Data()[offset + (usePanorama ? 0 : 1)], 10);
         }
     }
 }
