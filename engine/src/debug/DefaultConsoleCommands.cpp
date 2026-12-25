@@ -62,6 +62,18 @@ namespace nxs
             }, "Capture the next frame for GPU profiling using RenderDoc."
         );
         
+        static ConsoleCommand s_logEnableCommand(
+            "logEnable", [](const Array<std::string>& args) {
+                if (args.size() < 2) {
+                    return;
+                }
+                if (auto result = StrUtil::ParseBool(args[1]); result.has_value())
+                {
+                    nxs::LogDispatcher::Instance().EnableCategory(args[0], result.value());
+                }
+            }, "Terminate the application."
+        );
+        
         static ConsoleCommand s_exitCommand(
             "exit", [](const Array<std::string>&) {
                 Application::RequestQuit();
