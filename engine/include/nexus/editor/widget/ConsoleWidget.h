@@ -12,9 +12,10 @@
 #include "nexus/NxsDefine.h"
 
 #include "EditorWidget.h"
-#include "imgui.h"
 #include "nexus/debug/Logger.h"
 #include "sigslot/signal.hpp"
+
+#include "imgui.h"
 
 #define CONSOLE_INPUT_BUFFER_SIZE 1024
 

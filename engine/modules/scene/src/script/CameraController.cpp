@@ -1,4 +1,4 @@
-#include "CameraController.h"
+#include "nexus/scene/script/CameraController.h"
 #include "nexus/scene/component/TransformComponent.h"
 
 using namespace nxs::editor;
