@@ -1,7 +1,6 @@
 #include "nexus/scene/script/CameraController.h"
 #include "nexus/scene/component/TransformComponent.h"
 
-using namespace nxs::editor;
 using namespace nxs;
 
 static const std::string s_MovementAxis = "movement";
