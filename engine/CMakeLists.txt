@@ -61,25 +61,7 @@ target_compile_definitions(nexus-config INTERFACE
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:NXS_PROFILE_ENABLE>
 )
 
-include(CheckCXXSourceCompiles)
-
-check_cxx_source_compiles("
-    #include <string_view>
-    #include <string>
-    #include <vector>
-    using namespace std;
-    int main() {
-        auto joined_view = vector<string> | views::join_with(\" \");
-        return joined_view ? 0 : 1;
-    }
-" HAS_CPP23_JOINVIEW)
-
-if (NOT HAS_CPP23_JOINVIEW)
-    message("Compiler does not support a C++23 feature: std::joined_view")
-    target_compile_definitions(nexus-config INTERFACE NXS_HAS_CPP23_JOINVIEW=0)
-else ()
-    target_compile_definitions(nexus-config INTERFACE NXS_HAS_CPP23_JOINVIEW=1)
-endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCpp23Features.cmake")
 
 
 target_include_directories(nexus-config INTERFACE

@@ -202,7 +202,7 @@ std::string StrUtil::Join(const Array<std::string_view>& tokens, std::string_vie
 {
     if (tokens.empty()) return {};
 
-#if NXS_HAS_CPP23_JOINVIEW
+#if NXS_HAS_CPP23_STRING_JOIN_RANGES
     auto joined_view = tokens | std::views::join_with(delimiter);
     
     // Materialize into a single std::string (C++23)
@@ -229,7 +229,7 @@ std::string StrUtil::Join(const Array<std::string>& tokens, std::string_view del
 {
     if (tokens.empty()) return {};
 
-#if NXS_HAS_CPP23_JOINVIEW
+#if NXS_HAS_CPP23_STRING_JOIN_RANGES
     std::string result;
     size_t total_size = delimiter.size() * (tokens.size() - 1);
     result.reserve(total_size + std::ranges::fold_left(tokens, size_t{0}, [](size_t sum, const std::string& token) {
