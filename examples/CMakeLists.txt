@@ -24,5 +24,7 @@ add_example_executable(example-09 SOURCES example-09-OffscreenRendering.cpp)
 add_example_executable(example-10 SOURCES example-10-Skybox.cpp)
 add_example_executable(example-11 SOURCES example-11-Mipmaps.cpp)
 add_example_executable(example-12 SOURCES example-12-Action.cpp)
+add_example_executable(example-13 SOURCES example-13-IBL.cpp)
 
 target_include_directories(example-10 PRIVATE "${CMAKE_SOURCE_DIR}/engine/3rdparty/stb")
+target_include_directories(example-13 PRIVATE "${CMAKE_SOURCE_DIR}/engine/3rdparty/stb")
