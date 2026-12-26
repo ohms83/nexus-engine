@@ -86,7 +86,8 @@ protected:
     bool Init_Internal() override
     {
         const auto& engine = nxs::Engine::Instance();
-        m_scene = engine.GetSceneManager()->EmplaceAndChange<nxs::Scene>("IBL Scene");
+        auto& sceneMgr = *engine.GetSceneManager();
+        m_scene = sceneMgr.EmplaceAndChange<nxs::Scene>("IBL Scene");
 
         auto camera = m_scene->EmplaceChild<nxs::Camera>("Camera");
         camera->SetPosition({4.0f, 3.0f, 5.0f});
@@ -121,6 +122,29 @@ protected:
             LOG_ERROR(LogTemp, "Failed to start loading the damaged helmet.");
             return false;
         }
+
+        auto& menu = m_editor->GetMenu();
+        menu.AddMenuItem("Window",
+            nxs::NewRef<nxs::WidgetMenuItem> (
+                0,
+                "Scene Graph",
+                "",
+                "",
+                nxs::NewRef<nxs::SceneGraphWidget>(sceneMgr),
+                CAST<nxs::IWidgetOwner&>(*m_editor.get())
+            )
+        );
+
+        menu.AddMenuItem("Window",
+            nxs::NewRef<nxs::WidgetMenuItem> (
+                0,
+                "Property Window",
+                "",
+                "",
+                nxs::NewRef<nxs::PropertyWindow>(sceneMgr),
+                CAST<nxs::IWidgetOwner&>(*m_editor.get())
+            )
+        );
 
         return true;
     }

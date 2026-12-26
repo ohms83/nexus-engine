@@ -80,7 +80,7 @@ void CameraController::OnUpdate(float dt)
     glm::vec3 turnVec = inputManager->GetAxisValue(s_CameraTurnAxis);
     const glm::vec2 mouseTurnVec = inputManager->GetMouseAxisValue(s_CameraTurnAxis);
     m_turnVec = nxs::Vector::SafeNormalize(turnVec);
-    
+
     auto& transform = *camera->GetComponent<nxs::TransformComponent>();
     const float yawDelta = (m_turnVec.x * turnSpeed * dt) + mouseTurnVec.x;
 
