@@ -146,7 +146,7 @@ protected:
             }
         };
         const nxs::MouseAxisMapping mouseInput = {
-            true,
+            nxs::MouseRecordState::Down,
             SDL_BUTTON_RIGHT,
             {1.0f, 1.0f},
         };

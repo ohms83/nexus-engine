@@ -210,11 +210,12 @@ int Application::BeginMainLoop()
 
             // Update input
             inputManager->Update();
-
             Update();
 
             if (m_editor) m_editor->Update();
+
             PostUpdate();
+            inputManager->PostUpdate();
         }
 
         {

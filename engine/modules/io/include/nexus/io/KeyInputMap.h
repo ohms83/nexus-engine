@@ -35,13 +35,19 @@ NXS_NAMESPACE
         static constexpr int32_t AxisMinusZ = 0x20;
     };
 
+    enum class MouseRecordState : uint8_t
+    {
+        Down    = 0x01,
+        Up      = 0x02,
+        Always  = 0xFF,
+    };
+
     struct MouseAxisMapping
     {
         /**
          * Identify the state of the mouse button that this input will be registered.
-         * If true, the input will only be registered if the button is down.
          */
-        bool down = false;
+        MouseRecordState recState = MouseRecordState::Always;
         /**
          * Must be one of the following values:
          * - SDL_BUTTON_LEFT
@@ -50,10 +56,22 @@ NXS_NAMESPACE
          * - SDL_BUTTON_X1
          * - SDL_BUTTON_X2
          *
-         * Note: If @c down is fault, this parameter will be ignored.
+         * Note: If @c down is false, this parameter will be ignored.
          */
         int32_t buttonIndex = 0;
         //! Input scaling (sensitivity).
         glm::vec2 scale {1, 1};
+
+        /**
+         * @brief Check whether 
+         * 
+         * @param state 
+         * @return true 
+         * @return false 
+         */
+        inline bool IsRecording(MouseRecordState state)
+        {
+            return INT_CAST(recState) & INT_CAST(state);
+        }
     };
 }

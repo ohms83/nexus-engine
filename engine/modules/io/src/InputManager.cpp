@@ -23,6 +23,15 @@ void InputManager::Update()
 {
 }
 
+void InputManager::PostUpdate()
+{
+    for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
+    {
+        if (!mouseAxisMap.recording) continue;
+        mouseAxisMap.prevPos = mouseAxisMap.pos;
+    }
+}
+
 void InputManager::Cleanup()
 {
     keyDownEventCallback.disconnect_all();
@@ -74,7 +83,7 @@ glm::vec3 InputManager::GetAxisValue(const std::string& actionName) const
 
 void InputManager::RegisterMouseAxisInputMap(const std::string& actionName, const MouseAxisMapping& inputMap)
 {
-    m_mouseAxisMappings[actionName] = { inputMap, glm::vec2{0, 0}, glm::vec2{0, 0} };
+    m_mouseAxisMappings[actionName] = { inputMap, glm::vec2{0, 0}, glm::vec2{0, 0}, false };
 }
 
 glm::vec2 InputManager::GetMouseAxisValue(const std::string& actionName) const
@@ -125,9 +134,15 @@ void InputManager::OnMouseDown(const int32_t buttonId, const float x, const floa
 
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        if (!mouseAxisMap.mapping.down || mouseAxisMap.mapping.buttonIndex != buttonId) continue;
+        if (mouseAxisMap.mapping.buttonIndex != buttonId) continue;
 
-        mouseAxisMap.pos = mouseAxisMap.prevPos = {x, y};
+        mouseAxisMap.recording = mouseAxisMap.mapping.IsRecording(MouseRecordState::Down);
+        if (mouseAxisMap.recording) {
+            mouseAxisMap.pos = mouseAxisMap.prevPos = {x, y};
+        }
+        else {
+            mouseAxisMap.pos = mouseAxisMap.prevPos = {0, 0};
+        }
     }
 
     mouseDownEventCallback(buttonId, x, y);
@@ -140,9 +155,15 @@ void InputManager::OnMouseUp(const int32_t buttonId, const float x, const float 
 
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        if (!mouseAxisMap.mapping.down || mouseAxisMap.mapping.buttonIndex != buttonId) continue;
+        if (mouseAxisMap.mapping.buttonIndex != buttonId) continue;
 
-        mouseAxisMap.pos = mouseAxisMap.prevPos = {0, 0};
+        mouseAxisMap.recording = mouseAxisMap.mapping.IsRecording(MouseRecordState::Up);
+        if (mouseAxisMap.recording) {
+            mouseAxisMap.pos = mouseAxisMap.prevPos = {x, y};
+        }
+        else {
+            mouseAxisMap.pos = mouseAxisMap.prevPos = {0, 0};
+        }
     }
 
     mouseUpEventCallback(buttonId, x, y);
@@ -154,9 +175,8 @@ void InputManager::OnMouseMove(const float x, const float y)
     LOG_DEBUG(LogInputManager, std::format("OnMouseMove x={} y={}", x, y));
     for (auto& mouseAxisMap : m_mouseAxisMappings | std::views::values)
     {
-        if (mouseAxisMap.mapping.down && !IsMouseDown(mouseAxisMap.mapping.buttonIndex)) continue;
+        if (!mouseAxisMap.recording) continue;
 
-        mouseAxisMap.prevPos = mouseAxisMap.pos;
         mouseAxisMap.pos = {x, y};
         LOG_DEBUG(LogInputManager, std::format("OnMouseMove pos={} prevPos={}",
             VEC2_TO_STR(mouseAxisMap.pos),

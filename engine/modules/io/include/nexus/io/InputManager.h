@@ -22,6 +22,7 @@ NXS_NAMESPACE
 
         //! Update input states.
         void Update();
+        void PostUpdate();
 
         void Cleanup();
         void ClearKeyStates();
@@ -58,6 +59,7 @@ NXS_NAMESPACE
             MouseAxisMapping mapping;
             glm::vec2 pos;
             glm::vec2 prevPos;
+            bool recording;
         };
         // TODO: Record key states instead of pressing statuses.
         HashMap<SDL_Keycode, bool> m_keys;

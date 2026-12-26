@@ -1,5 +1,6 @@
 #include "nexus/Nexus.h"
 #include "nexus/graphics/GpuResourceFactory.h"
+#include "nexus/scene/script/CameraController.h"
 
 #include <imgui.h>
 #include <stb_image.h>
@@ -92,9 +93,14 @@ protected:
         camera->LookAt({0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
         camera->SetProjection(m_camera.fov, m_camera.width, m_camera.height, m_camera.nearZ, m_camera.farZ);
 
-        m_scene->Ambient() = {0.05f, 0.05f, 0.05f};
+        auto controller = nxs::NewRef<nxs::CameraController>();
+        controller->moveSpeed = 10;
+        controller->turnSpeed = 50;
+        camera->AddScript(controller);
+
+        m_scene->Ambient() = {0.01f, 0.01f, 0.01f};
         auto light = m_scene->EmplaceChild<nxs::DirectionalLight>("Direct Light");
-        light->Properties().color = {0.5f, 0.5f, 0.5f};
+        light->Properties().color = {0.25f, 0.25f, 0.25f};
         light->Direction() = {2.0f, -3.0f, 2.0f};
 
         auto material = nxs::NewRef<nxs::Material>("Ground Material", 0);

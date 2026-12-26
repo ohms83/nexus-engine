@@ -61,7 +61,7 @@ void CameraController::OnBegin()
         }
     };
     nxs::MouseAxisMapping cameraTurnMouseInput = {
-        true,
+        nxs::MouseRecordState::Down,
         SDL_BUTTON_RIGHT,
         {0.25f, 0.25f}
     };
