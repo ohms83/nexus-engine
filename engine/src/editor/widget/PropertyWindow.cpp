@@ -2,6 +2,8 @@
 #include "nexus/scene/SceneManager.h"
 #include "nexus/math/MathUtil.h"
 #include "nexus/core/Hasher.h"
+#include "nexus/editor/EditorEvent.h"
+#include "nexus/pattern/MessageBus.h"
 
 #include "imgui.h"
 
@@ -18,6 +20,11 @@ PropertyWindow::PropertyWindow(SceneManager& sceneManager)
         ChangeCurrentScene(current);
     });
     ChangeCurrentScene(sceneManager.GetCurrentScene());
+
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodePickingEvent = msgBus.Register(editor::PickNodeEvent, [&](Identifier id) {
+        SetSceneNode(id);
+    });
 }
 
 void PropertyWindow::ChangeCurrentScene(Ref<Scene> scene)

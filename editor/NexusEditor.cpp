@@ -327,8 +327,6 @@ void NexusEditor::OnResize(const glm::ivec2& screenSize, const glm::ivec2& actua
 
 void NexusEditor::OnUpdate()
 {
-    const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
-    m_propertyWindow->SetSceneNode(selectedNode);
 }
 
 void NexusEditor::ReleaseSelectedNode()

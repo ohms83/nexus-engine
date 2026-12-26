@@ -52,5 +52,6 @@ NXS_NAMESPACE
         Identifier m_sceneNodeId{};
         Ref<Scene> m_currentScene;
         uint32_t m_currentCategory = 0;
+        sigslot::connection m_nodePickingEvent;
     };
 }
