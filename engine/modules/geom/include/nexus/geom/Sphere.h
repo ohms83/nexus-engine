@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nexus/NxsCommon.h"
+#include "nexus/container/Array.h"
 
 NXS_NAMESPACE
 {
@@ -31,6 +32,31 @@ NXS_NAMESPACE
             }
 
             return center + (offset * (radius / distance));
+        }
+
+        /** 
+         * @brief Expand box to include point
+         */
+        void Expand(const glm::vec3& point)
+        {
+            float dist = glm::distance(center, point);
+            if (dist > radius) radius = dist;
+        }
+
+        /** 
+         * @brief Compute a bounding sphere that covers all the points.
+         */
+        void Cover(const Array<glm::vec3>& points)
+        {
+            glm::vec3 minPoint(FLT_MAX);
+            glm::vec3 maxPoint(-FLT_MAX);
+            for (const auto& point : points)
+            {
+                minPoint = glm::min(minPoint, point);
+                maxPoint = glm::max(maxPoint, point);
+            }
+            center = (minPoint + maxPoint) * 0.5f;
+            radius = glm::length((maxPoint - minPoint) * 0.5f);
         }
         
         glm::vec3 center;

@@ -7,6 +7,6 @@ NXS_NAMESPACE
     class ForwardSceneRenderer final : public SceneRenderer
     {
     public:
-        ForwardSceneRenderer(const RenderSystem& renderSystem);
+        ForwardSceneRenderer();
     };
 }

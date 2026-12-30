@@ -237,8 +237,57 @@ NXS_NAMESPACE
          */
         static Array<std::string> Split(std::string_view str, char delimiter);
 
-        static std::string Join(Array<std::string_view> tokens, std::string_view delimiter);
-        static std::string Join(Array<std::string> tokens, std::string_view delimiter);
+        /**
+         * @brief Joins string views with a delimiter.
+         * @param tokens The string views to join.
+         * @param delimiter The text inserted between consecutive tokens.
+         * @return A single string containing all tokens separated by @p delimiter.
+         *         Returns an empty string when @p tokens is empty.
+         * @code
+         * const Array<std::string_view> tokens = {"alpha", "beta", "gamma"};
+         * std::string result = nxs::StrUtil::Join(tokens, ", ");
+         * // result contains "alpha, beta, gamma"
+         * @endcode
+         */
+        static std::string Join(const Array<std::string_view>& tokens, std::string_view delimiter);
+
+        /**
+         * @brief Joins strings with a delimiter.
+         * @param tokens The strings to join.
+         * @param delimiter The text inserted between consecutive tokens.
+         * @return A single string containing all tokens separated by @p delimiter.
+         *         Returns an empty string when @p tokens is empty.
+         * @code
+         * const Array<std::string> tokens = {"alpha", "beta", "gamma"};
+         * std::string result = nxs::StrUtil::Join(tokens, ", ");
+         * // result contains "alpha, beta, gamma"
+         * @endcode
+         */
+        static std::string Join(const Array<std::string>& tokens, std::string_view delimiter);
+
+        /**
+         * @brief Joins a range of strings with a delimiter.
+         * @param begin Iterator to the first string in the range.
+         * @param end Iterator immediately after the last string in the range.
+         * @param delimiter The text inserted between consecutive strings.
+         * @return A single string containing the range elements separated by @p delimiter.
+         *         Returns an empty string when @p begin is not before @p end.
+         * @note @p begin and @p end must refer to the same array and @p begin must not
+         *       follow @p end.
+         */
+        static std::string Join(const Array<std::string>::iterator& begin, const Array<std::string>::iterator& end, std::string_view delimiter);
+
+        /**
+         * @brief Joins a range of string views with a delimiter.
+         * @param begin Iterator to the first string view in the range.
+         * @param end Iterator immediately after the last string view in the range.
+         * @param delimiter The text inserted between consecutive string views.
+         * @return A single string containing the range elements separated by @p delimiter.
+         *         Returns an empty string when @p begin is not before @p end.
+         * @note @p begin and @p end must refer to the same array and @p begin must not
+         *       follow @p end.
+         */
+        static std::string Join(const Array<std::string_view>::iterator& begin, const Array<std::string_view>::iterator& end, std::string_view delimiter);
 
         /**
          * @brief Parses a string into a specified type using @c std::istringstream.

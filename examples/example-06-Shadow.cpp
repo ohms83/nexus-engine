@@ -37,7 +37,7 @@ class Example_06 final : public nxs::Application
 public:
     ~Example_06() override = default;
 
-    void Update() override
+    void OnUpdate() override
     {
         const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
         m_propertyWindow->SetSceneNode(selectedNode);
@@ -48,12 +48,6 @@ public:
             m_lightRoot->GetOrientation(),
             glm::radians(30.f * dt),
             glm::vec3(0, 1, 0)));
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        if (!m_scene) return;
-        m_scene->Render(renderSystem);
     }
 
     void DrawUI() override
@@ -291,6 +285,7 @@ private:
 
 protected:
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     nxs::CameraComponent m_camera;
     glm::vec3 m_euler {};
     glm::vec3 m_modelOffset {};

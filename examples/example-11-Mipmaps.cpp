@@ -116,7 +116,7 @@ public:
         ImGui::End();
     }
 
-    void Render(nxs::RenderSystem& renderSystem) override
+    void OnRender(nxs::RenderSystem& renderSystem) override
     {
         const glm::mat4 view = glm::lookAt(
             glm::vec3(0.0f, 5.0f, 20.0f),

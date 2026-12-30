@@ -119,7 +119,7 @@ public:
     ~Example_02() override
     {
     }
-    void Render(nxs::RenderSystem& renderSystem) override
+    void OnRender(nxs::RenderSystem& renderSystem) override
     {
         // Calculate matrices for a rotating cube
         const auto dt = GetDeltaTime();

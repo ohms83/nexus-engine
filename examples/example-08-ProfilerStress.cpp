@@ -27,35 +27,34 @@ public:
         LOG_DEBUG(LogTemp, std::format("Num nodes={}", m_numNodes));
         m_scene = nxs::NewRef<nxs::Scene>("ProfilerScene");
         m_scene->AddChild(m_root);
-        m_scene->SetRenderer(std::make_unique<nxs::ForwardSceneRenderer>(GetRenderSystem()));
+        m_renderer = nxs::NewPtr<nxs::ForwardSceneRenderer>();
+        m_renderer->Init(nxs::GetGpuResourceFactory(), GetRenderSystem());
         return true;
     }
 
-    void Update() override
+    void OnUpdate() override
     {
-        Application::Update();
-
         {
-        ZoneScopedN("MakeDirty");
-        m_root->SetPosition(glm::vec3(1));
-        m_root->SetOrientation(glm::quat {1, 0, 0, 0});
-        m_root->SetScale(glm::vec3(1));
-        m_root->VisitDescendants([](nxs::SceneNode& node) {
-            node.SetPosition(glm::vec3(1));
-            node.SetOrientation(glm::quat {1, 0, 0, 0});
-            node.SetScale(glm::vec3(1));
-        });
+            ZoneScopedN("MakeDirty");
+            m_root->SetPosition(glm::vec3(1));
+            m_root->SetOrientation(glm::quat {1, 0, 0, 0});
+            m_root->SetScale(glm::vec3(1));
+            m_root->VisitDescendants([](nxs::SceneNode& node) {
+                node.SetPosition(glm::vec3(1));
+                node.SetOrientation(glm::quat {1, 0, 0, 0});
+                node.SetScale(glm::vec3(1));
+            });
         }
 
         auto begin = std::chrono::high_resolution_clock::now();
         {
-        ZoneScopedN("StressTest");
-        for (auto node : m_leaveNodes)
-        {
-            (void)node->GetGlobalPosition();
-            (void)node->GetGlobalOrientation();
-            (void)node->GetGlobalScale();
-        }
+            ZoneScopedN("StressTest");
+            for (auto node : m_leaveNodes)
+            {
+                (void)node->GetGlobalPosition();
+                (void)node->GetGlobalOrientation();
+                (void)node->GetGlobalScale();
+            }
         }
 
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -66,12 +65,6 @@ public:
             LOG_INFO(LogTemp, std::format("ProfilerStress: {} ms for {} nodes", elapsed, m_numNodes));
             m_lastLogMs = static_cast<uint64_t>(elapsed);
         }
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        renderSystem.BeginDraw();
-        renderSystem.EndDraw();
     }
 
 private:
@@ -98,6 +91,7 @@ private:
     nxs::Array<nxs::Ref<nxs::SceneNode>> m_leaveNodes;
     nxs::Ref<nxs::SceneNode> m_root;
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Ref<nxs::SceneRenderer> m_renderer;
     uint64_t m_lastLogMs = 0;
     uint32_t m_numNodes = 0;
 };

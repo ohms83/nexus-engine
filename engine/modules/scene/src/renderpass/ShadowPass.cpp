@@ -1,5 +1,4 @@
 #include "nexus/scene/renderpass/ShadowPass.h"
-#include "nexus/scene/component/LightComponent.h"
 #include "nexus/scene/component/SceneNodeComponent.h"
 #include "nexus/scene/component/MeshComponent.h"
 #include "nexus/scene/Scene.h"
@@ -8,6 +7,8 @@
 
 #include "nexus/math/Matrix.h"
 #include "nexus/graphics/RenderSystem.h"
+#include "nexus/task/TaskScheduler.h"
+#include "nexus/task/RepeatTask.h"
 
 USING_NAMESPACE_NXS;
 
@@ -156,7 +157,42 @@ bool ShadowPass::Init(const IGpuResourceFactory& factory)
 
     bool ok = CreatePointShadowShader(factory);
     ok &= CreateDirectShadowShader(factory);
-    if (!ok) enabled = false;
+    if (ok)
+    {
+        m_taskScheduler = NewRef<TaskScheduler>();
+        // Schedule a heavy task on the main thread since it has a higher priority.
+        m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [this] {
+            // Release old GPU resources on the rendering thread before replacing the snapshot.
+            {
+                std::lock_guard lock(m_directShadowList.mutex);
+                m_directShadowList.infoList.clear();
+                m_directShadowList.prepared = false;
+            }
+            if (const auto* scene = GetScene())
+            {
+                ProcessDirectLightData(GatherDirectLightData(*scene));
+            }
+            return true;
+        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
+        // Gathering point-light data concurrently on the worker threads
+        m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [this] {
+            // Release old GPU resources on the rendering thread before replacing the snapshot.
+            {
+                std::lock_guard lock(m_pointShadowList.mutex);
+                m_pointShadowList.infoList.clear();
+                m_pointShadowList.prepared = false;
+            }
+            if (const auto* scene = GetScene())
+            {
+                ProcessPointLightData(GatherPointLightData(*scene));
+            }
+            return true;
+        }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::MainThread);
+    }
+    else
+    {
+        enabled = false;
+    }
     return ok;
 }
 
@@ -336,12 +372,236 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
     if (!m_directShadowProgram) return;
 
     ZoneScopedN("ShadowPass_RenderDirectionalShadowMap");
-    const auto& registry = *sceneCtx.scene->GetRegistry();
+    if (!sceneCtx.scene) return;
 
-    Array<SceneNode*> lights;
+    bool needsPreparation;
+    {
+        std::lock_guard lock(m_directShadowList.mutex);
+        needsPreparation = !m_directShadowList.prepared || m_directShadowList.scene != sceneCtx.scene;
+    }
+    if (needsPreparation) ProcessDirectLightData(GatherDirectLightData(*sceneCtx.scene));
+
+    Array<LightShadowInfo> lightInfos;
+    {
+        std::lock_guard lock(m_directShadowList.mutex);
+        if (m_directShadowList.scene != sceneCtx.scene || !m_directShadowList.prepared) return;
+        lightInfos = std::move(m_directShadowList.infoList);
+        m_directShadowList.prepared = false;
+    }
+
+    auto& shadowProgram = *m_directShadowProgram;
+    shadowProgram.Bind();
+
+    for (const auto& info : lightInfos)
+    {
+        DirectionalLight* shadowLight = D_CAST<DirectionalLight*>(SceneNode::FindNode(info.lightId));
+        if (!shadowLight) continue;
+
+        auto& shadowMap = shadowLight->BindShadowMap(rs);
+        shadowMap.lightSpaceMatrices.clear();
+        shadowMap.lightSpaceMatrices.emplace_back(info.lightSpaceMatrix);
+        shadowProgram.SetUniformMatrix("_LightSpaceMatrix", info.lightSpaceMatrix, false);
+
+        const auto drawCommands = CreateShadowDrawCommands(info.shadowMeshes, false);
+        RenderShadowDrawCommands(rs, shadowProgram, drawCommands);
+        shadowLight->UnbindShadowMap(rs);
+
+        sceneCtx.shadowMaps.emplace_back(shadowMap);
+    }
+
+    shadowProgram.Unbind();
+}
+
+void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+{
+    if (!m_pointShadowProgram || !sceneCtx.scene) return;
+
+    ZoneScopedN("ShadowPass_RenderPointLightShadowMap");
+    bool needsPreparation;
+    {
+        std::lock_guard lock(m_pointShadowList.mutex);
+        needsPreparation = !m_pointShadowList.prepared || m_pointShadowList.scene != sceneCtx.scene;
+    }
+    if (needsPreparation) ProcessPointLightData(GatherPointLightData(*sceneCtx.scene));
+
+    Array<PointShadowInfo> lightInfos;
+    {
+        std::lock_guard lock(m_pointShadowList.mutex);
+        if (!m_pointShadowList.prepared || m_pointShadowList.scene != sceneCtx.scene) return;
+        lightInfos = std::move(m_pointShadowList.infoList);
+        m_pointShadowList.prepared = false;
+    }
+    if (lightInfos.empty()) return;
+
+    auto& shadowProgram = *m_pointShadowProgram;
+    shadowProgram.Bind();
+    for (const auto& info : lightInfos)
+    {
+        auto* shadowLight = D_CAST<PointLight*>(SceneNode::FindNode(info.lightId));
+        if (!shadowLight) continue;
+        auto& shadowMap = shadowLight->BindShadowMap(rs);
+        shadowMap.lightSpaceMatrices.clear();
+        shadowMap.lightSpaceMatrices.reserve(6);
+        for (size_t face = 0; face < info.lightSpaceMatrices.size(); ++face)
+        {
+            shadowProgram.SetUniformMatrix(
+                std::format("_ShadowMatrices[{}]", face), info.lightSpaceMatrices[face], false);
+            shadowMap.lightSpaceMatrices.emplace_back(info.lightSpaceMatrices[face]);
+        }
+        shadowProgram.SetUniformVector("_LightPos", info.position);
+        shadowProgram.SetUniformFloat("_FarPlane", info.farPlane);
+        const auto drawCommands = CreateShadowDrawCommands(info.shadowMeshes, true);
+        RenderShadowDrawCommands(rs, shadowProgram, drawCommands);
+        shadowLight->UnbindShadowMap(rs);
+        sceneCtx.shadowMaps.emplace_back(shadowMap);
+    }
+    shadowProgram.Unbind();
+}
+
+ShadowPass::PointShadowInput ShadowPass::GatherPointLightData(const Scene& scene)
+{
+    ZoneScopedN("ShadowPass_GatherPointLightData");
+    PointShadowInput input;
+    input.scene = &scene;
+    const auto* mainView = ISceneView::GetMainView();
+    if (!mainView) return input;
+
+    const auto& registry = *scene.GetRegistry();
+    const auto partition = scene.GetPartition();
+    const auto frustum = mainView->GetViewFrustum();
+    for (const auto view = registry.view<const SceneNodeComponent, const PointLightComponent>();
+         const auto& [entity, nodeComponent, light] : view.each())
+    {
+        auto* lightNode = SceneNode::FindNode(nodeComponent.id);
+        if (!lightNode)
+        {
+            LOG_ERROR(LogShadowPass, std::format(
+                "Point shadow map light node {} was not found.", nodeComponent.id.Value()));
+            continue;
+        }
+        if (!lightNode->IsActive() || !light.properties.canCastShadows ||
+            !D_CAST<PointLight*>(lightNode)) continue;
+
+        const float configuredFarPlane = light.properties.cutoffRange;
+        const float farPlane = std::clamp(
+            std::isfinite(configuredFarPlane) ? configuredFarPlane : 10000.0f, 0.1f, 10000.0f);
+        const auto position = lightNode->GetGlobalPosition();
+        if (!frustum.IsSphereInside(position, farPlane)) continue;
+
+        PointLightInput lightInput{
+            .lightId = nodeComponent.id,
+            .position = position,
+            .farPlane = farPlane,
+            .cullCandidates = !partition
+        };
+        const Sphere lightBound(position, farPlane);
+        Array<SceneNode*> nodes;
+        SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", lightNode->GetName()));
+        if (partition)
+        {
+            ZoneScopedN("QueryReceiver");
+            HashSet<SceneNode*> results;
+            partition->Query(lightBound, results);
+            nodes.reserve(results.size());
+            for (auto* node : results)
+                if (node) nodes.push_back(node);
+        }
+        else
+        {
+            ZoneScopedN("QueryReceiver_NoPartition");
+            for (const auto meshView = registry.view<const SceneNodeComponent, const MeshComponent>();
+                 const auto& [meshEntity, meshNode, meshComponent] : meshView.each())
+            {
+                auto* node = SceneNode::FindNode(meshNode.id);
+                if (!node) continue;
+                if (!Geom::IsIntersect(lightBound, node->GetBoundingSphere()))
+                {
+                    if (SceneProfiler::IsProfiling() ) SceneProfiler::RecordNodeCulled(*node);
+                    continue;
+                }
+                nodes.push_back(node);
+            }
+        }
+        SceneProfiler::EndQuery();
+
+        lightInput.candidates.reserve(nodes.size());
+        for (auto* node : nodes)
+        {
+            if (!node->IsActive()) continue;
+            const auto* meshComponent = node->GetComponent<MeshComponent>();
+            if (!meshComponent) continue;
+            const auto mesh = meshComponent->GetMesh();
+            if (!mesh) continue;
+            const auto material = mesh->GetMaterial();
+            if (!material || !material->castShadow) continue;
+
+            lightInput.candidates.push_back({
+                .shadowMesh = {mesh, Matrix::ExpandAffine(node->GetGlobalAffineTransform())},
+                .bound = lightInput.cullCandidates ? node->GetBoundingSphere() : Sphere{}
+            });
+        }
+        input.lights.push_back(std::move(lightInput));
+    }
+    return input;
+}
+
+void ShadowPass::ProcessPointLightData(const PointShadowInput& input)
+{
+    ZoneScopedN("ShadowPass_PreparePointLight");
+    Array<PointShadowInfo> lightInfos;
+    for (const auto& light : input.lights)
+    {
+        PointShadowInfo info{
+            .lightId = light.lightId,
+            .position = light.position,
+            .farPlane = light.farPlane
+        };
+        const Sphere lightBound(light.position, light.farPlane);
+        info.shadowMeshes.reserve(light.candidates.size());
+        for (const auto& candidate : light.candidates)
+        {
+            if (!light.cullCandidates || Geom::IsIntersect(lightBound, candidate.bound)) {
+                info.shadowMeshes.push_back(candidate.shadowMesh);
+            }
+        }
+        if (info.shadowMeshes.empty()) continue;
+
+        const auto projection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.farPlane);
+        const auto& pos = light.position;
+        info.lightSpaceMatrices[0] = projection *
+            glm::lookAt(pos, pos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        info.lightSpaceMatrices[1] = projection *
+            glm::lookAt(pos, pos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
+        info.lightSpaceMatrices[2] = projection *
+            glm::lookAt(pos, pos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
+        info.lightSpaceMatrices[3] = projection *
+            glm::lookAt(pos, pos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
+        info.lightSpaceMatrices[4] = projection *
+            glm::lookAt(pos, pos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
+        info.lightSpaceMatrices[5] = projection *
+            glm::lookAt(pos, pos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
+        lightInfos.push_back(std::move(info));
+    }
+
+    std::lock_guard lock(m_pointShadowList.mutex);
+    m_pointShadowList.infoList = std::move(lightInfos);
+    m_pointShadowList.scene = input.scene;
+    m_pointShadowList.prepared = true;
+}
+
+ShadowPass::DirectShadowInput ShadowPass::GatherDirectLightData(const Scene& scene)
+{
+    ZoneScopedN("ShadowPass_GatherDirectLightData");
+    DirectShadowInput input;
+    input.scene = &scene;
+    input.receiverBoundsMin = glm::vec3(std::numeric_limits<float>::max());
+    input.receiverBoundsMax = glm::vec3(std::numeric_limits<float>::lowest());
+    const auto& registry = *scene.GetRegistry();
+
     for (const auto view = registry.view<const SceneNodeComponent, const DirectLightComponent>();
          const auto& [entity, nodeComponent, light] : view.each())
     {
+        ZoneScopedN("GetAllShadowLights");
         auto lightNode = SceneNode::FindNode(nodeComponent.id);
         if (!lightNode)
         {
@@ -351,29 +611,25 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
         }
         if (!lightNode->IsActive()) continue;
         if (!light.properties.canCastShadows) continue;
-        lights.push_back(lightNode);
+        const auto* shadowLight = D_CAST<DirectionalLight*>(lightNode);
+        if (!shadowLight) continue;
+        const glm::vec3 direction = shadowLight->GetGlobalOrientation() * shadowLight->Direction();
+        const float length = glm::length(direction);
+        if (!std::isfinite(length) || length < 0.000001f)
+        {
+            LOG_WARNING(LogShadowPass, std::format("Light: {}. ", lightNode->GetName()) +
+                "Directional shadow map is disabled because the light direction is invalid.");
+            continue;
+        }
+        input.lights.push_back({lightNode->GetId(), direction / length, lightNode->GetName()});
     }
 
-    if (!lights.size())
-    {
-        return;
-    }
+    if (input.lights.empty()) return input;
 
-    struct ShadowBounds
-    {
-        glm::vec3 center;
-        float radius;
-    };
-
-    Array<ShadowMesh> shadowMeshes;
-    Array<ShadowBounds> receivers;
-    Array<ShadowBounds> casters;
-    glm::vec3 receiverBoundsMin(std::numeric_limits<float>::max());
-    glm::vec3 receiverBoundsMax(std::numeric_limits<float>::lowest());
     const auto mainView = ISceneView::GetMainView();
     const auto viewFrustum = mainView ? mainView->GetViewFrustum() : Frustum {};
     {
-        ZoneScopedN("ShadowPass_PopulateReceivers");
+        ZoneScopedN("PopulateReceivers");
         for (const auto view = registry.view<const SceneNodeComponent, const MeshComponent>();
             const auto& [entity, nodeComponent, meshComponent] : view.each())
         {
@@ -393,316 +649,141 @@ void ShadowPass::RenderDirectLight(RenderSystem& rs, SceneRenderingContext& scen
             const float radius = std::max(mesh->GetSphere().radius * maxScale, 0.0f);
             if (material->castShadow)
             {
-                shadowMeshes.push_back({mesh, modelMatrix});
-                casters.push_back({center, radius});
+                input.shadowMeshes.push_back({mesh, modelMatrix});
+                input.casters.push_back({center, radius});
             }
             if (material->receiveShadows &&
                 (!mainView || viewFrustum.IsSphereInside(center, radius)))
             {
-                receivers.push_back({center, radius});
-                receiverBoundsMin = glm::min(receiverBoundsMin, center - radius);
-                receiverBoundsMax = glm::max(receiverBoundsMax, center + radius);
+                input.receivers.push_back({center, radius});
+                input.receiverBoundsMin = glm::min(input.receiverBoundsMin, center - radius);
+                input.receiverBoundsMax = glm::max(input.receiverBoundsMax, center + radius);
             }
-        }
-
-        if (receivers.empty() || shadowMeshes.empty())
-        {
-            return;
         }
     }
-
-    auto& shadowProgram = *m_directShadowProgram;
-    shadowProgram.Bind();
-
-    for (auto* light : lights)
-    {
-        ZoneScoped;
-        const auto& lightName = light->GetName();
-        ZoneName(lightName.c_str(), lightName.size());
-        DirectionalLight* shadowLight = CAST<DirectionalLight*>(light);
-        if (!shadowLight) continue;
-
-        const glm::vec3 unnormalizedDirection =
-            shadowLight->GetGlobalOrientation() * shadowLight->Direction();
-        const float directionLength = glm::length(unnormalizedDirection);
-        if (!std::isfinite(directionLength) || directionLength < 0.000001f)
-        {
-            LOG_WARNING(LogShadowPass, std::format("Light: {}. ", light->GetName()) +
-                "Directional shadow map is disabled because the light direction is invalid.");
-            continue;
-        }
-        const glm::vec3 lightDirection = unnormalizedDirection / directionLength;
-
-        const glm::vec3 center = (receiverBoundsMin + receiverBoundsMax) * 0.5f;
-        const glm::vec3 up = std::abs(glm::dot(lightDirection, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.98f
-            ? glm::vec3(0.0f, 0.0f, 1.0f)
-            : glm::vec3(0.0f, 1.0f, 0.0f);
-        const glm::mat4 initialLightView = glm::lookAt(
-            center - lightDirection,
-            center,
-            up);
-
-        glm::vec3 lightBoundsMin(std::numeric_limits<float>::max());
-        glm::vec3 lightBoundsMax(std::numeric_limits<float>::lowest());
-        {
-            ZoneScopedN("ShadowPass_CalculateLightBounds");
-            for (const auto& receiver : receivers)
-            {
-                const glm::vec3 lightCenter =
-                    glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
-                const glm::vec3 extent(receiver.radius);
-                lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
-                lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
-            }
-        }
-
-        Array<ShadowBounds> relevantCasters;
-        float maxLightSpaceZ = lightBoundsMax.z;
-        for (const auto& caster : casters)
-        {
-            const glm::vec3 lightCenter =
-                glm::vec3(initialLightView * glm::vec4(caster.center, 1.0f));
-            const float radius = caster.radius;
-            if (lightCenter.x + radius < lightBoundsMin.x ||
-                lightCenter.x - radius > lightBoundsMax.x ||
-                lightCenter.y + radius < lightBoundsMin.y ||
-                lightCenter.y - radius > lightBoundsMax.y ||
-                lightCenter.z + radius < lightBoundsMin.z)
-            {
-                continue;
-            }
-
-            relevantCasters.push_back(caster);
-            maxLightSpaceZ = std::max(maxLightSpaceZ, lightCenter.z + radius);
-        }
-
-        const float lightDistance = std::max(1.0f, maxLightSpaceZ + 1.1f);
-        const glm::mat4 lightView = glm::lookAt(
-            center - lightDirection * lightDistance,
-            center,
-            up);
-
-        const float minExtent = 1.0f;
-        if (lightBoundsMax.x - lightBoundsMin.x < minExtent)
-        {
-            const float xCenter = (lightBoundsMin.x + lightBoundsMax.x) * 0.5f;
-            lightBoundsMin.x = xCenter - minExtent * 0.5f;
-            lightBoundsMax.x = xCenter + minExtent * 0.5f;
-        }
-        if (lightBoundsMax.y - lightBoundsMin.y < minExtent)
-        {
-            const float yCenter = (lightBoundsMin.y + lightBoundsMax.y) * 0.5f;
-            lightBoundsMin.y = yCenter - minExtent * 0.5f;
-            lightBoundsMax.y = yCenter + minExtent * 0.5f;
-        }
-
-        const float xyPadding = std::max(
-            std::max(lightBoundsMax.x - lightBoundsMin.x, lightBoundsMax.y - lightBoundsMin.y) * 0.01f,
-            0.05f);
-        lightBoundsMin.x -= xyPadding;
-        lightBoundsMax.x += xyPadding;
-        lightBoundsMin.y -= xyPadding;
-        lightBoundsMax.y += xyPadding;
-
-        float minLightSpaceZ = lightBoundsMin.z - (lightDistance - 1.0f);
-        float maxFinalLightSpaceZ = lightBoundsMax.z - (lightDistance - 1.0f);
-        for (const auto& caster : relevantCasters)
-        {
-            const glm::vec3 lightCenter =
-                glm::vec3(lightView * glm::vec4(caster.center, 1.0f));
-            minLightSpaceZ = std::min(minLightSpaceZ, lightCenter.z - caster.radius);
-            maxFinalLightSpaceZ = std::max(maxFinalLightSpaceZ, lightCenter.z + caster.radius);
-        }
-
-        const float zPadding = std::max((maxFinalLightSpaceZ - minLightSpaceZ) * 0.01f, 0.1f);
-        const float nearPlane = std::max(0.01f, -maxFinalLightSpaceZ - zPadding);
-        const float farPlane = std::max(nearPlane + 0.1f, -minLightSpaceZ + zPadding);
-        const glm::mat4 lightProjection = glm::ortho(
-            lightBoundsMin.x,
-            lightBoundsMax.x,
-            lightBoundsMin.y,
-            lightBoundsMax.y,
-            nearPlane,
-            farPlane);
-        m_lightSpaceMatrix = lightProjection * lightView;
-        m_shadowLightId = shadowLight->GetId();
-
-        auto& shadowMap = shadowLight->BindShadowMap(rs);
-        shadowMap.lightSpaceMatrices.clear();
-        shadowMap.lightSpaceMatrices.emplace_back(m_lightSpaceMatrix);
-        shadowProgram.SetUniformMatrix("_LightSpaceMatrix", m_lightSpaceMatrix, false);
-    
-        const auto drawCommands = CreateShadowDrawCommands(shadowMeshes, false);
-        RenderShadowDrawCommands(rs, shadowProgram, drawCommands);
-        shadowLight->UnbindShadowMap(rs);
-
-        sceneCtx.shadowMaps.emplace_back(shadowMap);
-    }
-
-    shadowProgram.Unbind();
+    return input;
 }
 
-void ShadowPass::RenderPointLight(RenderSystem& rs, SceneRenderingContext& sceneCtx)
+void ShadowPass::ProcessDirectLightData(const DirectShadowInput& input)
 {
-    if (!m_pointShadowProgram) return;
-
-    ZoneScopedN("ShadowPass_RenderPointLightShadowMap");
-    const auto& scene = *sceneCtx.scene;
-    const auto& registry = *scene.GetRegistry();
-    const auto partition = scene.GetPartition();
-
-    struct LightData
+    Array<LightShadowInfo> lightInfos;
+    if (!input.receivers.empty() && !input.shadowMeshes.empty())
     {
-        SceneNode* lightNode;
-        glm::vec3 pos;
-        float farPlane;
-    };
-
-    const auto mainView = ISceneView::GetMainView();
-    if (!mainView) return;
-
-    Array<LightData> lights;
-    const auto frustum = mainView->GetViewFrustum();
-    for (const auto view = registry.view<const SceneNodeComponent, const PointLightComponent>();
-         const auto& [entity, nodeComponent, light] : view.each())
-    {
-        auto lightNode = SceneNode::FindNode(nodeComponent.id);
-        if (!lightNode)
+        for (const auto& light : input.lights)
         {
-            LOG_ERROR(LogShadowPass, std::format(
-                "Point shadow map light node {} was not found.", nodeComponent.id.Value()));
+            LightShadowInfo info{.lightId = light.lightId};
+            ComputeLightSpaceMatrix(info, light, input);
+            info.shadowMeshes = input.shadowMeshes;
+            lightInfos.push_back(std::move(info));
+        }
+    }
+
+    std::lock_guard lock(m_directShadowList.mutex);
+    m_directShadowList.infoList = std::move(lightInfos);
+    m_directShadowList.scene = input.scene;
+    m_directShadowList.prepared = true;
+}
+
+void ShadowPass::ComputeLightSpaceMatrix(
+    LightShadowInfo& lightInfo,
+    const DirectionalLightInput& light,
+    const DirectShadowInput& shadow)
+{
+    ZoneScoped;
+    const auto& lightName = light.name;
+    ZoneName(lightName.c_str(), lightName.size());
+    const glm::vec3 lightDirection = light.direction;
+
+    const glm::vec3 center = (shadow.receiverBoundsMin + shadow.receiverBoundsMax) * 0.5f;
+    const glm::vec3 up = std::abs(glm::dot(lightDirection, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.98f
+        ? glm::vec3(0.0f, 0.0f, 1.0f)
+        : glm::vec3(0.0f, 1.0f, 0.0f);
+    const glm::mat4 initialLightView = glm::lookAt(
+        center - lightDirection,
+        center,
+        up);
+
+    glm::vec3 lightBoundsMin(std::numeric_limits<float>::max());
+    glm::vec3 lightBoundsMax(std::numeric_limits<float>::lowest());
+    {
+        ZoneScopedN("ShadowPass_CalculateLightBounds");
+        for (const auto& receiver : shadow.receivers)
+        {
+            const glm::vec3 lightCenter =
+                glm::vec3(initialLightView * glm::vec4(receiver.center, 1.0f));
+            const glm::vec3 extent(receiver.radius);
+            lightBoundsMin = glm::min(lightBoundsMin, lightCenter - extent);
+            lightBoundsMax = glm::max(lightBoundsMax, lightCenter + extent);
+        }
+    }
+
+    Array<ShadowBounds> relevantCasters;
+    float maxLightSpaceZ = lightBoundsMax.z;
+    for (const auto& caster : shadow.casters)
+    {
+        const glm::vec3 lightCenter =
+            glm::vec3(initialLightView * glm::vec4(caster.center, 1.0f));
+        const float radius = caster.radius;
+        if (lightCenter.x + radius < lightBoundsMin.x ||
+            lightCenter.x - radius > lightBoundsMax.x ||
+            lightCenter.y + radius < lightBoundsMin.y ||
+            lightCenter.y - radius > lightBoundsMax.y ||
+            lightCenter.z + radius < lightBoundsMin.z)
+        {
             continue;
         }
-        if (!lightNode->IsActive()) continue;
-        if (!light.properties.canCastShadows) continue;
 
-        const float configuredFarPlane = light.properties.cutoffRange;
-        // Clamp far plane to the reasonable range
-        const float farPlane = std::clamp(
-            std::isfinite(configuredFarPlane) ? configuredFarPlane : 10000.0f,
-            0.1f,
-            10000.0f);
-        LightData ld {lightNode, lightNode->GetGlobalPosition(), farPlane};
-        // Cull the light by view frustum
-        if (!frustum.IsSphereInside(ld.pos, ld.farPlane)) continue;
-        lights.push_back(ld);
+        relevantCasters.push_back(caster);
+        maxLightSpaceZ = std::max(maxLightSpaceZ, lightCenter.z + radius);
     }
 
-    if (lights.empty()) return;
+    const float lightDistance = std::max(1.0f, maxLightSpaceZ + 1.1f);
+    const glm::mat4 lightView = glm::lookAt(
+        center - lightDirection * lightDistance,
+        center,
+        up);
 
-    auto shadowProgram = m_pointShadowProgram;
-    shadowProgram->Bind();
-
-    for (auto& ld : lights)
+    const float minExtent = 1.0f;
+    if (lightBoundsMax.x - lightBoundsMin.x < minExtent)
     {
-        PointLight* shadowLight = CAST<PointLight*>(ld.lightNode);
-        if (!shadowLight) continue;
-
-        const PointLightComponent* lightComponent =
-            shadowLight->GetComponent<PointLightComponent>();
-        if (!lightComponent) continue;
-
-        Array<SceneNode*> nodes;
-        Sphere lightBound(ld.pos, ld.farPlane);
-        if (partition)
-        {
-            ZoneScopedN("ShadowPass_QueryReciever");
-            HashSet<SceneNode*> queryResults;
-            SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
-            partition->Query(lightBound, queryResults);
-            SceneProfiler::EndQuery();
-            nodes.reserve(queryResults.size());
-            for (const auto node : queryResults)
-            {
-                if (!node) continue;
-                nodes.push_back(node);
-            }
-        }
-        else
-        {
-            ZoneScopedN("ShadowPass_QueryReciever_NoPartition");
-            // A scene partition not found. All meshes will be included.
-            // WARNING: This will greatly impact the performance.
-            SceneProfiler::BeginQuery(std::format("Shadow Mesh {}", shadowLight->GetName()));
-            for (const auto view =
-                    registry.view<const SceneNodeComponent, const MeshComponent>();
-                const auto& [entity, nodeComponent, meshComponent] : view.each())
-            {
-                auto* node = SceneNode::FindNode(nodeComponent.id);
-                if (node)
-                {
-                    auto meshBound = node->GetBoundingSphere();
-                    if (Geom::IsIntersect(lightBound, meshBound)) {
-                        nodes.push_back(node);
-                        continue;
-                    }
-                    SceneProfiler::RecordNodeCulled(*node);
-                }
-            }
-            SceneProfiler::EndQuery();
-        }
-
-        Array<ShadowMesh> shadowMeshes;
-        {
-            ZoneScopedN("ShadowPass_PrepareShadowMesh");
-            shadowMeshes.reserve(nodes.size());
-            for (auto* node : nodes)
-            {
-                if (!node || !node->IsActive()) continue;
-                auto meshComponent = node->GetComponent<MeshComponent>();
-                if (!meshComponent) continue;
-                const auto mesh = meshComponent->GetMesh();
-                if (!mesh) continue;
-                const auto material = mesh->GetMaterial();
-                if (!material || !material->castShadow) continue;
-
-                shadowMeshes.push_back({
-                    mesh,
-                    Matrix::ExpandAffine(node->GetGlobalAffineTransform())});
-            }
-        }
-
-        if (shadowMeshes.empty()) continue;
-
-        {
-            ZoneScopedN("ShadowPass_RenderShadowMesh");
-            glm::mat4 shadowProj =
-                glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, ld.farPlane);
-            std::array<glm::mat4, 6> shadowTransforms;
-            shadowTransforms[0] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3( 1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
-            shadowTransforms[1] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3(-1.0, 0.0, 0.0), glm::vec3(0.0,-1.0, 0.0));
-            shadowTransforms[2] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 1.0, 0.0), glm::vec3(0.0, 0.0, 1.0));
-            shadowTransforms[3] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0,-1.0, 0.0), glm::vec3(0.0, 0.0,-1.0));
-            shadowTransforms[4] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0, 1.0), glm::vec3(0.0,-1.0, 0.0));
-            shadowTransforms[5] = shadowProj *
-                glm::lookAt(ld.pos, ld.pos + glm::vec3( 0.0, 0.0,-1.0), glm::vec3(0.0,-1.0, 0.0));
-
-            auto& shadowMap = shadowLight->BindShadowMap(rs);
-            shadowMap.lightSpaceMatrices.clear();
-            shadowMap.lightSpaceMatrices.reserve(6);
-            for (int face = 0; face < 6; ++face)
-            {
-                shadowProgram->SetUniformMatrix(
-                    std::format("_ShadowMatrices[{}]", face),
-                    shadowTransforms[face],
-                    false);
-                shadowMap.lightSpaceMatrices.emplace_back(shadowTransforms[face]);
-            }
-            shadowProgram->SetUniformVector("_LightPos", ld.pos);
-            shadowProgram->SetUniformFloat("_FarPlane", ld.farPlane);
-
-            const auto drawCommands = CreateShadowDrawCommands(shadowMeshes, true);
-            RenderShadowDrawCommands(rs, *shadowProgram, drawCommands);
-
-            shadowLight->UnbindShadowMap(rs);
-            sceneCtx.shadowMaps.emplace_back(shadowMap);
-        }
+        const float xCenter = (lightBoundsMin.x + lightBoundsMax.x) * 0.5f;
+        lightBoundsMin.x = xCenter - minExtent * 0.5f;
+        lightBoundsMax.x = xCenter + minExtent * 0.5f;
+    }
+    if (lightBoundsMax.y - lightBoundsMin.y < minExtent)
+    {
+        const float yCenter = (lightBoundsMin.y + lightBoundsMax.y) * 0.5f;
+        lightBoundsMin.y = yCenter - minExtent * 0.5f;
+        lightBoundsMax.y = yCenter + minExtent * 0.5f;
     }
 
-    shadowProgram->Unbind();
+    const float xyPadding = std::max(
+        std::max(lightBoundsMax.x - lightBoundsMin.x, lightBoundsMax.y - lightBoundsMin.y) * 0.01f,
+        0.05f);
+    lightBoundsMin.x -= xyPadding;
+    lightBoundsMax.x += xyPadding;
+    lightBoundsMin.y -= xyPadding;
+    lightBoundsMax.y += xyPadding;
+
+    float minLightSpaceZ = lightBoundsMin.z - (lightDistance - 1.0f);
+    float maxFinalLightSpaceZ = lightBoundsMax.z - (lightDistance - 1.0f);
+    for (const auto& caster : relevantCasters)
+    {
+        const glm::vec3 lightCenter =
+            glm::vec3(lightView * glm::vec4(caster.center, 1.0f));
+        minLightSpaceZ = std::min(minLightSpaceZ, lightCenter.z - caster.radius);
+        maxFinalLightSpaceZ = std::max(maxFinalLightSpaceZ, lightCenter.z + caster.radius);
+    }
+
+    const float zPadding = std::max((maxFinalLightSpaceZ - minLightSpaceZ) * 0.01f, 0.1f);
+    const float nearPlane = std::max(0.01f, -maxFinalLightSpaceZ - zPadding);
+    const float farPlane = std::max(nearPlane + 0.1f, -minLightSpaceZ + zPadding);
+    const glm::mat4 lightProjection = glm::ortho(
+        lightBoundsMin.x,
+        lightBoundsMax.x,
+        lightBoundsMin.y,
+        lightBoundsMax.y,
+        nearPlane,
+        farPlane);
+    lightInfo.lightSpaceMatrix = lightProjection * lightView;
 }

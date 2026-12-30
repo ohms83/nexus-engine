@@ -1,4 +1,5 @@
 #include "nexus/task/TaskScheduler.h"
+#include "nexus/task/WorkerPool.h"
 
 #include <algorithm>
 #include <condition_variable>
@@ -99,6 +100,32 @@ struct TaskScheduler::State
     Dict<UpdatePhase, Ref<TaskGroup>> pendingTasks;
     std::mutex mutex;
     bool active = true;
+
+    void RemoveAllTasks(bool includeActive)
+    {
+        TaskList retained;
+        {
+            std::lock_guard lock(mutex);
+            auto collect = [&](const auto& groups) {
+                for (const auto& [phase, group] : groups)
+                {
+                    const auto& tasks = group->GetTasks();
+                    retained.insert(retained.end(), tasks.begin(), tasks.end());
+                }
+            };
+            if (includeActive) collect(taskGroups);
+            collect(pendingTasks);
+
+            for (const auto& task : retained)
+                PTR_CAST<ScheduledTask>(task)->Unregister();
+
+            auto clear = [](auto& groups) {
+                for (auto& [phase, group] : groups) group->Clear();
+            };
+            if (includeActive) clear(taskGroups);
+            clear(pendingTasks);
+        }
+    }
 };
 
 struct TaskScheduler::Registry
@@ -184,6 +211,11 @@ void TaskScheduler::StopTask(const uint64_t id)
     }
 }
 
+void TaskScheduler::StopAllTasks()
+{
+    m_state->RemoveAllTasks(true);
+}
+
 void TaskScheduler::RemovePendingTask(uint64_t id)
 {
     TaskList retained;
@@ -202,6 +234,11 @@ void TaskScheduler::RemovePendingTask(uint64_t id)
             }
         }
     }
+}
+
+void TaskScheduler::RemoveAllPendingTasks()
+{
+    m_state->RemoveAllTasks(false);
 }
 
 void TaskScheduler::PreUpdate()

@@ -15,6 +15,7 @@
 #include "nexus/graphics/RenderCommand.h"
 #include "nexus/graphics/RenderTarget.h"
 #include "nexus/graphics/GpuResourceFactory.h"
+#include "nexus/graphics/GraphicsProfiler.h"
 #include "nexus/graphics/Shader.h"
 #include "nexus/graphics/GpuProgram.h"
 #include "nexus/graphics/VertexBuffer.h"
@@ -22,13 +23,21 @@
 #include "nexus/memory/BorrowBuffer.h"
 #include "nexus/scene/Scene.h"
 #include "nexus/math/Math.h"
+#include "nexus/task/TaskScheduler.h"
+#include "nexus/task/RepeatTask.h"
 
 #include "tracy/Tracy.hpp"
-#include "nexus/graphics/GraphicsProfiler.h"
 
 USING_NAMESPACE_NXS;
 
 DEFINE_LOG(SceneRenderer);
+
+struct SceneRenderer::ViewPasses
+{
+    const ISceneView* view;
+    ViewContext viewCtx;
+    Array<RenderPass*> passes;
+};
 
 SceneRenderer::SceneRenderer()
 {
@@ -119,18 +128,41 @@ bool SceneRenderer::Init(const IGpuResourceFactory* factory, RenderSystem& rs)
     m_initialized = true;
     const auto& config = rs.GetGraphicsConfig();
     CreateOffscreenBuffer(config.screenWidth, config.screenHeight);
+
+    m_taskScheduler = NewRef<TaskScheduler>();
+    m_taskScheduler->ScheduleTask(NewRef<RepeatTask>(-1, [&]() {
+        GatherViewInfos();
+        return true;
+    }), TaskScheduler::UpdatePhase::PostUpdate, TaskScheduler::TaskQueue::WorkerThread);
     return true;
 }
 
-void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
+void SceneRenderer::BeginFrame(const Scene& scene)
 {
-    ZoneScopedN("SceneRenderer_Render");
+    m_sceneCtx.Clear();
+    m_sceneCtx.scene = &scene;
 
+    for (auto& [queue, pass] : m_passesByQueue)
+    {
+        pass->BeginFrame(m_sceneCtx);
+    }
+    for (auto& [queue, pass] : m_perFramePasses)
+    {
+        pass->BeginFrame(m_sceneCtx);
+    }
+}
+
+void SceneRenderer::Render(RenderSystem &rs)
+{
     NXS_ASSERT_MSG(m_initialized, "Scene renderer hasn't been initialized!!");
-    SceneRenderingContext sceneCtx = {
-        .scene = &scene
-    };
 
+    ZoneScopedN("SceneRenderer_Render");
+    if (!m_sceneCtx.scene) {
+        LOG_WARNING(LogSceneRenderer, "m_sceneCtx.scene is null! Did you forget to call BeginFrame?");
+        return;
+    }
+
+    const Scene &scene = *m_sceneCtx.scene;
     for (auto& [queue, pass] : m_perFramePasses)
     {
         if (pass->targetType != RenderTargetType::Offscreen && m_screenBuffer) {
@@ -138,9 +170,9 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
         }
 
         const uint32_t id = TracySectionEnter("%s", pass->name.c_str());
-        pass->Begin(rs, sceneCtx);
-        pass->Render(rs, sceneCtx);
-        pass->End(rs, sceneCtx);
+        pass->Begin(rs, m_sceneCtx);
+        pass->Render(rs, m_sceneCtx);
+        pass->End(rs, m_sceneCtx);
         TracySectionLeave(id);
 
         if (pass->targetType != RenderTargetType::Offscreen && m_screenBuffer) {
@@ -151,50 +183,7 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
     Array<RenderCommand> commands;
     commands.reserve(1024);
 
-    struct QueuedRenderPass
-    {
-        int priority;
-        RenderPass* pass;
-    };
-    struct ViewPasses
-    {
-        const ISceneView* view;
-        ViewContext viewCtx;
-        Array<QueuedRenderPass> passes;
-    };
-    Array<ViewPasses> views;
-    for (const auto view : ISceneView::GetViewRegistry())
-    {
-        const auto* node = view->GetViewNode();
-        if (node && (!node->IsActive() || node->GetRegistry() != scene.GetRegistry())) continue;
-
-        auto viewCtx = view->CreateViewContext(scene);
-        ViewPasses viewPasses {
-            view,
-            viewCtx,
-        };
-
-        const auto& renderProfile = viewCtx.profile;
-        const auto addPass = [&](RenderPassQueue queue, bool selected) {
-            if (!selected) return;
-            const auto itr = m_passesByQueue.find(queue);
-            if (itr != m_passesByQueue.end() && itr->second->enabled) {
-                viewPasses.passes.emplace_back(QueuedRenderPass {
-                    INT_CAST(itr->first),
-                    itr->second.get()
-                });
-            }
-        };
-        addPass(RenderPassQueue::DepthFill, renderProfile.depthFill);
-        addPass(RenderPassQueue::Opaque, !renderProfile.IsCull(CullingFlags::Opaque));
-        addPass(RenderPassQueue::Environment, !renderProfile.IsCull(CullingFlags::Environment));
-        addPass(RenderPassQueue::Alpha, !renderProfile.IsCull(CullingFlags::Alpha));
-        addPass(RenderPassQueue::Overlay, !renderProfile.IsCull(CullingFlags::Overlay));
-        std::ranges::sort(viewPasses.passes, {}, &QueuedRenderPass::priority);
-        views.push_back(viewPasses);
-    }
-
-    for (const auto& viewPasses : views)
+    for (const auto& viewPasses : m_views)
     {
         const auto& viewCtx = viewPasses.viewCtx;
         if (viewCtx.target) {
@@ -206,14 +195,12 @@ void SceneRenderer::Render(RenderSystem &rs, const Scene &scene)
 
         viewCtx.ClearView(*rs.GetRenderInterface());
 
-        for (const auto& queuedPass : viewPasses.passes)
+        for (auto* pass : viewPasses.passes)
         {
-            auto& pass = queuedPass.pass;
-
             const uint32_t id = TracySectionEnter("%s", pass->name.c_str());
-            pass->Begin(rs, sceneCtx);
-            pass->Render(rs, viewCtx, sceneCtx);
-            pass->End(rs, sceneCtx);
+            pass->Begin(rs, m_sceneCtx);
+            pass->Render(rs, viewCtx, m_sceneCtx);
+            pass->End(rs, m_sceneCtx);
             TracySectionLeave(id);
         }
 
@@ -302,4 +289,44 @@ void SceneRenderer::OnViewportResize(uint32_t w, uint32_t h)
     if (oldWidth == w && oldHeight == h) return;
 
     CreateOffscreenBuffer(INT_CAST(w), INT_CAST(h));
+}
+
+void SceneRenderer::GatherViewInfos()
+{
+    ZoneScopedN("SceneRenderer_GatherViewInfos");
+    std::lock_guard lock(m_mutex);
+
+    if (!m_sceneCtx.scene) return;
+    const Scene& scene = *m_sceneCtx.scene;
+
+    m_views.clear();
+    for (const auto view : ISceneView::GetViewRegistry())
+    {
+        const auto* node = view->GetViewNode();
+        if (node && (!node->IsActive() || node->GetRegistry() != scene.GetRegistry())) continue;
+
+        auto viewCtx = view->CreateViewContext(scene);
+        ViewPasses viewPasses {
+            view,
+            viewCtx,
+        };
+
+        const auto& renderProfile = viewCtx.profile;
+        const auto addPass = [&](RenderPassQueue queue, bool selected) {
+            if (!selected) return;
+            const auto itr = m_passesByQueue.find(queue);
+            if (itr != m_passesByQueue.end() && itr->second->enabled) {
+                viewPasses.passes.emplace_back(itr->second.get());
+            }
+        };
+        addPass(RenderPassQueue::DepthFill, renderProfile.depthFill);
+        addPass(RenderPassQueue::Opaque, !renderProfile.IsCull(CullingFlags::Opaque));
+        addPass(RenderPassQueue::Environment, !renderProfile.IsCull(CullingFlags::Environment));
+        addPass(RenderPassQueue::Alpha, !renderProfile.IsCull(CullingFlags::Alpha));
+        addPass(RenderPassQueue::Overlay, !renderProfile.IsCull(CullingFlags::Overlay));
+        std::ranges::sort(viewPasses.passes, [](const RenderPass* a, const RenderPass* b) {
+            return a->priority < b->priority;
+        });
+        m_views.push_back(viewPasses);
+    }
 }

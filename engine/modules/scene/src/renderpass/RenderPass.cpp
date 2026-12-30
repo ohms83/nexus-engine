@@ -132,6 +132,11 @@ Array<RenderCommand> RenderPass::CreateRenderCommands(const ViewContext& viewCtx
     return commands;
 }
 
+void RenderPass::BeginFrame(SceneRenderingContext& sceneCtx)
+{
+    m_scene = sceneCtx.scene;
+}
+
 void RenderPass::Begin(RenderSystem& rs, SceneRenderingContext& sceneCtx)
 {
     ZoneScopedN("RenderPass_Begin");
@@ -304,7 +309,7 @@ void RenderPass::SetDirectLightParams(
         SceneNode* nodePtr = SceneNode::FindNode(node.id);
         if (!nodePtr)
         {
-            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetDirectLightParams: SceneNode with ID {} not found.", node.id.Value()));
+            LOG_ERROR(LogRenderPass, std::format("SceneRenderer::SetDirectLightParams: SceneNode with ID {} not found.", node.id.Value()));
             continue;
         }
         const auto direction = nodePtr->GetGlobalOrientation() * light.direction;
@@ -349,7 +354,7 @@ void RenderPass::SetPointLightParams(GpuProgram& gpuProgram, const SceneNode& sc
         ZoneScopedN("EmplaceUniformValues");
         SceneNode* nodePtr = SceneNode::FindNode(node.id);
         if (!nodePtr) {
-            LOG_ERROR(LogSceneRenderer, std::format("SceneRenderer::SetPointLightParams: SceneNode with ID {} not found.", node.id.Value()));
+            LOG_ERROR(LogRenderPass, std::format("SceneRenderer::SetPointLightParams: SceneNode with ID {} not found.", node.id.Value()));
             continue;
         }
         gpuProgram.SetUniformVector(uniformLocationPosition, nodePtr->GetGlobalPosition());

@@ -44,7 +44,7 @@ class Example_03 final : public nxs::Application
 public:
     ~Example_03() override = default;
 
-    void Render(nxs::RenderSystem& renderSystem) override
+    void OnRender(nxs::RenderSystem& renderSystem) override
     {
         // Calculate matrices for a rotating cube
         const auto dt = GetDeltaTime();

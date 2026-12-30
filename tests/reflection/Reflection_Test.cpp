@@ -37,7 +37,7 @@ namespace
         bool VisitVec4_Implement(const std::string&, glm::vec4&) override { return Record("Vec4"); }
         bool VisitColor3_Implement(const std::string&, nxs::Color3F&) override { return Record("Color3"); }
         bool VisitColor4_Implement(const std::string&, nxs::Color4F&) override { return Record("Color4"); }
-        bool VisitObject_Implement(const std::string&, nxs::IReflectable&) override { return Record("Object"); }
+        bool VisitObject_Implement(const std::string&, nxs::IReflectable*) override { return Record("Object"); }
         bool VisitEnum_Implement(const std::string&, int32_t&, const nxs::Array<std::string>&) override
         {
             return Record("Enum");
@@ -122,7 +122,7 @@ TEST(IReflectorTest, TypedVisitMethodsDispatchAndNotifyChanges)
     EXPECT_TRUE(reflector.VisitVec4("vec4", vec4Value));
     EXPECT_TRUE(reflector.VisitColor3("color3", color3Value));
     EXPECT_TRUE(reflector.VisitColor4("color4", color4Value));
-    EXPECT_TRUE(reflector.VisitObject("object", object));
+    EXPECT_TRUE(reflector.VisitObject("object", &object));
     EXPECT_TRUE(reflector.VisitEnum("enum", enumValue, enumStrings));
     EXPECT_TRUE(reflector.VisitBitfield("bitfield", bitfieldValue, bitfieldOptions));
 

@@ -82,7 +82,8 @@ NXS_NAMESPACE
          * @param phase The update phase in which the task should run.
          * @param queue Whether the task runs on the calling thread or a worker.
          * @return The task's ID, shared by registrations of the same task object.
-         * @note This function is thread-safe.
+         * @note This function is thread-safe. Registrations of the same task object
+         * are executed serially, even across schedulers.
          */
         MAYBE_UNUSED uint64_t ScheduleTask(Ref<IRunnable> task, UpdatePhase phase = UpdatePhase::Update, TaskQueue queue = TaskQueue::MainThread);
 
@@ -97,8 +98,16 @@ NXS_NAMESPACE
          */
         void StopTask(uint64_t id);
 
+         /// Removes all active and pending tasks owned by this scheduler.
+         /// Thread-safe; a task already selected for execution may still finish.
+        void StopAllTasks();
+
         /// Removes a pending task without affecting already transferred tasks.
         void RemovePendingTask(uint64_t id);
+
+         /// Removes all pending tasks without affecting already transferred tasks.
+         /// Thread-safe.
+        void RemoveAllPendingTasks();
 
         /**
          * Phase methods wait for all dispatched workers, then propagate the first
@@ -148,5 +157,6 @@ NXS_NAMESPACE
          * @param phase The update phase of the group to update.
          */
         static void UpdateTaskGroup(UpdatePhase phase);
+        static void UpdateMainThreadTask(UpdatePhase phase);
     };
 }

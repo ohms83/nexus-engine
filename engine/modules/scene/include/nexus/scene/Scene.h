@@ -6,16 +6,20 @@
 
 #include "SceneNode.h"
 #include "ScenePartition.h"
-#include "renderer/SceneRenderer.h"
 #include "component/LightComponent.h"
 
 DECLARE_LOG_EXTERN(Scene);
 
 NXS_NAMESPACE
 {
-    class RenderSystem;
     class TaskScheduler;
     class TextureProxy;
+
+    struct Cubemap
+    {
+        bool panorma = false;
+        Ref<TextureProxy> texture;
+    };
 
     class Scene : public SceneNode
     {
@@ -30,10 +34,6 @@ NXS_NAMESPACE
 
         virtual void OnEnter() {}
         virtual void OnExit() {}
-        virtual void Render(RenderSystem& renderSystem) const;
-
-        void SetRenderer(Ref<SceneRenderer> renderer);
-        Ref<const SceneRenderer> GetRenderer() const { return m_renderer; };
 
         void SetPartition(Ref<IScenePartition> partition);
         void RefreshPartition();
@@ -51,13 +51,16 @@ NXS_NAMESPACE
         Color3F& Ambient();
         NODISCARD const Color3F& Ambient() const;
 
-        NODISCARD Ref<TextureProxy> Skybox() const { return m_skybox; }
-        void SetSkybox(Ref<TextureProxy> cubemap) { m_skybox = cubemap; }
+        NODISCARD const Cubemap& Skybox() const { return m_skybox; }
+        void SetSkybox(Ref<TextureProxy> cubemap, bool panorama = false)
+        {
+            m_skybox.texture = cubemap;
+            m_skybox.panorma = panorama;
+        }
 
     protected:
         // --- Rendering ---
-        Ref<SceneRenderer> m_renderer;
         Ref<IScenePartition> m_partition;
-        Ref<TextureProxy> m_skybox;
+        Cubemap m_skybox;
     };
 }

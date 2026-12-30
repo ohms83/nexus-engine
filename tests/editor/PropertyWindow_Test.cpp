@@ -219,9 +219,9 @@ TEST_F(BitfieldWidgetTest, NestedObjectsScopeRepeatedPropertyNames)
     ImGui::NewFrame();
     ImGui::Begin("Test");
     const auto outerId = ImGui::GetID("Outer");
-    window.VisitObject("First", first);
-    window.VisitObject("Second", second);
-    window.VisitObject("Alias", first);
+    window.VisitObject("First", &first);
+    window.VisitObject("Second", &second);
+    window.VisitObject("Alias", &first);
     EXPECT_EQ(ImGui::GetID("Outer"), outerId);
     ImGui::End();
     ImGui::Render();

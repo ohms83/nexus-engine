@@ -16,12 +16,8 @@ public:
 protected:
     bool Init_Internal() override;
     void InitModel();
-    void OnEvent(const SDL_Event& e) override;
-    void Render(nxs::RenderSystem& renderSystem) override;
-    void OnKeyDown(SDL_Keycode key) override;
-    void OnKeyUp(SDL_Keycode key) override;
     void OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize) override;
-    void Update() override;
+    void OnUpdate() override;
 
 private:
     void ReleaseSelectedNode();

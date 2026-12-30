@@ -19,7 +19,7 @@
 #include "nexus/container/Array.h"
 #include <cstdint>
 
-#define RENDER_PASS_DEPTH_FILL  0
+#define RENDER_PASS_DEPTH_FILL  10
 #define RENDER_PASS_SHADOW      100
 #define RENDER_PASS_OPAQUE      1000
 #define RENDER_PASS_ENVIRONMENT 1500
@@ -69,6 +69,13 @@ NXS_NAMESPACE
         const Scene* scene = nullptr;
         Array<AttachmentDesc> offscreenTargets;
         Array<ShadowMap> shadowMaps;
+
+        void Clear()
+        {
+            scene = nullptr;
+            offscreenTargets.clear();
+            shadowMaps.clear();
+        }
     };
 
     /**
@@ -85,6 +92,8 @@ NXS_NAMESPACE
 
         //! Pass name. Mainly used for debugging purposes.
         std::string name;
+        //! Pass priority. The renderer will start rendering from the lowest priority to the higest.
+        int32_t priority = 0;
         //! Whether this pass is enabled.
         bool enabled = true;
         CommandSortType commandSortType = CommandSortType::FrontToBack;
@@ -126,19 +135,18 @@ NXS_NAMESPACE
         /**< @brief Release all resources held by this render pass. */
         void ReleaseResources();
 
+        void BeginFrame(SceneRenderingContext& sceneCtx);
+
         /**
          * @brief
          *
          * @param rs
-         * @param sampleTargets A list of offscreen targets from the previous passes
          */
         void Begin(RenderSystem& rs, SceneRenderingContext& sceneCtx);
         /**
          * @brief
          *
          * @param rs
-         * @param outTargets The render pass will append its own @c offscreenTarget
-         * to the output parameter.
          */
         void End(RenderSystem& rs, SceneRenderingContext& sceneCtx);
 
@@ -181,6 +189,8 @@ NXS_NAMESPACE
         static void SetCameraUniforms(GpuProgram& gpuProgram, const glm::vec3& cameraPos, const glm::mat4& viewMtx, const glm::mat4& projectionMtx);
         static void SetShadowMapParams(GpuProgram& gpuProgram, const SceneRenderingContext& sceneCtx);
 
+        const Scene* GetScene() const { return m_scene; }
+
     private:
         virtual void Begin_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) {}
         virtual void End_Internal(RenderSystem& rs, SceneRenderingContext& sceneCtx) {}
@@ -190,5 +200,6 @@ NXS_NAMESPACE
          * from. @see readTargets)
          */
         Array<AttachmentDesc> m_sampleTargets;
+        const Scene* m_scene = nullptr;
     };
 }

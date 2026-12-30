@@ -13,9 +13,9 @@ size_t TextureDescription::GetBufferSize() const
     switch (componentType)
     {
     case DataType::UByte:
-        return width * height * channels;
+        return static_cast<size_t>(width) * height * channels;
     case DataType::Float:
-        return width * height * channels * sizeof(float);
+        return static_cast<size_t>(width) * height * channels * sizeof(float);
     default:
         // No implementation yet.
         NXS_ASSERT(false);

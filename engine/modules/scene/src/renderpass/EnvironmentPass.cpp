@@ -30,9 +30,27 @@ namespace
         out vec4 FragColor;
         in vec3 TexCoord0;
         uniform samplerCube _Skybox;
+        uniform sampler2D _EquirectangularMap;
+        uniform int _PanoramaMode;
+
+        const vec2 InvAtan = vec2(0.1591, 0.3183);
+        vec2 SampleSphericalMap(vec3 v)
+        {
+            vec2 uv = vec2(atan(v.z, v.x), asin(v.y));
+            uv *= InvAtan;
+            uv += 0.5;
+            return uv;
+        }
         void main()
         {
-            FragColor = texture(_Skybox, TexCoord0);
+            if (_PanoramaMode > 0) {
+                vec2 uv = SampleSphericalMap(normalize(TexCoord0)); // make sure to normalize localPos
+                vec3 color = texture(_EquirectangularMap, uv).rgb;
+                FragColor = vec4(color, 1.0);
+            }
+            else {
+                FragColor = texture(_Skybox, TexCoord0);
+            }
         }
     )";
 }
@@ -58,7 +76,7 @@ bool EnvironmentPass::Init(const IGpuResourceFactory& factory)
         return false;
     }
 
-    m_skybox = PrimitiveMesh::CreateBox("skybox", glm::vec3(1.0f), factory);
+    m_skybox = PrimitiveMesh::CreateBox("skybox", glm::vec3(2.0f), factory);
     m_skyboxShader = factory.CreateGpuProgram();
     if (!m_skyboxShader) {
         LOG_ERROR(LogEnvironmentPass, "Can't create skybox's shader!!");
@@ -77,20 +95,32 @@ void EnvironmentPass::Render(RenderSystem & rs, const ViewContext & viewCtx, con
     
     auto& scene = *sceneCtx.scene;
     auto cubemap = scene.Skybox();
-    if (!cubemap) return;
+    if (!cubemap.texture) return;
 
     const ISceneView* viewPoint = viewCtx.view;
     if (!viewPoint) return;
 
     auto vertexBuffer = m_skybox->GetVertexBuffer();
     auto indexBuffer = m_skybox->GetIndexBuffer();
+    const bool panorama = cubemap.panorma;
 
     m_skyboxShader->Bind();
-    m_skyboxShader->SetUniformTextureCube("_Skybox", cubemap, 0);
+    m_skyboxShader->SetUniformInt("_Skybox", 0);
+    m_skyboxShader->SetUniformInt("_EquirectangularMap", 1);
+    if (panorama)
+    {
+        m_skyboxShader->SetUniformTexture2D("_EquirectangularMap", cubemap.texture, 1);
+        m_skyboxShader->SetUniformInt("_PanoramaMode", 1);
+    }
+    else
+    {
+        m_skyboxShader->SetUniformTextureCube("_Skybox", cubemap.texture, 0);
+        m_skyboxShader->SetUniformInt("_PanoramaMode", 0);
+    }
     m_skyboxShader->SetUniformMatrix("_View", viewPoint->GetViewMatrix(), false);
     m_skyboxShader->SetUniformMatrix("_Projection", viewPoint->GetProjectionMatrix(), false);
 
-    cubemap->Bind();
+    cubemap.texture->Bind();
     vertexBuffer->Bind();
     indexBuffer->Bind();
 

@@ -31,19 +31,13 @@ static const nxs::Array<glm::vec3> modelScales = {
 static const char* currentLabel = modelLabels[0].c_str();
 static int selectedModel = 0;
 static float scale = 1.0f;
-static bool drawBox = false;
-static bool drawSphere = false;
 
 class Example_05 final : public nxs::Application
 {
 public:
     ~Example_05() override = default;
 
-    void Update() override
-    {
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
+    void OnRender(nxs::RenderSystem& rs) override
     {
         const auto inputManager = nxs::Engine::Instance().GetInputManager();
         const glm::vec2 euler = inputManager->GetAxisValue("model_rotate") * 90.f * GetDeltaTime();
@@ -53,34 +47,6 @@ public:
         auto modelNode = PTR_CAST<nxs::SceneNode>(m_scene->FindNodeWithName("Model"));
         modelNode->SetOrientation(glm::quat(glm::radians(m_euler)));
         modelNode->SetScale(modelScales[selectedModel] * scale);
-
-        auto modelComp = modelNode->GetComponent<nxs::ModelComponent>();
-        if (modelComp)
-        {
-            const auto model = modelComp->GetModel();
-            const auto position = modelNode->GetPosition();
-            const auto orient = modelNode->GetOrientation();
-            const auto scale = modelNode->GetScale();
-            const auto transform = nxs::Matrix::CreateModelMatrix(position, orient, scale);
-            if (drawSphere)
-            {
-                auto sphere = model->GetBoundingSphere();
-                nxs::Gizmos::DrawOutlineSphere(position + sphere.center, sphere.radius, transform);
-
-                for (auto mesh : model->GetMeshes())
-                {
-                    const auto& mesh_sphere = mesh->GetSphere();
-                    nxs::Gizmos::DrawOutlineSphere(position + mesh_sphere.center, mesh_sphere.radius, transform);
-                }
-            }
-            if (drawBox)
-            {
-                auto box = model->GetBoundingBox();
-                nxs::Gizmos::DrawOutlineBox(position + box.center, box.extent, transform);
-            }
-        }
-
-        m_scene->Render(renderSystem);
     }
 
     void DrawUI() override
@@ -111,9 +77,18 @@ public:
                 }
                 ImGui::EndCombo();
             }
-            ImGui::SliderFloat("Scale", &scale, 1.0f, 5.0f);
-            ImGui::Checkbox("Draw Sphere", &drawSphere);
-            ImGui::Checkbox("Draw Box", &drawBox);
+
+            auto modelNode = m_scene->FindNodeWithName("Model");
+            if (ImGui::SliderFloat("Scale", &scale, 1.0f, 5.0f))
+            {
+                modelNode->SetScale(modelScales[selectedModel] * scale);
+            }
+            auto meshComp = m_scene->FindNodeWithName("Model")->GetComponent<nxs::MeshComponent>();
+            if (meshComp)
+            {
+                ImGui::Checkbox("Draw Sphere", &meshComp->showBoundingSphere);
+                ImGui::Checkbox("Draw Box", &meshComp->showBoundingBox);
+            }
 
             ImGui::SeparatorText("Lights");
             if (ImGui::TreeNode("Ambient"))
@@ -127,28 +102,35 @@ public:
 
             if (ImGui::TreeNode("Directional"))
             {
-                ImGui::ColorEdit3("Color", R_CAST<float*>(&m_directionalLight->Properties().color));
+                auto& properties = m_directionalLight->Properties();
+                auto& direction = m_directionalLight->Direction();
+                ImGui::ColorEdit3("Color", R_CAST<float*>(&properties.color));
+                ImGui::SliderFloat3("Direction", R_CAST<float*>(&direction), -10, 10);
                 ImGui::TreePop();
             }
 
             ImGui::SeparatorText("Point Lights");
-            if (ImGui::TreeNode("Light 0"))
-            {
-                static bool enableLight = false;
-                static float position[] = {0, 0, 0};
-                ImGui::Checkbox("Enable", &enableLight);
-                ImGui::ColorEdit3("Color", R_CAST<float*>(&m_pointLights[0]->Properties().color));
-                ImGui::InputFloat3("Position", position);
-                ImGui::TreePop();
-            }
+            auto drawLight = [&](int index) {
+                if (ImGui::TreeNode(std::format("Light {}", index).c_str())) {
+                    auto node = m_scene->FindNodeWithName(std::format("Point Light {}", index + 1));
+                    NXS_ASSERT(node);
 
-            if (ImGui::TreeNode("Light 1"))
-            {
-                static bool enableLight = false;
-                ImGui::Checkbox("Enable", &enableLight);
-                ImGui::ColorEdit3("Color", R_CAST<float*>(&m_pointLights[1]->Properties().color));
-                ImGui::TreePop();
-            }
+                    bool enable = node->IsActive();
+                    if (ImGui::Checkbox("Enable", &enable)) {
+                        node->Activate(enable);
+                    }
+                    
+                    auto position = node->GetGlobalPosition();
+                    if (ImGui::InputFloat3("Position", R_CAST<float*>(&position))) {
+                        node->SetPosition(position);
+                    }
+
+                    ImGui::ColorEdit3("Color", R_CAST<float*>(&m_pointLights[index]->Properties().color));
+                    ImGui::TreePop();
+                }
+            };
+            drawLight(0);
+            drawLight(1);
         }
         ImGui::End();
     }
@@ -156,15 +138,15 @@ public:
 protected:
     bool Init_Internal() override
     {
-        auto& renderSystem = GetRenderSystem();
-        renderSystem.GetRenderInterface()->SetClearColor(0x303030ff);
+        auto& rs = GetRenderSystem();
+        rs.GetRenderInterface()->SetClearColor(0x303030ff);
 
         const auto engine = nxs::Engine::Instance();
-        m_modelLoader = std::make_unique<nxs::ModelLoader>(
+        m_modelLoader = nxs::NewPtr<nxs::ModelLoader>(
             engine.GetResourceManager()
         );
 
-        m_scene = nxs::NewRef<nxs::Scene>("Main Scene");
+        m_scene = nxs::Engine::Instance().GetSceneManager()->EmplaceAndChange<nxs::Scene>("Main Scene");
 
         InitScene();
         InitLights();
@@ -195,9 +177,14 @@ protected:
 
     void ChangeModel(const int index)
     {
-        auto modelComp = m_scene->FindNodeWithName("Model")->GetComponent<nxs::ModelComponent>();
-        auto model =  PTR_CAST<nxs::Model>(m_loadedModels[selectedModel]->resource);
-        modelComp->SetModel(model);
+        auto model = PTR_CAST<nxs::Model>(m_loadedModels[selectedModel]->resource);
+        auto node = m_scene->FindNodeWithName("Model");
+        auto meshComp = node->GetComponent<nxs::MeshComponent>();
+        auto mesh =  model->GetMeshes()[0];
+        mesh->ComputeBounds();
+        meshComp->SetMesh(mesh);
+        meshComp->meshPath = model->GetPath();
+        node->SetScale(modelScales[selectedModel] * scale);
     }
 
 private:
@@ -226,7 +213,7 @@ private:
         }), nxs::TaskScheduler::UpdatePhase::Update);
 
         auto node = m_scene->EmplaceChild<nxs::SceneNode>("Model");
-        node->AddComponent<nxs::ModelComponent>();
+        node->AddComponent<nxs::MeshComponent>();
         node->SetScale(modelScales[0]);
     }
 
@@ -254,7 +241,7 @@ private:
 
         {
             auto light = m_scene->EmplaceChild<nxs::DirectionalLight>("Direct Light 1");
-            light->Properties().color =  {1, 1, 1};
+            light->Properties().color =  {0.5f, 0.5f, 0.5f};
             light->Direction() = {10, -10, 0};
             m_directionalLight = light;
         }
@@ -287,7 +274,7 @@ protected:
     nxs::CameraComponent m_camera;
     nxs::Ref<nxs::PointLight> m_pointLights[2] {};
     nxs::Ref<nxs::DirectionalLight> m_directionalLight;
-    nxs::Color3F m_ambient {0.5, 0.5, 0.5};
+    nxs::Color3F m_ambient {0.1, 0.1, 0.1};
     glm::vec3 m_euler {};
     glm::vec3 m_cameraPos {0, 5, 5};
     nxs::Ptr<nxs::ModelLoader> m_modelLoader;

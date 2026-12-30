@@ -2,6 +2,7 @@
 #include "nexus/console/ConsoleCommand.h"
 #include "nexus/graphics/debug/Gizmos.h"
 #include "nexus/memory/CopyBuffer.h"
+#include "nexus/scene/renderpass/EnvironmentPass.h"
 #include "nexus/scene/renderpass/OverlayPass.h"
 #include "nexus/scene/renderpass/ShadowPass.h"
 #include "gtest/gtest.h"
@@ -12,8 +13,12 @@
 #include <atomic>
 #include <barrier>
 #include <charconv>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <thread>
 
 using namespace nxs;
@@ -327,6 +332,431 @@ TEST(GizmoRenderingTest, RequiresOpenGL46OrNewer)
     EXPECT_FALSE(SupportsGizmoOpenGL("OpenGL ES 4.6"));
     EXPECT_TRUE(SupportsGizmoOpenGL("4.6.0 NVIDIA"));
     EXPECT_TRUE(SupportsGizmoOpenGL("5.0"));
+}
+
+TEST(EnvironmentRenderingTest, DrawsCubemapAndPanoramaInEitherOrder)
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+    {
+        GTEST_SKIP() << "SDL video unavailable: " << SDL_GetError();
+    }
+    struct VideoGuard
+    {
+        ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    } videoGuard;
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
+        SDL_CreateWindow("Environment shader test", 128, 128, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN),
+        SDL_DestroyWindow);
+    if (!window) GTEST_SKIP() << "OpenGL window unavailable: " << SDL_GetError();
+    const auto probe = SDL_GL_CreateContext(window.get());
+    if (!probe) GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
+
+    using GetString = const GLubyte* (APIENTRY*)(GLenum);
+    const auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if (!getString)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not load glGetString: " << SDL_GetError();
+    }
+    const auto* version = reinterpret_cast<const char*>(getString(GL_VERSION));
+    const bool supported = SupportsGizmoOpenGL(version);
+    SDL_GL_DestroyContext(probe);
+    if (!supported) GTEST_SKIP() << "OpenGL 4.6 unavailable";
+
+    GraphicsConfig config;
+    config.api = GraphicsAPI::OpenGL;
+    config.screenWidth = config.screenHeight = 128;
+    auto rendering = RenderingInterface::Create(window.get(), config);
+    ASSERT_NE(rendering, nullptr);
+    auto* factory = GetGpuResourceFactory();
+    RenderSystem renderSystem(rendering, factory);
+    rendering->SetViewport(0, 0, 128, 128);
+    PipelineState state;
+    state.depthTest = false;
+    state.depthWrite = false;
+    state.cullMode = PolygonFacing::None;
+    rendering->ApplyPipelineState(state);
+
+    TextureDescription desc;
+    desc.width = desc.height = 1;
+    auto panorama = factory->CreateTextureProxy(desc);
+    auto cubemap = factory->CreateCubeTexture(1, 1);
+    ASSERT_NE(panorama, nullptr);
+    ASSERT_NE(cubemap, nullptr);
+    const uint8_t pixel[] = {255, 0, 0, 255};
+    panorama->Bind();
+    panorama->LoadData(pixel, sizeof(pixel));
+    cubemap->Bind();
+    for (int face = 1; face < static_cast<int>(TextureTarget::Num); ++face)
+    {
+        cubemap->LoadData(static_cast<TextureTarget>(face), pixel, 3);
+    }
+
+    auto scene = NewRef<Scene>("environment-rendering-test");
+    auto camera = scene->EmplaceChild<Camera>("camera");
+    ViewContext viewContext{};
+    viewContext.view = camera.get();
+    SceneRenderingContext sceneContext;
+    sceneContext.scene = scene.get();
+
+    for (const bool firstPanorama : {false, true})
+    {
+        EnvironmentPass pass;
+        ASSERT_TRUE(pass.Init(*factory));
+        for (const bool usePanorama : {firstPanorama, !firstPanorama})
+        {
+            scene->SetSkybox(usePanorama ? panorama : cubemap, usePanorama);
+            rendering->ClearColor(Color4F(0, 0, 0, 1));
+            pass.Render(renderSystem, viewContext, sceneContext);
+            auto pixels = NewRef<CopyBuffer>();
+            renderSystem.ReadFrameData(FrameBufferType::Color4, pixels);
+            EXPECT_GT(pixels->Data()[(64 * 128 + 64) * 4], 200);
+        }
+    }
+}
+
+TEST(EnvironmentRenderingTest, ConvertsEquirectangularTextureToHdrCubemap)
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+    {
+        GTEST_SKIP() << "SDL video unavailable: " << SDL_GetError();
+    }
+    struct VideoGuard
+    {
+        ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    } videoGuard;
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
+        SDL_CreateWindow("Cubemap conversion test", 128, 128, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN),
+        SDL_DestroyWindow);
+    if (!window) GTEST_SKIP() << "OpenGL window unavailable: " << SDL_GetError();
+    const auto probe = SDL_GL_CreateContext(window.get());
+    if (!probe) GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
+    using GetString = const GLubyte* (APIENTRY*)(GLenum);
+    const auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if (!getString)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not load glGetString: " << SDL_GetError();
+    }
+    const bool supported = SupportsGizmoOpenGL(reinterpret_cast<const char*>(getString(GL_VERSION)));
+    SDL_GL_DestroyContext(probe);
+    if (!supported) GTEST_SKIP() << "OpenGL 4.6 unavailable";
+
+    GraphicsConfig config;
+    config.api = GraphicsAPI::OpenGL;
+    config.screenWidth = config.screenHeight = 128;
+    auto rendering = RenderingInterface::Create(window.get(), config);
+    ASSERT_NE(rendering, nullptr);
+    auto* factory = GetGpuResourceFactory();
+
+    constexpr int width = 128;
+    RenderSystem renderSystem(rendering, factory);
+    constexpr int height = 64;
+    constexpr int faceSize = 18;
+    TextureDescription desc;
+    desc.width = width;
+    desc.height = height;
+    desc.format = PixelFormat::RGBA_16F;
+    desc.componentType = DataType::Float;
+    desc.numMips = 1;
+    auto panorama = factory->CreateTextureProxy(desc);
+    ASSERT_NE(panorama, nullptr);
+    std::vector<float> source(width * height * 4);
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            const auto offset = (y * width + x) * 4;
+            source[offset] = 4.0f * (x + 0.5f) / width;
+            source[offset + 1] = 3.0f * (y + 0.5f) / height;
+            source[offset + 2] = 2.5f;
+            source[offset + 3] = 1.0f;
+        }
+    }
+    panorama->Bind();
+    panorama->LoadData(reinterpret_cast<const uint8_t*>(source.data()),
+        static_cast<uint32_t>(source.size() * sizeof(float)));
+
+    using GetInteger = void (APIENTRY*)(GLenum, GLint*);
+    using GetIntegerIndexed = void (APIENTRY*)(GLenum, GLuint, GLint*);
+    using GetTexImage = void (APIENTRY*)(GLenum, GLint, GLenum, GLenum, void*);
+    using ActiveTexture = void (APIENTRY*)(GLenum);
+    using BindImage = void (APIENTRY*)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum);
+    using BindSampler = void (APIENTRY*)(GLuint, GLuint);
+    using GenSamplers = void (APIENTRY*)(GLsizei, GLuint*);
+    using DeleteSamplers = void (APIENTRY*)(GLsizei, const GLuint*);
+    const auto getInteger = reinterpret_cast<GetInteger>(SDL_GL_GetProcAddress("glGetIntegerv"));
+    const auto getIntegerIndexed = reinterpret_cast<GetIntegerIndexed>(SDL_GL_GetProcAddress("glGetIntegeri_v"));
+    const auto getTexImage = reinterpret_cast<GetTexImage>(SDL_GL_GetProcAddress("glGetTexImage"));
+    const auto activeTexture = reinterpret_cast<ActiveTexture>(SDL_GL_GetProcAddress("glActiveTexture"));
+    const auto bindImage = reinterpret_cast<BindImage>(SDL_GL_GetProcAddress("glBindImageTexture"));
+    const auto bindSampler = reinterpret_cast<BindSampler>(SDL_GL_GetProcAddress("glBindSampler"));
+    const auto genSamplers = reinterpret_cast<GenSamplers>(SDL_GL_GetProcAddress("glGenSamplers"));
+    const auto deleteSamplers = reinterpret_cast<DeleteSamplers>(SDL_GL_GetProcAddress("glDeleteSamplers"));
+    ASSERT_NE(getInteger, nullptr);
+    ASSERT_NE(getIntegerIndexed, nullptr);
+    ASSERT_NE(getTexImage, nullptr);
+    ASSERT_NE(activeTexture, nullptr);
+    ASSERT_NE(bindImage, nullptr);
+    ASSERT_NE(bindSampler, nullptr);
+    ASSERT_NE(genSamplers, nullptr);
+    ASSERT_NE(deleteSamplers, nullptr);
+    GLuint sampler = 0;
+    genSamplers(1, &sampler);
+    bindSampler(0, sampler);
+    bindImage(0, panorama->GetHandle(), 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
+    activeTexture(GL_TEXTURE3);
+    GLint oldActive = 0;
+    GLint oldTexture = 0;
+    GLint oldProgram = 0;
+    getInteger(GL_ACTIVE_TEXTURE, &oldActive);
+    getInteger(GL_TEXTURE_BINDING_2D, &oldTexture);
+    getInteger(GL_CURRENT_PROGRAM, &oldProgram);
+
+    auto cube = factory->CreateCubeTextureFromEquirectangular(panorama, faceSize);
+    ASSERT_NE(cube, nullptr);
+    EXPECT_EQ(cube->GetDescription().kind, TextureKind::TextureCube);
+    EXPECT_EQ(cube->GetDescription().format, PixelFormat::RGBA_16F);
+    EXPECT_EQ(cube->GetDescription().colorSpace, TextureColorSpace::Linear);
+    GLint value = 0;
+    getInteger(GL_ACTIVE_TEXTURE, &value);
+    EXPECT_EQ(value, oldActive);
+    getInteger(GL_TEXTURE_BINDING_2D, &value);
+    EXPECT_EQ(value, oldTexture);
+    getInteger(GL_CURRENT_PROGRAM, &value);
+    EXPECT_EQ(value, oldProgram);
+    getIntegerIndexed(GL_IMAGE_BINDING_NAME, 0, &value);
+    EXPECT_EQ(value, static_cast<GLint>(panorama->GetHandle()));
+    getIntegerIndexed(GL_SAMPLER_BINDING, 0, &value);
+    EXPECT_EQ(value, static_cast<GLint>(sampler));
+    bindImage(0, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
+    bindSampler(0, 0);
+    deleteSamplers(1, &sampler);
+
+    cube->Bind();
+    std::vector<float> pixels(faceSize * faceSize * 4);
+    for (int face = 0; face < 6; ++face)
+    {
+        getTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA, GL_FLOAT, pixels.data());
+        for (const int y : {3, 8, 12})
+        {
+            for (const int x : {3, 8, 12})
+            {
+                const float s = 2.0f * (x + 0.5f) / faceSize - 1.0f;
+                const float t = 2.0f * (y + 0.5f) / faceSize - 1.0f;
+                const glm::vec3 directions[] = {
+                    {1, -t, -s}, {-1, -t, s}, {s, 1, t},
+                    {s, -1, -t}, {s, -t, 1}, {-s, -t, -1}
+                };
+                const auto direction = glm::normalize(directions[face]);
+                const float u = std::atan2(direction.z, direction.x) / (2.0f * glm::pi<float>()) + 0.5f;
+                const float v = std::asin(direction.y) / glm::pi<float>() + 0.5f;
+                const auto offset = (y * faceSize + x) * 4;
+                EXPECT_NEAR(pixels[offset], 4.0f * u, 0.04f) << "face " << face << " x " << x << " y " << y;
+                EXPECT_NEAR(pixels[offset + 1], 3.0f * v, 0.04f) << "face " << face << " x " << x << " y " << y;
+                EXPECT_NEAR(pixels[offset + 2], 2.5f, 0.01f);
+            }
+        }
+    }
+
+    EXPECT_EQ(factory->CreateCubeTextureFromEquirectangular(nullptr, faceSize), nullptr);
+    EXPECT_EQ(factory->CreateCubeTextureFromEquirectangular(panorama, 0), nullptr);
+    EXPECT_EQ(factory->CreateCubeTextureFromEquirectangular(cube, faceSize), nullptr);
+    EXPECT_EQ(factory->CreateCubeTextureFromEquirectangular(panorama, INT32_MAX), nullptr);
+    auto empty = factory->CreateTextureProxy(desc);
+    EXPECT_EQ(factory->CreateCubeTextureFromEquirectangular(empty, faceSize), nullptr);
+
+    TextureDescription srgbDesc;
+    srgbDesc.width = srgbDesc.height = 1;
+    srgbDesc.colorSpace = TextureColorSpace::SRgb;
+    auto srgb = factory->CreateTextureProxy(srgbDesc);
+    ASSERT_NE(srgb, nullptr);
+    const uint8_t gray[] = {128, 128, 128, 255};
+    srgb->Bind();
+    srgb->LoadData(gray, sizeof(gray));
+    auto linearCube = factory->CreateCubeTextureFromEquirectangular(srgb, 1);
+    ASSERT_NE(linearCube, nullptr);
+    linearCube->Bind();
+    std::array<float, 4> linearPixel{};
+    getTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, GL_RGBA, GL_FLOAT, linearPixel.data());
+    EXPECT_NEAR(linearPixel[0], 0.216f, 0.005f);
+
+    rendering->SetViewport(0, 0, 128, 128);
+    rendering->SetFramebufferSRGB(false);
+    PipelineState state;
+    state.depthTest = false;
+    state.depthWrite = false;
+    state.cullMode = PolygonFacing::None;
+    rendering->ApplyPipelineState(state);
+    rendering->ClearColor(Color4F(0, 0, 0, 1));
+    auto scene = NewRef<Scene>("converted-environment");
+    scene->SetSkybox(linearCube);
+    auto camera = scene->EmplaceChild<Camera>("camera");
+    ViewContext viewContext{};
+    viewContext.view = camera.get();
+    SceneRenderingContext sceneContext;
+    sceneContext.scene = scene.get();
+    EnvironmentPass pass;
+    ASSERT_TRUE(pass.Init(*factory));
+    pass.Render(renderSystem, viewContext, sceneContext);
+    auto frame = NewRef<CopyBuffer>();
+    renderSystem.ReadFrameData(FrameBufferType::Color4, frame);
+    EXPECT_NEAR(frame->Data()[(64 * 128 + 64) * 4], 55, 3);
+}
+
+TEST(EnvironmentRenderingTest, LoadsHdrAndLdrTexturesSynchronouslyAndAsynchronously)
+{
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
+    {
+        GTEST_SKIP() << "SDL video unavailable: " << SDL_GetError();
+    }
+    struct VideoGuard
+    {
+        ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    } videoGuard;
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 6);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)> window(
+        SDL_CreateWindow("HDR texture test", 128, 128, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN),
+        SDL_DestroyWindow);
+    if (!window) GTEST_SKIP() << "OpenGL window unavailable: " << SDL_GetError();
+    const auto probe = SDL_GL_CreateContext(window.get());
+    if (!probe) GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
+    using GetString = const GLubyte* (APIENTRY*)(GLenum);
+    const auto getString = reinterpret_cast<GetString>(SDL_GL_GetProcAddress("glGetString"));
+    if (!getString)
+    {
+        SDL_GL_DestroyContext(probe);
+        FAIL() << "Could not load glGetString: " << SDL_GetError();
+    }
+    const bool supported = SupportsGizmoOpenGL(reinterpret_cast<const char*>(getString(GL_VERSION)));
+    SDL_GL_DestroyContext(probe);
+    if (!supported) GTEST_SKIP() << "OpenGL 4.6 unavailable";
+
+    GraphicsConfig config;
+    config.api = GraphicsAPI::OpenGL;
+    config.screenWidth = config.screenHeight = 128;
+    auto rendering = RenderingInterface::Create(window.get(), config);
+    ASSERT_NE(rendering, nullptr);
+    using GetTexImage = void (APIENTRY*)(GLenum, GLint, GLenum, GLenum, void*);
+    const auto getTexImage = reinterpret_cast<GetTexImage>(SDL_GL_GetProcAddress("glGetTexImage"));
+    ASSERT_NE(getTexImage, nullptr);
+
+    const auto directory = std::filesystem::temp_directory_path() /
+        std::format("nexus-texture-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
+    ASSERT_TRUE(std::filesystem::create_directory(directory));
+    struct FilesGuard
+    {
+        std::filesystem::path directory;
+        ~FilesGuard()
+        {
+            std::error_code error;
+            std::filesystem::remove(directory / "panorama.hdr", error);
+            std::filesystem::remove(directory / "color.ppm", error);
+            std::filesystem::remove(directory, error);
+        }
+    } files{directory};
+    const auto hdrPath = directory / "panorama.hdr";
+    const auto ldrPath = directory / "color.ppm";
+    {
+        std::ofstream hdr(hdrPath, std::ios::binary);
+        hdr << "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 2 +X 2\n";
+        const uint8_t pixels[] = {
+            128, 64, 32, 130, 128, 64, 32, 130,
+            8, 128, 16, 131, 8, 128, 16, 131
+        };
+        hdr.write(reinterpret_cast<const char*>(pixels), sizeof(pixels));
+        ASSERT_TRUE(hdr.good());
+        std::ofstream ldr(ldrPath, std::ios::binary);
+        ldr << "P6\n4 2\n255\n";
+        const uint8_t colors[] = {
+            255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0,
+            0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255
+        };
+        ldr.write(reinterpret_cast<const char*>(colors), sizeof(colors));
+        ASSERT_TRUE(ldr.good());
+    }
+
+    TextureLoader loader;
+    auto hdr = PTR_CAST<Texture>(loader.Load(hdrPath.string(), 1));
+    ASSERT_NE(hdr, nullptr);
+    EXPECT_EQ(hdr->GetDescription().format, PixelFormat::RGB_16F);
+    EXPECT_EQ(hdr->GetDescription().componentType, DataType::Float);
+    EXPECT_EQ(hdr->GetDescription().colorSpace, TextureColorSpace::Linear);
+    EXPECT_EQ(hdr->GetDescription().GetBufferSize(), 2u * 2u * 3u * sizeof(float));
+    hdr->GetProxy()->Bind();
+    std::array<float, 12> hdrPixels{};
+    getTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_FLOAT, hdrPixels.data());
+    EXPECT_NEAR(hdrPixels[0], 0.25f, 0.01f);
+    EXPECT_NEAR(hdrPixels[1], 4.0f, 0.01f);
+    EXPECT_NEAR(hdrPixels[6], 2.0f, 0.01f);
+    EXPECT_NEAR(hdrPixels[7], 1.0f, 0.01f);
+
+    auto cube = GetGpuResourceFactory()->CreateCubeTextureFromEquirectangular(hdr->GetProxy(), 1);
+    ASSERT_NE(cube, nullptr);
+    cube->Bind();
+    std::array<float, 4> pole{};
+    getTexImage(GL_TEXTURE_CUBE_MAP_POSITIVE_Y, 0, GL_RGBA, GL_FLOAT, pole.data());
+    EXPECT_NEAR(pole[0], 2.0f, 0.01f);
+    EXPECT_NEAR(pole[1], 1.0f, 0.01f);
+    getTexImage(GL_TEXTURE_CUBE_MAP_NEGATIVE_Y, 0, GL_RGBA, GL_FLOAT, pole.data());
+    EXPECT_NEAR(pole[0], 0.25f, 0.01f);
+    EXPECT_NEAR(pole[1], 4.0f, 0.01f);
+
+    auto srgbHdr = PTR_CAST<Texture>(loader.Load(hdrPath.string(), 2, UINT_CAST(TextureColorSpace::SRgb)));
+    ASSERT_NE(srgbHdr, nullptr);
+    EXPECT_EQ(srgbHdr->GetDescription().colorSpace, TextureColorSpace::Linear);
+
+    TaskScheduler scheduler;
+    Ref<Resource> asyncHdr;
+    Ref<Resource> asyncLdr;
+    bool failureCalled = false;
+    auto hdrResult = loader.LoadAsync(hdrPath.string(), 3, scheduler,
+        [&](Ref<Resource> resource) { asyncHdr = resource; });
+    auto ldrResult = loader.LoadAsync(ldrPath.string(), 4, scheduler,
+        [&](Ref<Resource> resource) { asyncLdr = resource; });
+    auto missingResult = loader.LoadAsync((directory / "missing.hdr").string(), 5, scheduler,
+        [&](Ref<Resource> resource) { failureCalled = !resource; });
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while ((hdrResult->status.load() == IResourceLoader::LoadResult::Status::Loading ||
+            ldrResult->status.load() == IResourceLoader::LoadResult::Status::Loading ||
+            missingResult->status.load() == IResourceLoader::LoadResult::Status::Loading) &&
+           std::chrono::steady_clock::now() < deadline)
+    {
+        TaskScheduler::TransferPendingTasks();
+        TaskScheduler::Update();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT_EQ(hdrResult->status.load(), IResourceLoader::LoadResult::Status::Ready);
+    EXPECT_EQ(ldrResult->status.load(), IResourceLoader::LoadResult::Status::Ready);
+    EXPECT_EQ(missingResult->status.load(), IResourceLoader::LoadResult::Status::Failed);
+    EXPECT_FALSE(missingResult->error.empty());
+    EXPECT_TRUE(failureCalled);
+    auto loadedHdr = PTR_CAST<Texture>(asyncHdr);
+    auto loadedLdr = PTR_CAST<Texture>(asyncLdr);
+    ASSERT_NE(loadedHdr, nullptr);
+    ASSERT_NE(loadedLdr, nullptr);
+    loadedHdr->GetProxy()->Bind();
+    getTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_FLOAT, hdrPixels.data());
+    EXPECT_NEAR(hdrPixels[0], 0.25f, 0.01f);
+    EXPECT_NEAR(hdrPixels[7], 1.0f, 0.01f);
+    EXPECT_EQ(loadedLdr->GetDescription().componentType, DataType::UByte);
+    loadedLdr->GetProxy()->Bind();
+    std::array<uint8_t, 24> ldrPixels{};
+    getTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_UNSIGNED_BYTE, ldrPixels.data());
+    EXPECT_EQ(ldrPixels[0], 255);
+    EXPECT_EQ(ldrPixels[2], 0);
+    EXPECT_EQ(ldrPixels[12], 0);
+    EXPECT_EQ(ldrPixels[14], 255);
 }
 
 TEST(ShadowRenderingTest, ShadowShadersCompileAndLink)

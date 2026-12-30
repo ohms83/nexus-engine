@@ -39,7 +39,7 @@ Engine& Engine::Initialize(WindowContext window, const GraphicsConfig& graphicsC
     s_engine->m_renderSystem = NewRef<RenderSystem>(rhi, gpuFactory);
     s_engine->m_taskScheduler = NewRef<TaskScheduler>();
 
-    auto renderer = NewRef<ForwardSceneRenderer>(*s_engine->GetRenderSystem());
+    auto renderer = NewRef<ForwardSceneRenderer>();
     renderer->Init(GetGpuResourceFactory(), *s_engine->GetRenderSystem());
 
     s_engine->m_sceneManager =  NewRef<SceneManager>(

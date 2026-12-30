@@ -313,26 +313,6 @@ bool NexusEditor::Init_Internal()
     return true;
 }
 
-void NexusEditor::OnEvent(const SDL_Event& e)
-{
-    Application::OnEvent(e);
-}
-
-void NexusEditor::Render(nxs::RenderSystem& renderSystem)
-{
-    Application::Render(renderSystem);
-}
-
-void NexusEditor::OnKeyDown(const SDL_Keycode key)
-{
-    Application::OnKeyDown(key);
-}
-
-void NexusEditor::OnKeyUp(const SDL_Keycode key)
-{
-    Application::OnKeyUp(key);
-}
-
 void NexusEditor::OnResize(const glm::ivec2& screenSize, const glm::ivec2& actualSize)
 {
     Application::OnResize(screenSize, actualSize);
@@ -345,10 +325,8 @@ void NexusEditor::OnResize(const glm::ivec2& screenSize, const glm::ivec2& actua
         properties.farZ);
 }
 
-void NexusEditor::Update()
+void NexusEditor::OnUpdate()
 {
-    Application::Update();
-
     const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
     m_propertyWindow->SetSceneNode(selectedNode);
 }

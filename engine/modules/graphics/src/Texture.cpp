@@ -6,6 +6,8 @@
 #include "nexus/graphics/TextureBuilder.h"
 #include "nexus/graphics/GpuResourceFactory.h"
 
+#include <limits>
+
 USING_NAMESPACE_NXS;
 
 DEFINE_LOG(Texture);
@@ -56,9 +58,15 @@ Ref<TextureProxy> Texture::AllocateGpuResource(const uint8_t* pixels)
         return m_textureProxy;
     }
 
+    const auto size = m_desc.GetBufferSize();
+    if (size > std::numeric_limits<uint32_t>::max())
+    {
+        LOG_ERROR(LogTexture, std::format("Texture '{}' is too large to upload.", m_path));
+        return nullptr;
+    }
     auto builder = TextureBuilder();
     m_textureProxy = builder.Begin(GetGpuResourceFactory(), m_desc)
-        .LoadData(pixels, m_desc.width * m_desc.height * m_desc.channels)
+        .LoadData(pixels, static_cast<uint32_t>(size))
     .End();
     return m_textureProxy;
 }

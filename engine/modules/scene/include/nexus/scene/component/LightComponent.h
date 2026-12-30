@@ -10,6 +10,14 @@
 
 NXS_NAMESPACE
 {
+    enum class LightType
+    {
+        None = -1,
+        Point,
+        Directional,
+        Num
+    };
+
     struct AmbientLightComponent : public IComponent
     {
         IMPLEMENT_COMPONENT(AmbientLightComponent);
@@ -41,9 +49,19 @@ NXS_NAMESPACE
     {
         IMPLEMENT_COMPONENT(LightProperties);
 
+        LightProperties() = default;
+        LightProperties(LightType t) : type(t) {}
+
         void AcceptReflector(IReflector& reflector) override
         {
             reflector.SetMarker("Light");
+            reflector.SetReadOnlyFlag(true);
+            reflector.VisitEnum("Type", R_CAST<int&>(type), {
+                "Point",
+                "Directional",
+                "Unknown",
+            });
+            reflector.SetReadOnlyFlag(false);
             reflector.VisitBool("Can Cast Shadows", canCastShadows);
             reflector.VisitColor3("Color",  color);
             reflector.VisitFloat("Diffuse Intensity", diffuseIntensity);
@@ -54,6 +72,7 @@ NXS_NAMESPACE
         VariantData Serialize() const override
         {
             auto data = Base::Serialize();
+            data["type"] = INT_CAST(type);
             data["color"] = color;
             data["diffuseIntensity"] = diffuseIntensity;
             data["specularIntensity"] = specularIntensity;
@@ -65,6 +84,7 @@ NXS_NAMESPACE
         MAYBE_UNUSED bool Deserialize(const VariantData& data) override
         {
             if (!Base::Deserialize(data)) return false;
+            type = CAST<LightType>(data["type"].GetInt());
             color = CAST<Color3F>(data["color"].GetVec3());
             diffuseIntensity = data["diffuseIntensity"].GetFloat();
             specularIntensity = data["specularIntensity"].GetFloat();
@@ -73,6 +93,7 @@ NXS_NAMESPACE
             return true;
         }
 
+        LightType type = LightType::None;
         Color3F color {};
         float diffuseIntensity = 1.f;
         float specularIntensity = 1.f;
@@ -121,7 +142,7 @@ NXS_NAMESPACE
             return true;
         }
 
-        LightProperties properties;
+        LightProperties properties { LightType::Point };
         glm::vec3 direction;
     };
 
@@ -161,7 +182,7 @@ NXS_NAMESPACE
         }
 
 
-        LightProperties properties;
+        LightProperties properties { LightType::Directional };
         float constant = 1.0f;
         float linear = 0.1f;
         float quadratic = 0.05f;

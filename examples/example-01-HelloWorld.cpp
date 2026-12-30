@@ -56,7 +56,7 @@ void main()
 class Example_01 final : public nxs::Application
 {
 public:
-    void Render(nxs::RenderSystem& renderSystem) override
+    void OnRender(nxs::RenderSystem& renderSystem) override
     {
         // Calculate matrices (simple orthographic for 2D, or perspective for 3D)
         glm::mat4 model = glm::mat4(1.0f);

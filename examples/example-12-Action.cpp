@@ -32,17 +32,11 @@ class Example_12 final : public nxs::Application
 public:
     ~Example_12() override = default;
 
-    void Update() override
+    void OnUpdate() override
     {
         const auto selectedNode = m_sceneGraphWidget->GetSelectedNode();
         m_propertyWindow->SetSceneNode(selectedNode);
         UpdateModel();
-    }
-
-    void Render(nxs::RenderSystem& renderSystem) override
-    {
-        if (!m_scene) return;
-        m_scene->Render(renderSystem);
     }
 
     void DrawUI() override
@@ -113,12 +107,13 @@ protected:
     bool Init_Internal() override
     {
         const auto engine = nxs::Engine::Instance();
-        m_modelLoader = std::make_unique<nxs::ModelLoader>(
+        m_modelLoader = nxs::NewPtr<nxs::ModelLoader>(
             engine.GetResourceManager()
         );
 
         auto sceneManager = engine.GetSceneManager();
         m_scene = sceneManager->EmplaceAndChange<nxs::Scene>("Main Scene");
+
         sceneManager->sceneChangedCallback.connect([this](nxs::Ref<nxs::Scene> prev, nxs::Ref<nxs::Scene> next) {
             m_scene = next;
         });

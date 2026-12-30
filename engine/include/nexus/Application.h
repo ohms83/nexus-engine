@@ -112,9 +112,18 @@ NXS_NAMESPACE
         static sigslot::signal<> applicationCloseEvent;
 
     protected:
+        void PreUpdate();
+        void Update();
+        void PostUpdate();
+        void Render(RenderSystem& renderSystem);
+        void PostRender(RenderSystem& renderSystem);
+
         virtual bool Init_Internal() { return true; }
-        virtual void Update();
-        virtual void Render(RenderSystem& renderSystem);
+        virtual void OnPreUpdate() {}
+        virtual void OnUpdate() {}
+        virtual void OnPostUpdate() {}
+        virtual void OnRender(RenderSystem& renderSystem) {}
+        virtual void OnPostRender(RenderSystem& renderSystem) {}
 
         virtual void OnEvent(const SDL_Event& e);
         virtual void OnFocusLost();

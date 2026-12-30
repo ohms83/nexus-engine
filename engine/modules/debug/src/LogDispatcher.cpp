@@ -93,7 +93,17 @@ void LogDispatcher::Log(const LogLevel level, const std::string& category, const
 
     for (const auto& logger : m_loggers) logger->Log(level, formatted);
 
-    m_message += formatted;
+    {
+        std::lock_guard lock(m_historyMutex);
+        m_message += formatted;
+        m_history.push_back({level, std::move(formatted)});
+    }
+}
+
+Array<LogDispatcher::Entry> LogDispatcher::GetHistory() const
+{
+    std::lock_guard lock(m_historyMutex);
+    return m_history;
 }
 
 void LogDispatcher::Debug(const std::string& category, const std::string& message)

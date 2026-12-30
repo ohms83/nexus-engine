@@ -1,6 +1,7 @@
 #include "AdaptiveExposure.h"
 
 #include "nexus/scene/SceneManager.h"
+#include "nexus/scene/renderer/SceneRenderer.h"
 #include "nexus/scene/component/CameraComponent.h"
 
 #include "nexus/task/IntervalTask.h"
@@ -95,7 +96,7 @@ void AdaptiveExposure::SampleLuminance()
         auto scene = Engine::Instance().GetSceneManager()->GetCurrentScene();
         if (!scene) return;
 
-        auto renderer = Engine::Instance().GetSceneManager()->GetCurrentScene()->GetRenderer();
+        auto renderer = Engine::Instance().GetSceneManager()->GetRenderer();
         m_screenBuffer = renderer->GetOffscreenBuffer();
         buffer = m_screenBuffer.lock();
 

@@ -55,21 +55,6 @@ void Scene::RemoveChild(Ref<SceneNode> child, bool reparentDescendants)
     }
 }
 
-void Scene::Render(RenderSystem &renderSystem) const
-{
-    ZoneScopedN("Scene_Render");
-    if (m_renderer) m_renderer->Render(renderSystem, *this);
-}
-
-void Scene::SetRenderer(Ref<SceneRenderer> renderer)
-{
-    if (renderer && !renderer->IsInit()) {
-        LOG_ERROR(LogScene, "Scene renderer hasn't yet been initialized!");
-        return;
-    }
-    m_renderer = std::move(renderer);
-}
-
 void Scene::SetPartition(Ref<IScenePartition> partition)
 {
     if (m_partition) {

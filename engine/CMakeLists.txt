@@ -60,6 +60,10 @@ target_compile_definitions(nexus-config INTERFACE
     $<$<BOOL:${NXS_ENABLE_TRACY_GPU_PROFILING}>:NXS_TRACY_GPU_PROFILING>
     $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:NXS_PROFILE_ENABLE>
 )
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCpp23Features.cmake")
+
+
 target_include_directories(nexus-config INTERFACE
     ${ENGINE_INCLUDE_DIR}
     ${ENGINE_3RD_PARTY_DIR}

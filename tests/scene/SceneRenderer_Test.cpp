@@ -4,6 +4,7 @@
 
 #include "helpers/TestRenderingInterface.h"
 
+#include <thread>
 #include <tuple>
 
 using namespace nxs;
@@ -59,7 +60,7 @@ namespace
             if (fails) RegisterRenderPass(RenderPassQueue::Opaque, NewRef<FailedInitPass>());
         }
 
-        void Render(RenderSystem&, const Scene&) override { ++renders; }
+        void Render(RenderSystem&) override { ++renders; }
         int renders = 0;
     };
 
@@ -87,6 +88,7 @@ namespace
         bool SetUniformMatrix(const std::string& name, const glm::mat4& value, bool) override
         {
             matrices[name] = value;
+            if (name == "_LightSpaceMatrix") lightSpaceMatrices.push_back(value);
             return true;
         }
         bool SetUniformTexture2D(const std::string& name, Ref<const TextureProxy>, int32_t unit) override
@@ -104,6 +106,7 @@ namespace
         std::unordered_map<std::string, int32_t> ints;
         std::unordered_map<std::string, int> intCalls;
         std::unordered_map<std::string, glm::mat4> matrices;
+        Array<glm::mat4> lightSpaceMatrices;
         std::unordered_map<std::string, int32_t> textureUnits;
         std::unordered_map<std::string, int> texture2DCalls;
         std::unordered_map<std::string, float> floats;
@@ -149,6 +152,28 @@ namespace
         Array<int> drawsAtClear;
         Array<std::tuple<const IndexBuffer*, int32_t, int32_t>> drawStates;
         Array<glm::mat4> drawModels;
+    };
+
+    class ThreadTrackingMesh final : public Mesh
+    {
+    public:
+        explicit ThreadTrackingMesh(std::thread::id& destroyedOn) : destroyedOn(destroyedOn) {}
+        ~ThreadTrackingMesh() override { destroyedOn = std::this_thread::get_id(); }
+
+    private:
+        std::thread::id& destroyedOn;
+    };
+
+    class ThreadTrackingPartition final : public DefaultScenePartition
+    {
+    public:
+        void Query(const Sphere& sphere, HashSet<SceneNode*>& nodes, QueryInfo* info = nullptr) const override
+        {
+            queryThread = std::this_thread::get_id();
+            DefaultScenePartition::Query(sphere, nodes, info);
+        }
+
+        mutable std::thread::id queryThread;
     };
 
     class LightParamsTestPass final : public RenderPass
@@ -223,6 +248,31 @@ namespace
         mesh->SetIndexBuffer(NewRef<FakeIndexBuffer>());
         return mesh;
     }
+
+    /**
+     * @brief A convenient scene renderer that perform all the preparation
+     * steps in the main thread. This is mainly used for testing any other 
+     * rendering processes that doesn't require the preparation steps to
+     * be concurrent.
+     * 
+     */
+    class SynchrohousSceneRenderer : public SceneRenderer
+    {
+    public:
+        using Base = SceneRenderer;
+        bool Init(const IGpuResourceFactory* factory, RenderSystem& rs) override
+        {
+            bool ok = Base::Init(factory, rs);
+            GetScheduler()->RemoveAllPendingTasks();
+            return ok;
+        }
+
+        void Render(RenderSystem& rs) override
+        {
+            GatherViewInfos();
+            Base::Render(rs);
+        }
+    };
 }
 
 TEST(RenderSystemTest, UsesRenderingInterfaceConfigAndTracksResize)
@@ -290,12 +340,13 @@ TEST(SceneRendererTest, ExecutesSelectedPassesPerViewWithFreshCommandsAndClearMa
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::DepthFill, depth);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, opaque);
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(first->visibilityCalls, 2u);
     EXPECT_EQ(second->visibilityCalls, 2u);
@@ -322,13 +373,14 @@ TEST(SceneRendererTest, EmptyViewStillRunsPassLifecycle)
     int begins = 0, ends = 0;
     pass->onBegin = [&](RenderSystem&, SceneRenderingContext&) { ++begins; };
     pass->onEnd = [&](RenderSystem&, SceneRenderingContext&) { ++ends; };
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(begins, 1);
     EXPECT_EQ(ends, 1);
     EXPECT_EQ(pass->appendCalls, 1);
@@ -341,14 +393,14 @@ TEST(SceneRendererTest, DisabledPassDoesNotRun)
     scene->EmplaceChild<CountingSceneView>("view");
     auto pass = NewRef<ViewTestPass>();
     pass->enabled = false;
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
 
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(pass->appendCalls, 0);
     EXPECT_TRUE(rendering->drawMasks.empty());
@@ -358,7 +410,7 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
 {
     auto scene = NewRef<Scene>("scene");
     auto view = scene->EmplaceChild<CountingSceneView>("view");
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     Array<RenderPassQueue> executed;
     auto registerPass = [&](RenderPassQueue queue) {
         auto pass = NewRef<ViewTestPass>();
@@ -376,7 +428,8 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
 
     view->profile.depthFill = true;
     renderer.Init(&factory, renderSystem);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{
         RenderPassQueue::DepthFill, RenderPassQueue::Opaque,
         RenderPassQueue::Alpha, RenderPassQueue::Overlay}));
@@ -385,14 +438,15 @@ TEST(SceneRendererTest, RenderProfileSelectsPassesInQueueOrder)
     view->profile.depthFill = false;
     view->profile.culling = static_cast<CullingFlags>(
         static_cast<uint32_t>(CullingFlags::Opaque) | static_cast<uint32_t>(CullingFlags::Alpha));
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{RenderPassQueue::Overlay}));
 
     executed.clear();
     view->profile.culling = CullingFlags::None;
     alpha->enabled = false;
     overlay->enabled = false;
-    renderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(executed, (Array<RenderPassQueue>{RenderPassQueue::Opaque}));
 }
 
@@ -412,10 +466,11 @@ TEST(SceneRendererTest, RendersVisibleMeshThroughSceneCamera)
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer renderer;
+    SynchrohousSceneRenderer renderer;
     renderer.Init(&factory, renderSystem);
     renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
-    renderer.Render(renderSystem, *scene);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
 
     EXPECT_EQ(rendering->clears, 1);
     EXPECT_EQ(rendering->drawMasks.size(), 1u);
@@ -458,29 +513,6 @@ TEST(SceneRendererTest, ViewportResizeConnectionFollowsRendererLifetime)
     EXPECT_EQ(renderSystem.onViewportResize.slot_count(), 0u);
 }
 
-TEST(SceneRendererTest, FailedRendererInitializationKeepsPreviousRenderer)
-{
-    auto scene = NewRef<Scene>("scene");
-    auto rendering = NewRef<FakeRendering>();
-    FakeGpuResourceFactory factory;
-    RenderSystem renderSystem(rendering, &factory);
-    GraphicsConfig fakeConfig {};
-    auto previous = NewRef<CountingRenderer>(false);
-    auto failing = NewRef<CountingRenderer>(true);
-    previous->Init(&factory, renderSystem);
-    failing->Init(&factory, renderSystem);
-
-    scene->SetRenderer(previous);
-    scene->SetRenderer(failing);
-    scene->Render(renderSystem);
-    EXPECT_EQ(previous->renders, 1);
-    EXPECT_EQ(failing->renders, 0);
-
-    scene->SetRenderer(nullptr);
-    scene->Render(renderSystem);
-    EXPECT_EQ(previous->renders, 1);
-}
-
 TEST(SceneRendererTest, InactiveAncestorExcludesCameraAndLight)
 {
     auto scene = NewRef<Scene>("scene");
@@ -491,19 +523,20 @@ TEST(SceneRendererTest, InactiveAncestorExcludesCameraAndLight)
     auto rendering = NewRef<ViewTestRendering>();
     FakeGpuResourceFactory factory;
     RenderSystem renderSystem(rendering, &factory);
-    SceneRenderer viewRenderer;
-    viewRenderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
+    SynchrohousSceneRenderer renderer;
+    renderer.RegisterRenderPass(RenderPassQueue::Opaque, pass);
     auto program = NewRef<ShadowTestProgram>();
     LightParamsTestPass lightParamsPass;
 
-    viewRenderer.Init(&factory, renderSystem);
-    viewRenderer.Render(renderSystem, *scene);
+    renderer.Init(&factory, renderSystem);
+    renderer.BeginFrame(*scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(pass->appendCalls, 1);
     lightParamsPass.SetDirectLightParams(*program, *scene);
     EXPECT_EQ(program->ints["_NumDirectLight"], 1);
 
     parent->Activate(false);
-    viewRenderer.Render(renderSystem, *scene);
+    renderer.Render(renderSystem);
     EXPECT_EQ(pass->appendCalls, 1);
     lightParamsPass.SetDirectLightParams(*program, *scene);
     EXPECT_EQ(program->ints["_NumDirectLight"], 0);
@@ -565,6 +598,121 @@ TEST(SceneRendererShadowTest, SelectsEnabledLightAndUpdatesPassParameters)
     EXPECT_EQ(factory.program->ints.at(selectedUniform), 1);
     EXPECT_EQ(factory.program->ints.at(otherUniform), 0);
     EXPECT_EQ(factory.program->ints["_HasShadowMap"], 1);
+}
+
+TEST(SceneRendererShadowTest, ScheduledDirectionalPreparationUsesEachLightMatrix)
+{
+    auto scene = NewRef<Scene>("shadow");
+    auto first = scene->EmplaceChild<DirectionalLight>("first");
+    first->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto second = scene->EmplaceChild<DirectionalLight>("second");
+    second->Direction() = glm::vec3(-1.0f, 0.0f, 0.0f);
+    auto invalid = scene->EmplaceChild<DirectionalLight>("invalid");
+    invalid->Direction() = glm::vec3(0.0f);
+
+    auto material = NewRef<Material>("shadow", 1);
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    caster->SetPosition(glm::vec3(50.0f, 0.0f, 0.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(MakeShadowTestMesh(material));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler other;
+    other.ScheduleTask(NewRef<OneshotTask>([&] { material->castShadow = false; }),
+                       TaskScheduler::UpdatePhase::PostUpdate);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    // The worker and renderer must use the snapshot gathered before the material changed.
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+
+    ASSERT_EQ(context.shadowMaps.size(), 2u);
+    ASSERT_EQ(factory.program->lightSpaceMatrices.size(), 2u);
+    EXPECT_EQ(rendering->draws, 2);
+    for (size_t i = 0; i < context.shadowMaps.size(); ++i)
+    {
+        const auto& matrix = context.shadowMaps[i].lightSpaceMatrices.front();
+        EXPECT_EQ(matrix, factory.program->lightSpaceMatrices[i]);
+        const auto clip = matrix * glm::vec4(50.0f, 0.0f, 0.0f, 1.0f);
+        EXPECT_LE(std::abs(clip.x / clip.w), 1.0f);
+        EXPECT_LE(std::abs(clip.y / clip.w), 1.0f);
+        EXPECT_LE(std::abs(clip.z / clip.w), 1.0f);
+    }
+    EXPECT_NE(context.shadowMaps[0].lightSpaceMatrices.front(),
+              context.shadowMaps[1].lightSpaceMatrices.front());
+
+    SceneRenderingContext nextContext{.scene = scene.get()};
+    pass.BeginFrame(nextContext);
+    TaskScheduler::PostUpdate();
+    pass.Begin(renderSystem, nextContext);
+    pass.Render(renderSystem, nextContext);
+    pass.End(renderSystem, nextContext);
+    EXPECT_TRUE(nextContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 2);
+}
+
+TEST(SceneRendererShadowTest, PreparedDirectionalDataIsNotUsedForAnotherScene)
+{
+    auto firstScene = NewRef<Scene>("first");
+    auto light = firstScene->EmplaceChild<DirectionalLight>("light");
+    light->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto caster = firstScene->EmplaceChild<SceneNode>("caster");
+    caster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("shadow", 1)));
+    auto secondScene = NewRef<Scene>("second");
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext firstContext{.scene = firstScene.get()};
+    pass.BeginFrame(firstContext);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    SceneRenderingContext secondContext{.scene = secondScene.get()};
+    pass.Begin(renderSystem, secondContext);
+    pass.Render(renderSystem, secondContext);
+    pass.End(renderSystem, secondContext);
+    EXPECT_TRUE(secondContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 0);
+}
+
+TEST(SceneRendererShadowTest, ReplacingUnrenderedSnapshotReleasesMeshesOnMainThread)
+{
+    std::thread::id destroyedOn;
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("shadow");
+    auto light = scene->EmplaceChild<DirectionalLight>("light");
+    light->Direction() = glm::vec3(0.0f, -1.0f, 0.0f);
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    auto mesh = NewRef<ThreadTrackingMesh>(destroyedOn);
+    mesh->SetMaterial(NewRef<Material>("shadow", 1));
+    mesh->SetSphere(Sphere(glm::vec3(0.0f), 1.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(mesh);
+
+    ShadowTestFactory factory;
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    caster->RemoveComponent<MeshComponent>();
+    mesh.reset();
+    EXPECT_EQ(destroyedOn, std::thread::id{});
+    pass.BeginFrame(context);
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(destroyedOn, caller);
 }
 
 TEST(SceneRendererShadowTest, ClearsEachDirectionalMapAndTracksAlphaTexturesPerDraw)
@@ -690,8 +838,8 @@ TEST(SceneRendererShadowTest, BatchesPointShadowsAndPreservesPerDrawState)
     for (size_t i = 0; i < rendering->drawStates.size(); ++i)
     {
         const auto& [buffer, hasDiffuse, hasOpacity] = rendering->drawStates[i];
-        const auto mesh = std::ranges::find_if(meshes, [buffer](const auto& candidate) {
-            return candidate->GetIndexBuffer().get() == buffer;
+        const auto mesh = std::ranges::find_if(meshes, [indexBuffer = buffer](const auto& candidate) {
+            return candidate->GetIndexBuffer().get() == indexBuffer;
         });
         ASSERT_NE(mesh, meshes.end());
         const auto index = static_cast<size_t>(mesh - meshes.begin());
@@ -701,6 +849,171 @@ TEST(SceneRendererShadowTest, BatchesPointShadowsAndPreservesPerDrawState)
         EXPECT_FLOAT_EQ(rendering->drawModels[i][3].x, static_cast<float>(index));
     }
     EXPECT_EQ(drawsPerMesh, (std::array<int, 6>{4, 4, 4, 4, 4, 4}));
+}
+
+TEST(SceneRendererShadowTest, ScheduledPointPreparationUsesSnapshotAndUpdatesNextFrame)
+{
+    auto scene = NewRef<Scene>("point shadows");
+    scene->SetPartition(nullptr);
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    auto light = scene->EmplaceChild<PointLight>("point");
+    light->Properties().cutoffRange = 10.0f;
+    auto disabled = scene->EmplaceChild<PointLight>("disabled");
+    disabled->Properties().canCastShadows = false;
+    auto material = NewRef<Material>("near", 1);
+    auto nearNode = scene->EmplaceChild<SceneNode>("near");
+    nearNode->SetPosition(glm::vec3(2.0f, 0.0f, 0.0f));
+    nearNode->AddComponent<MeshComponent>()->SetMesh(MakeShadowTestMesh(material));
+    auto farNode = scene->EmplaceChild<SceneNode>("far");
+    farNode->SetPosition(glm::vec3(30.0f, 0.0f, 0.0f));
+    farNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("far", 2)));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    rendering->program = factory.pointProgram;
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler other;
+    other.ScheduleTask(NewRef<OneshotTask>([&] {
+        material->castShadow = false;
+        nearNode->SetPosition(glm::vec3(4.0f, 0.0f, 0.0f));
+        light->Properties().cutoffRange = 3.0f;
+    }), TaskScheduler::UpdatePhase::PostUpdate);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+    ASSERT_EQ(context.shadowMaps.size(), 1u);
+    EXPECT_EQ(context.shadowMaps[0].lightId, light->GetId());
+    ASSERT_EQ(context.shadowMaps[0].lightSpaceMatrices.size(), 6u);
+    ASSERT_EQ(rendering->drawModels.size(), 1u);
+    EXPECT_FLOAT_EQ(rendering->drawModels[0][3].x, 2.0f);
+    EXPECT_FLOAT_EQ(factory.pointProgram->floats["_FarPlane"], 10.0f);
+    for (size_t face = 0; face < 6; ++face) {
+        EXPECT_EQ(context.shadowMaps[0].lightSpaceMatrices[face],
+                  factory.pointProgram->matrices[std::format("_ShadowMatrices[{}]", face)]);
+    }
+
+    SceneRenderingContext nextContext{.scene = scene.get()};
+    pass.BeginFrame(nextContext);
+    TaskScheduler::PostUpdate();
+    pass.Begin(renderSystem, nextContext);
+    pass.Render(renderSystem, nextContext);
+    pass.End(renderSystem, nextContext);
+    EXPECT_TRUE(nextContext.shadowMaps.empty());
+    EXPECT_EQ(rendering->draws, 1);
+}
+
+TEST(SceneRendererShadowTest, PointPartitionQueryUsesMainThreadAndItsResults)
+{
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("point shadows");
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    scene->EmplaceChild<PointLight>("point");
+    auto nearNode = scene->EmplaceChild<SceneNode>("near");
+    nearNode->SetPosition(glm::vec3(2.0f, 0.0f, 0.0f));
+    nearNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("near", 1)));
+    auto farNode = scene->EmplaceChild<SceneNode>("far");
+    farNode->SetPosition(glm::vec3(30.0f, 0.0f, 0.0f));
+    farNode->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("far", 2)));
+    auto partition = NewRef<ThreadTrackingPartition>();
+    scene->SetPartition(partition);
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    rendering->program = factory.pointProgram;
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(partition->queryThread, caller);
+    pass.Begin(renderSystem, context);
+    pass.Render(renderSystem, context);
+    pass.End(renderSystem, context);
+    ASSERT_EQ(context.shadowMaps.size(), 1u);
+    ASSERT_EQ(rendering->drawModels.size(), 1u);
+    EXPECT_FLOAT_EQ(rendering->drawModels[0][3].x, 2.0f);
+}
+
+TEST(SceneRendererShadowTest, PreparedPointDataIsNotUsedForAnotherScene)
+{
+    auto first = NewRef<Scene>("first");
+    first->SetPartition(nullptr);
+    auto view = first->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    first->EmplaceChild<PointLight>("first light");
+    auto firstCaster = first->EmplaceChild<SceneNode>("first caster");
+    firstCaster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("first", 1)));
+
+    auto second = NewRef<Scene>("second");
+    second->SetPartition(nullptr);
+    auto secondLight = second->EmplaceChild<PointLight>("second light");
+    auto secondCaster = second->EmplaceChild<SceneNode>("second caster");
+    secondCaster->AddComponent<MeshComponent>()->SetMesh(
+        MakeShadowTestMesh(NewRef<Material>("second", 2)));
+
+    auto rendering = NewRef<ShadowTestRendering>();
+    ShadowTestFactory factory;
+    RenderSystem renderSystem(rendering, &factory);
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext firstContext{.scene = first.get()};
+    pass.BeginFrame(firstContext);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    SceneRenderingContext secondContext{.scene = second.get()};
+    pass.Begin(renderSystem, secondContext);
+    pass.Render(renderSystem, secondContext);
+    pass.End(renderSystem, secondContext);
+    ASSERT_EQ(secondContext.shadowMaps.size(), 1u);
+    EXPECT_EQ(secondContext.shadowMaps.front().lightId, secondLight->GetId());
+    EXPECT_EQ(rendering->draws, 1);
+}
+
+TEST(SceneRendererShadowTest, ReplacingUnrenderedPointSnapshotReleasesMeshesOnMainThread)
+{
+    std::thread::id destroyedOn;
+    const auto caller = std::this_thread::get_id();
+    auto scene = NewRef<Scene>("point shadows");
+    scene->SetPartition(nullptr);
+    auto view = scene->EmplaceChild<CountingSceneView>("view");
+    view->SetAsMainView();
+    scene->EmplaceChild<PointLight>("point");
+    auto caster = scene->EmplaceChild<SceneNode>("caster");
+    auto mesh = NewRef<ThreadTrackingMesh>(destroyedOn);
+    mesh->SetMaterial(NewRef<Material>("shadow", 1));
+    mesh->SetSphere(Sphere(glm::vec3(0.0f), 1.0f));
+    caster->AddComponent<MeshComponent>()->SetMesh(mesh);
+
+    ShadowTestFactory factory;
+    ShadowPass pass;
+    ASSERT_TRUE(pass.Init(factory));
+    SceneRenderingContext context{.scene = scene.get()};
+    pass.BeginFrame(context);
+    TaskScheduler::TransferPendingTasks();
+    TaskScheduler::PostUpdate();
+
+    caster->RemoveComponent<MeshComponent>();
+    mesh.reset();
+    EXPECT_EQ(destroyedOn, std::thread::id{});
+    pass.BeginFrame(context);
+    TaskScheduler::PostUpdate();
+    EXPECT_EQ(destroyedOn, caller);
 }
 
 TEST(SceneRendererShadowTest, PointLightShadowFlagsUseLightPropertiesUniform)

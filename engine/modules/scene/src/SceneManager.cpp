@@ -1,4 +1,5 @@
 #include "nexus/scene/SceneManager.h"
+#include "nexus/scene/renderer/SceneRenderer.h"
 #include "nexus/task/TaskScheduler.h"
 #include "nexus/task/OneshotTask.h"
 
@@ -43,15 +44,38 @@ void SceneManager::ChangeSceneDirect(Ref<Scene> scene)
     ChangeScene_Internal(scene);
 }
 
+void SceneManager::PreUpdate()
+{
+    ZoneScopedN("SceneManager_PreUpdate");
+    if (m_current && m_renderer)
+    {
+        m_renderer->BeginFrame(*m_current);
+    }
+}
+
 void SceneManager::Update(float dt)
 {
+    ZoneScopedN("SceneManager_Update");
     if (m_current) m_current->Update(dt);
 }
 
-void SceneManager::Render(RenderSystem &renderSystem)
+void SceneManager::PostUpdate()
+{
+    ZoneScopedN("SceneManager_PostUpdate");
+}
+
+void SceneManager::Render(RenderSystem &rs)
 {
     ZoneScopedN("SceneManager_Render");
-    if (m_current) m_current->Render(renderSystem);
+    if (m_current && m_renderer)
+    {
+        m_renderer->Render(rs);
+    }
+}
+
+void SceneManager::PostRender(RenderSystem &renderSystem)
+{
+    ZoneScopedN("SceneManager_PostRender");
 }
 
 bool SceneManager::ChangeScene_Internal(Ref<Scene> scene)
