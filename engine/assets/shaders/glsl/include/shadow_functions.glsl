@@ -88,7 +88,7 @@ float CalcShadow(vec4 lightSpacePosition, vec3 normal, vec3 lightDir)
         return 0.0;
     }
 
-    float bias = max(0.005 * (1.0 - dot(normal, lightDir)), 0.0005);
+    float bias = max(0.05 * (1.0 - dot(normal, lightDir)), 0.005);
     vec2 texelSize = 1.0 / vec2(textureSize(_ShadowMap, 0));
     float shadow = 0.0;
     for (int x = -1; x <= 1; ++x)
