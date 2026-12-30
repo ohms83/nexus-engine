@@ -57,6 +57,14 @@ set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "Disable building tests" FORCE)
 set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL "Do not treat Assimp warnings as hard errors" FORCE)
 FetchContent_MakeAvailable(assimp_proj)
 
+FetchContent_Declare(
+  imguizmo
+  GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
+  GIT_TAG        5b473bc30438dc128520b90b688745bca85c4a91
+  SOURCE_SUBDIR  nexus-no-cmake
+)
+FetchContent_MakeAvailable(imguizmo)
+
 set(IMGUI_SOURCES
     "${IMGUI_SOURCE_DIR}/imgui.cpp"
     "${IMGUI_SOURCE_DIR}/imgui_draw.cpp"
@@ -76,6 +84,7 @@ set(IMPLOT_SOURCES
 set(ENGINE_THIRD_PARTY_SOURCES
     ${IMGUI_SOURCES}
     ${IMPLOT_SOURCES}
+    "${imguizmo_SOURCE_DIR}/src/ImGuizmo.cpp"
     "${STB_SOURCE_DIR}/stb_image.cpp"
 )
 
@@ -91,6 +100,7 @@ target_include_directories(nexus-3rdparty
     PRIVATE "${IMGUI_SOURCE_DIR}"
     PRIVATE "${IMGUI_SOURCE_DIR}/backends"
     PRIVATE "${IMPLOT_SOURCE_DIR}"
+    PUBLIC "${imguizmo_SOURCE_DIR}/src"
     PRIVATE "${XXHASH_SOURCE_DIR}"
     PRIVATE "${STB_SOURCE_DIR}"
 )

@@ -28,6 +28,7 @@
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl3.h"
+#include "ImGuizmo.h"
 #include "implot.h"
 #include "tracy/Tracy.hpp"
 
@@ -444,6 +445,7 @@ void Application::BeginDrawUI() const
     }
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
+    if (m_editor) ImGuizmo::BeginFrame();
 
     ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
 }

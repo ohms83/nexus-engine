@@ -12,6 +12,9 @@
 #include "widget/EditorWidget.h"
 
 #include "nexus/container/Array.h"
+#include "nexus/core/Identifier.h"
+
+#include "sigslot/signal.hpp"
 
 NXS_NAMESPACE
 {
@@ -46,11 +49,17 @@ NXS_NAMESPACE
 
         void UpdateWidgets() override;
         void DrawWidgets(RenderSystem& renderSystem) const override;
+        void DrawTransformGizmo();
 
     protected:
         Application& m_parentApp;
         WindowContext m_windowContext {};
         Ptr<Menu> m_menu;
         Array<Ref<EditorWidget>> m_widgets;
+        sigslot::connection m_nodePickingEvent;
+        Identifier m_selectedNode;
+        Identifier m_gizmoNode;
+        int m_gizmoOperation = 0;
+        bool m_gizmoLocal = true;
     };
 }
