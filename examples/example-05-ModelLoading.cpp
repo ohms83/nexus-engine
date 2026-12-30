@@ -83,7 +83,7 @@ public:
             {
                 modelNode->SetScale(modelScales[selectedModel] * scale);
             }
-            auto meshComp = m_scene->FindNodeWithName("Model")->GetComponent<nxs::MeshComponent>();
+            auto meshComp = m_scene->FindNodeWithName("Model Mesh")->GetComponent<nxs::MeshComponent>();
             if (meshComp)
             {
                 ImGui::Checkbox("Draw Sphere", &meshComp->showBoundingSphere);
@@ -179,11 +179,13 @@ protected:
     {
         auto model = PTR_CAST<nxs::Model>(m_loadedModels[selectedModel]->resource);
         auto node = m_scene->FindNodeWithName("Model");
-        auto meshComp = node->GetComponent<nxs::MeshComponent>();
+        auto meshNode = m_scene->FindNodeWithName("Model Mesh");
+        auto meshComp = meshNode->GetComponent<nxs::MeshComponent>();
         auto mesh =  model->GetMeshes()[0];
         mesh->ComputeBounds();
         meshComp->SetMesh(mesh);
         meshComp->meshPath = model->GetPath();
+        meshNode->SetPosition(model->GetMeshOffset(0));
         node->SetScale(modelScales[selectedModel] * scale);
     }
 
@@ -213,7 +215,7 @@ private:
         }), nxs::TaskScheduler::UpdatePhase::Update);
 
         auto node = m_scene->EmplaceChild<nxs::SceneNode>("Model");
-        node->AddComponent<nxs::MeshComponent>();
+        node->EmplaceChild<nxs::SceneNode>("Model Mesh")->AddComponent<nxs::MeshComponent>();
         node->SetScale(modelScales[0]);
     }
 

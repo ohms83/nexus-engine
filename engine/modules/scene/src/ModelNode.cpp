@@ -24,9 +24,12 @@ void ModelNode::SetModel(Ref<Model> model)
 {
     ModelComponent& modelComp = *GetComponent<ModelComponent>();
     modelComp.SetModel(model);
-    for (const auto mesh : model->GetMeshes())
+    const auto& meshes = model->GetMeshes();
+    for (size_t i = 0; i < meshes.size(); ++i)
     {
+        const auto& mesh = meshes[i];
         auto child = EmplaceChild<SceneNode>(mesh->GetName());
+        child->SetPosition(model->GetMeshOffset(i));
         child->AddComponent<MeshComponent>()->SetMesh(mesh);
     }
 }

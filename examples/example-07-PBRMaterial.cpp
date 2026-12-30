@@ -123,7 +123,9 @@ protected:
         auto modelNode = m_scene->FindNodeWithName("Model");
         if (!modelNode) return;
 
-        auto meshComp = modelNode->GetComponent<nxs::MeshComponent>();
+        auto meshNode = modelNode->FindNodeWithName("Model Mesh");
+        if (!meshNode) return;
+        auto meshComp = meshNode->GetComponent<nxs::MeshComponent>();
         if (!meshComp) return;
 
         auto model = PTR_CAST<nxs::Model>(m_loadedModels[index]->resource);
@@ -132,6 +134,7 @@ protected:
         const auto mesh = model->GetMeshes()[0];
         meshComp->meshPath = modelPaths[index];
         meshComp->SetMesh(model->GetMeshes()[0]);
+        meshNode->SetPosition(model->GetMeshOffset(0));
     }
 
     void ApplyPbrTextures(const nxs::Ref<nxs::Model>& model)
@@ -180,7 +183,7 @@ private:
         }
 
         auto node = m_scene->EmplaceChild<nxs::SceneNode>("Model");
-        node->AddComponent<nxs::MeshComponent>();
+        node->EmplaceChild<nxs::SceneNode>("Model Mesh")->AddComponent<nxs::MeshComponent>();
         node->SetScale(modelScales[0]);
         node->SetPosition({0, 0.2f, 0});
 

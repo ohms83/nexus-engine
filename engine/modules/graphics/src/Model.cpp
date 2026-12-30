@@ -9,9 +9,10 @@ USING_NAMESPACE_NXS;
 
 DEFINE_LOG(Model);
 
-void Model::AddMesh(const Ref<Mesh>& mesh)
+void Model::AddMesh(const Ref<Mesh>& mesh, const glm::vec3& offset)
 {
     m_meshes.push_back(mesh);
+    m_meshOffsets.push_back(offset);
 }
 
 void Model::SetBoundingBox(const glm::vec3& position, const glm::vec3& boxExt)
@@ -45,10 +46,13 @@ std::string Model::DumpStats() const
 void Model::ComputeBounds()
 {
     m_box.extent = m_box.center = glm::vec3(0.0f);
-    for (const auto& mesh : m_meshes)
+    for (size_t i = 0; i < m_meshes.size(); ++i)
     {
+        const auto& mesh = m_meshes[i];
         mesh->ComputeBounds();
-        m_box.Union(mesh->GetBox());
+        auto box = mesh->GetBox();
+        box.center += m_meshOffsets[i];
+        m_box.Union(box);
     }
 
     SetBoundingSphere(m_box.center, glm::length(m_box.extent));

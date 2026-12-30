@@ -254,9 +254,12 @@ private:
             }
             const auto& bounds = model->GetBoundingBox();
             m_modelOffset = {-bounds.center.x, -bounds.center.y + bounds.extent.y, -bounds.center.z};
-            for (const auto& mesh : model->GetMeshes())
+            const auto& meshes = model->GetMeshes();
+            for (size_t i = 0; i < meshes.size(); ++i)
             {
+                const auto& mesh = meshes[i];
                 auto child = m_modelNode->EmplaceChild<nxs::SceneNode>(mesh->GetName());
+                child->SetPosition(m_modelOffset + model->GetMeshOffset(i));
                 child->AddComponent<nxs::MeshComponent>()->SetMesh(mesh);
             }
             m_scene->RefreshPartition();
@@ -270,7 +273,6 @@ private:
         m_modelNode->GetAllChildren(children);
         for (const auto& child : children)
         {
-            child->SetPosition(m_modelOffset);
             auto* mesh = child->GetComponent<nxs::MeshComponent>();
             mesh->showBoundingBox = m_drawBox;
             mesh->showBoundingSphere = m_drawSphere;

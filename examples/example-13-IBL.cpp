@@ -41,9 +41,12 @@ public:
 
         const auto& bounds = model->GetBoundingBox();
         m_modelNode->SetPosition({-bounds.center.x, -bounds.center.y + bounds.extent.y, -bounds.center.z});
-        for (const auto& mesh : model->GetMeshes())
+        const auto& meshes = model->GetMeshes();
+        for (size_t i = 0; i < meshes.size(); ++i)
         {
+            const auto& mesh = meshes[i];
             auto child = m_modelNode->EmplaceChild<nxs::SceneNode>(mesh->GetName());
+            child->SetPosition(model->GetMeshOffset(i));
             child->AddComponent<nxs::MeshComponent>()->SetMesh(mesh);
         }
         m_scene->RefreshPartition();

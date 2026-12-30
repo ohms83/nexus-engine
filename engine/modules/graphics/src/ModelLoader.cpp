@@ -158,6 +158,7 @@ Ref<Resource> ModelLoader::Load(const std::string &path, uint32_t id)
 
     // Process Assimp's root node recursively
     ProcessNode(model, scene->mRootNode, scene, directory);
+    model->ComputeBounds();
 
     LOG_INFO(LogModelLoader, "Model loaded successfully!!");
     LOG_INFO(LogModelLoader, model->DumpStats());
@@ -216,6 +217,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
         {
             // No textures to wait for, proceed immediately
             ProcessNode(model, scene->mRootNode, scene.get(), directory);
+            model->ComputeBounds();
             result->status.store(LoadResult::Status::Ready);
             result->resource = model;
             onFinishCallback(model);
@@ -249,6 +251,7 @@ Ref<IResourceLoader::LoadResult> ModelLoader::LoadAsync(const std::string& path,
 
             // All textures ready — continue processing
             ProcessNode(model, scene->mRootNode, scene.get(), directory);
+            model->ComputeBounds();
             result->status.store(IResourceLoader::LoadResult::Status::Ready);
             result->resource = model;
             onFinishCallback(model);
@@ -275,7 +278,6 @@ void ModelLoader::ProcessNode(const Ref<Model>& model, const aiNode* node, const
     for (unsigned int i = 0; i < node->mNumChildren; i++) {
         ProcessNode(model, node->mChildren[i], scene, directory);
     }
-    model->ComputeBounds();
 }
 
 void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const aiScene* scene, const std::filesystem::path& directory) const
@@ -292,12 +294,16 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
     vertices.reserve(mesh->mNumVertices);
     indices.reserve(mesh->mNumFaces * 3);
 
+    glm::vec3 minPoint(FLT_MAX);
+    glm::vec3 maxPoint(-FLT_MAX);
     for (unsigned int i = 0; i < mesh->mNumVertices; i++)
     {
         Vertex vertex{};
         vertex.position.x = mesh->mVertices[i].x;
         vertex.position.y = mesh->mVertices[i].y;
         vertex.position.z = mesh->mVertices[i].z;
+        minPoint = glm::min(minPoint, vertex.position);
+        maxPoint = glm::max(maxPoint, vertex.position);
 
         if (mesh->HasNormals())
         {
@@ -327,6 +333,12 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
             vertex.texCoords.y = mesh->mTextureCoords[0][i].y;
         }
         vertices.emplace_back(vertex);
+    }
+
+    const glm::vec3 offset = vertices.empty() ? glm::vec3(0.0f) : (minPoint + maxPoint) * 0.5f;
+    for (auto& vertex : vertices)
+    {
+        vertex.position -= offset;
     }
 
     auto vertexData = NewRef<CopyBuffer>();
@@ -365,7 +377,7 @@ void ModelLoader::ProcessMesh(const Ref<Model>& model, const aiMesh* mesh, const
 
     ProcessMaterial(newMesh, mesh, scene, directory, model->GetPath());
 
-    model->AddMesh(newMesh);
+    model->AddMesh(newMesh, offset);
     LOG_DEBUG(LogModelLoader, std::format("Finished processing mesh: {}", mesh->mName.C_Str()));
 }
 

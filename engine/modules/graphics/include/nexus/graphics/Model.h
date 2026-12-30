@@ -34,11 +34,18 @@ NXS_NAMESPACE
 
         ~Model() override = default;
 
-        void AddMesh(const Ref<Mesh>& mesh);
+        //! The offset places the mesh's local origin in model space; it defaults to zero.
+        void AddMesh(const Ref<Mesh>& mesh, const glm::vec3& offset = glm::vec3(0.0f));
 
         const Array<Ref<Mesh>>& GetMeshes() const
         {
             return m_meshes;
+        }
+
+        //! Returns the model-space origin of the mesh at the same index in GetMeshes().
+        NODISCARD const glm::vec3& GetMeshOffset(size_t index) const
+        {
+            return m_meshOffsets.at(index);
         }
 
         void SetBoundingBox(const glm::vec3& position, const glm::vec3& boxExt);
@@ -61,6 +68,7 @@ NXS_NAMESPACE
 
     private:
         Array<Ref<Mesh>> m_meshes;
+        Array<glm::vec3> m_meshOffsets;
         //! The smallest bounding sphere that can cover the entire model.
         Sphere m_sphere {};
         //! The smallest bounding-box's that can cover the entire model.
