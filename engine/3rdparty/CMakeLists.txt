@@ -97,7 +97,7 @@ add_library(nexus-3rdparty STATIC ${ENGINE_THIRD_PARTY_SOURCES})
 # and to avoid polluting the global namespace with third-party headers.
 target_include_directories(nexus-3rdparty
     PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/SDL/include"
-    PRIVATE "${IMGUI_SOURCE_DIR}"
+    PUBLIC "${IMGUI_SOURCE_DIR}"
     PRIVATE "${IMGUI_SOURCE_DIR}/backends"
     PRIVATE "${IMPLOT_SOURCE_DIR}"
     PUBLIC "${imguizmo_SOURCE_DIR}/src"

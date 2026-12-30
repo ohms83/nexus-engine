@@ -1,7 +1,6 @@
-#include "CameraController.h"
+#include "nexus/scene/script/CameraController.h"
 #include "nexus/scene/component/TransformComponent.h"
 
-using namespace nxs::editor;
 using namespace nxs;
 
 static const std::string s_MovementAxis = "movement";
@@ -62,7 +61,7 @@ void CameraController::OnBegin()
         }
     };
     nxs::MouseAxisMapping cameraTurnMouseInput = {
-        true,
+        nxs::MouseRecordState::Down,
         SDL_BUTTON_RIGHT,
         {0.25f, 0.25f}
     };
@@ -81,7 +80,7 @@ void CameraController::OnUpdate(float dt)
     glm::vec3 turnVec = inputManager->GetAxisValue(s_CameraTurnAxis);
     const glm::vec2 mouseTurnVec = inputManager->GetMouseAxisValue(s_CameraTurnAxis);
     m_turnVec = nxs::Vector::SafeNormalize(turnVec);
-    
+
     auto& transform = *camera->GetComponent<nxs::TransformComponent>();
     const float yawDelta = (m_turnVec.x * turnSpeed * dt) + mouseTurnVec.x;
 

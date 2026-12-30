@@ -1,4 +1,4 @@
-#include "AdaptiveExposure.h"
+#include "nexus/scene/script/AdaptiveExposure.h"
 
 #include "nexus/scene/SceneManager.h"
 #include "nexus/scene/renderer/SceneRenderer.h"
@@ -31,7 +31,7 @@ VariantData AdaptiveExposure::Serialize() const
 {
     VariantData data;
     data["exposure_target"] = m_adaptiveExposureTarget;
-    data["exposure_speed"] = m_adaptiveExposureTarget;
+    data["exposure_speed"] = m_adaptiveExposureSpeed;
     data["sample_rate"] = m_sampleRate;
     return data;
 }

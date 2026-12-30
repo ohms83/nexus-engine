@@ -2,6 +2,8 @@
 #include "nexus/scene/SceneManager.h"
 #include "nexus/math/MathUtil.h"
 #include "nexus/core/Hasher.h"
+#include "nexus/editor/EditorEvent.h"
+#include "nexus/pattern/MessageBus.h"
 
 #include "imgui.h"
 
@@ -18,6 +20,11 @@ PropertyWindow::PropertyWindow(SceneManager& sceneManager)
         ChangeCurrentScene(current);
     });
     ChangeCurrentScene(sceneManager.GetCurrentScene());
+
+    auto& msgBus = MessageBus<std::string_view, nxs::Identifier>::Instance();
+    m_nodePickingEvent = msgBus.Register(editor::PickNodeEvent, [&](Identifier id) {
+        SetSceneNode(id);
+    });
 }
 
 void PropertyWindow::ChangeCurrentScene(Ref<Scene> scene)
@@ -168,7 +175,7 @@ bool PropertyWindow::VisitEnum_Implement(const std::string &name, int32_t &value
     {
         items.push_back(item.c_str());
     }
-    return ImGui::Combo(name.c_str(), &value, items.data(), static_cast<int>(items.size()));
+    return ImGui::Combo(name.c_str(), &value, items.data(), CAST<int>(items.size()));
 }
 
 bool PropertyWindow::VisitBitfield_Implement(const std::string& name, uint32_t& value, const Array<BitfieldOption>& options)
@@ -180,7 +187,7 @@ bool PropertyWindow::VisitBitfield_Implement(const std::string& name, uint32_t& 
     ImGui::Indent();
     for (size_t i = 0; i < options.size(); ++i)
     {
-        ImGui::PushID(static_cast<int>(i));
+        ImGui::PushID(CAST<int>(i));
         changed |= ImGui::CheckboxFlags(options[i].name.c_str(), &flags, options[i].mask);
         ImGui::PopID();
     }

@@ -1,4 +1,3 @@
-include(script/CMakeLists.txt)
 include(utils/CMakeLists.txt)
 
 set(EDITOR_SOURCES

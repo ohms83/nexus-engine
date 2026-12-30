@@ -1,4 +1,4 @@
-#include "PickAndSelect.h"
+#include "nexus/scene/script/PickAndSelect.h"
 
 #include "nexus/core/Identifier.h"
 #include "nexus/pattern/MessageBus.h"

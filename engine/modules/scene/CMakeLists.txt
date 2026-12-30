@@ -21,4 +21,6 @@ target_link_libraries(${TARGET_NAME}
     PUBLIC nexus-ecs
     PUBLIC nexus-graphics
     PUBLIC nexus-geom
+    PUBLIC nexus-io
+    PUBLIC nexus-pattern
 )

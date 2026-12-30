@@ -2,11 +2,54 @@
 #include "nexus/graphics/CubeTexture.h"
 #include "nexus/memory/CopyBuffer.h"
 
+#include <imgui.h>
 #include <stb_image.h>
+
+#include <limits>
+
+namespace
+{
+    static nxs::Array<const char*> s_cubeTextures =
+    {
+        "sky_13",
+        "sky_23",
+        "sky_93",
+    };
+    static nxs::Array<const char*> s_panoramaTextures =
+    {
+        "Sky_01",
+        "Sky_02",
+        "Sky_03",
+        "Sky_04",
+        "Sky_05",
+        "Sky_06",
+        "Sky_07",
+        "Sky_08",
+        "Sky_09",
+        "Sky_10",
+        "Sky_11",
+        "Sky_12",
+        "Sky_13",
+        "Sky_14",
+        "Sky_15",
+        "Sky_16",
+        "Sky_17",
+        "Sky_18",
+        "Sky_19",
+        "Sky_20",
+        "Sky_21",
+        "Sky_22",
+        "Sky_23",
+        "Sky_24",
+        "Sky_25",
+    };
+}
 
 class Example_10 final : public nxs::Application
 {
 public:
+    using TextureHandler = nxs::Ref<nxs::TextureProxy>;
+
     ~Example_10() override = default;
 
     void OnUpdate() override
@@ -39,6 +82,33 @@ public:
             movement = glm::normalize(movement);
             camera->SetPosition(camera->GetPosition() + movement * 5.0f * dt);
         }
+    }
+
+    void DrawUI() override
+    {
+        ImGui::Begin("Skybox");
+        const auto textureList = m_showPanorama ? s_panoramaTextures : s_cubeTextures;
+        int& index = m_showPanorama ? m_selectedPanorama : m_selectedCube;
+        bool changeTexture = false;
+
+        if (ImGui::RadioButton("Cubemap", !m_showPanorama))
+        {
+            m_showPanorama = false;
+            changeTexture = true;
+        }
+        if (ImGui::RadioButton("Equirectangular", m_showPanorama))
+        {
+            m_showPanorama = true;
+            changeTexture = true;
+        }
+        changeTexture |= ImGui::Combo("Textures:", &index, textureList.data(), CAST<int>(textureList.size()));
+
+        if (changeTexture)
+        {
+            SelectSkybox(m_showPanorama);
+        }
+        ImGui::TextUnformatted("Move: WASD/QE | Look: arrows or right mouse");
+        ImGui::End();
     }
 
 protected:
@@ -76,7 +146,7 @@ protected:
             }
         };
         const nxs::MouseAxisMapping mouseInput = {
-            true,
+            nxs::MouseRecordState::Down,
             SDL_BUTTON_RIGHT,
             {1.0f, 1.0f},
         };
@@ -86,7 +156,9 @@ protected:
         inputManager->RegisterAxisInputMap("skybox_camera_turn", turnInput);
         inputManager->RegisterMouseAxisInputMap("skybox_camera_mouse", mouseInput);
 
-        m_scene->SetSkybox(LoadSkybox());
+        m_cubeTextures = nxs::Array<TextureHandler>(s_cubeTextures.size(), nullptr);
+        m_panoramaTextures = nxs::Array<TextureHandler>(s_panoramaTextures.size(), nullptr);
+        SelectSkybox(false);
         return true;
     }
 
@@ -104,7 +176,62 @@ protected:
     }
 
 private:
-    nxs::Ref<nxs::TextureProxy> LoadSkybox()
+    TextureHandler GetSkyboxTexture(const bool panorama)
+    {
+        auto& textureList = panorama ? m_panoramaTextures : m_cubeTextures;
+        const auto index = panorama ? m_selectedPanorama : m_selectedCube;
+        const auto loadFunc = panorama ? &Example_10::LoadPanorama : &Example_10::LoadCubemap;
+        if (!textureList[index]) {
+            textureList[index] = (this->*loadFunc)(index);
+        }
+        return textureList[index];
+    }
+    void SelectSkybox(const bool panorama)
+    {
+        m_showPanorama = panorama;
+        const auto texture = GetSkyboxTexture(panorama);
+        m_scene->SetSkybox(texture, panorama);
+    }
+
+    nxs::Ref<nxs::TextureProxy> LoadPanorama(int index)
+    {
+        const auto path = GetAssetPath(std::format("textures/skybox/Panorama/Panorama_{}-512x512.png", s_panoramaTextures[index]));
+        nxs::TextureDescription desc;
+        int channels = 0;
+        stbi_set_flip_vertically_on_load_thread(1);
+        std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+            stbi_load(path.c_str(), &desc.width, &desc.height, &channels, 4), &stbi_image_free);
+        stbi_set_flip_vertically_on_load_thread(0);
+        if (!pixels)
+        {
+            LOG_ERROR(LogTemp, std::format("Failed to load panorama: {}", path));
+            return nullptr;
+        }
+
+        desc.colorSpace = nxs::TextureColorSpace::SRgb;
+        desc.wrapModeS = nxs::TextureWrapMode::Repeat;
+        desc.wrapModeT = nxs::TextureWrapMode::ClampToEdge;
+        desc.numMips = 1;
+        const auto size = desc.GetBufferSize();
+        if (size > std::numeric_limits<uint32_t>::max())
+        {
+            LOG_ERROR(LogTemp, std::format("Panorama is too large to upload: {}", path));
+            return nullptr;
+        }
+
+        auto texture = nxs::GetGpuResourceFactory()->CreateTextureProxy(desc);
+        if (!texture)
+        {
+            LOG_ERROR(LogTemp, std::format("Failed to create panorama texture: {}", path));
+            return nullptr;
+        }
+        texture->Bind();
+        texture->LoadData(pixels.get(), static_cast<uint32_t>(size));
+        texture->Unbind();
+        return texture;
+    }
+
+    nxs::Ref<nxs::TextureProxy> LoadCubemap(int index)
     {
         static const nxs::Array<std::string> faceNames = {
             "px.png",
@@ -114,7 +241,7 @@ private:
             "pz.png",
             "nz.png",
         };
-        static const std::string basePath = "textures/skybox/sky_93_2k/sky_93_cubemap_2k/";
+        const std::string basePath = std::format("textures/skybox/{0}_2k/{0}_cubemap_2k/", s_cubeTextures[index]);
 
         int width = 0;
         int height = 0;
@@ -159,9 +286,14 @@ private:
     }
 
     nxs::Ref<nxs::Scene> m_scene;
+    nxs::Array<TextureHandler> m_cubeTextures;
+    nxs::Array<TextureHandler> m_panoramaTextures;
     nxs::CameraComponent m_camera;
+    bool m_showPanorama = false;
     float m_yaw = 0.0f;
     float m_pitch = 0.0f;
+    int m_selectedCube = 0;
+    int m_selectedPanorama = 0;
 };
 
 int main()

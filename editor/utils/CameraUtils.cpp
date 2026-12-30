@@ -1,7 +1,7 @@
 #include "CameraUtils.h"
-#include "../script/CameraController.h"
-#include "../script/AdaptiveExposure.h"
-#include "../script/PickAndSelect.h"
+#include "nexus/scene/script/CameraController.h"
+#include "nexus/scene/script/AdaptiveExposure.h"
+#include "nexus/scene/script/PickAndSelect.h"
 
 using namespace nxs;
 using namespace nxs::editor;
