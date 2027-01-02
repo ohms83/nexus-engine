@@ -68,7 +68,17 @@ TEST(ModelLoaderTest, CentersMeshesWithoutMovingTheirGeometry)
     if (!window) GTEST_SKIP() << "OpenGL window unavailable: " << SDL_GetError();
     const auto probe = SDL_GL_CreateContext(window.get());
     if (!probe) GTEST_SKIP() << "OpenGL 4.6 unavailable: " << SDL_GetError();
+    int majorVersion = 0;
+    int minorVersion = 0;
+    if (!SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &majorVersion) ||
+        !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minorVersion))
+    {
+        SDL_GL_DestroyContext(probe);
+        GTEST_SKIP() << "Could not query the OpenGL context version: " << SDL_GetError();
+    }
     SDL_GL_DestroyContext(probe);
+    if (majorVersion < 4 || (majorVersion == 4 && minorVersion < 6))
+        GTEST_SKIP() << "OpenGL 4.6 unavailable; actual version: " << majorVersion << "." << minorVersion;
 
     nxs::GraphicsConfig config;
     config.api = nxs::GraphicsAPI::OpenGL;
