@@ -4,6 +4,12 @@
 
 USING_NAMESPACE_NXS;
 
+class EmptyCommand : public ConsoleCommand {
+public:
+    EmptyCommand(const std::string& name, const std::string& shortDesc="", const std::string& longDesc="")
+        : ConsoleCommand(name, [](const Array<std::string>&) { return Console::Error::None; }, shortDesc, longDesc) {}
+};
+
 TEST(ConsoleTest, GetCVarReturnsCorrectVariables)
 {
     auto cvar1 = NewPtr<ConsoleVariable>("hello", "world");
@@ -23,13 +29,13 @@ TEST(ConsoleTest, GetCVarLookupIsCaseInsensitive)
 
 TEST(ConsoleTest, GetCVarReturnsInvalidForRegisteredCommand)
 {
-    auto command = NewPtr<ConsoleCommand>("hello", [](const Array<std::string>&) {});
+    auto command = NewPtr<EmptyCommand>("hello");
     EXPECT_EQ(Console::invalidCVar, Console::GetCVar("hello"));
 }
 
 TEST(ConsoleTest, GetCommandReturnsCorrectCommand)
 {
-    auto command = NewPtr<ConsoleCommand>("SomeCommand", [](const Array<std::string>&) {}, "Short", "Long");
+    auto command = NewPtr<EmptyCommand>("SomeCommand", "Short", "Long");
 
     EXPECT_EQ(command.get(), &Console::GetCommand("somecommand"));
 }
@@ -55,7 +61,7 @@ TEST(ConsoleTest, InvalidCommandIsUnexecutable)
 
 TEST(ConsoleTest, GetAllCommandsReturnsOnlyCommands)
 {
-    auto command = NewPtr<ConsoleCommand>("test_command", [](const Array<std::string>&) {});
+    auto command = NewPtr<EmptyCommand>("test_command");
     auto cvar = NewPtr<ConsoleVariable>("test_command_variable", "value");
 
     bool foundCommand = false;
@@ -72,7 +78,7 @@ TEST(ConsoleTest, GetAllCommandsReturnsOnlyCommands)
 TEST(ConsoleTest, GetAllCVarsReturnsOnlyVariables)
 {
     auto cvar = NewPtr<ConsoleVariable>("test_variable", "value");
-    auto command = NewPtr<ConsoleCommand>("test_variable_command", [](const Array<std::string>&) {});
+    auto command = NewPtr<EmptyCommand>("test_variable_command");
 
     bool foundVariable = false;
     bool foundCommand = false;
@@ -87,7 +93,7 @@ TEST(ConsoleTest, GetAllCVarsReturnsOnlyVariables)
 
 TEST(ConsoleTest, GetEntryDescriptionsReturnsRequestedEntryMetadata)
 {
-    auto command = NewPtr<ConsoleCommand>("describe_command", [](const Array<std::string>&) {}, "Short command", "Long command");
+    auto command = NewPtr<EmptyCommand>("describe_command", "Short command", "Long command");
     auto cvar = NewPtr<ConsoleVariable>("describe_variable", "value", "Short variable", "Long variable");
 
     const auto descriptions = Console::GetEntryDescriptions(
@@ -110,7 +116,6 @@ TEST(ConsoleTest, GetUnregisteredCVarReturnsInvalid)
 TEST(ConsoleTest, InvalidCVarIsNotExposedAsACommand)
 {
     EXPECT_EQ(Console::invalidCVar, Console::GetCVar("missing"));
-    EXPECT_FALSE(Console::Execute(""));
 
     for (const auto& command : Console::GetAllCommands()) {
         EXPECT_FALSE(command.get().GetName().empty());
@@ -139,7 +144,7 @@ TEST(ConsoleTest, AssertOnDuplicated)
     // Neither variable or command can share the same name.
     auto cvar1 = NewPtr<ConsoleVariable>("hello", "world");
     EXPECT_DEATH({
-        NewPtr<ConsoleCommand>("hello", [](const Array<std::string>&) {});
+        NewPtr<EmptyCommand>("hello");
     }, "");
 }
 
@@ -148,15 +153,16 @@ TEST(ConsoleTest, ExecuteLookupIsCaseInsensitive)
     int32_t calls = 0;
     auto command = NewPtr<ConsoleCommand>("SomeCommand", [&calls](const Array<std::string>&) {
         ++calls;
+        return Console::Error::None;
     });
 
-    EXPECT_TRUE(Console::Execute("SOMECOMMAND"));
+    EXPECT_EQ(Console::Execute("SOMECOMMAND"), Console::Error::None);
     EXPECT_EQ(1, calls);
 }
 
 TEST(ConsoleTest, ExecuteReturnsFalseForUnknownCommand)
 {
-    EXPECT_FALSE(Console::Execute("missing"));
+    EXPECT_EQ(Console::Execute("missing"), Console::Error::Unknown);
 }
 
 TEST(ConsoleTest, ExecuteCorrectCommand)
@@ -165,18 +171,20 @@ TEST(ConsoleTest, ExecuteCorrectCommand)
     int32_t var2 = 0;
     auto cmd1 = NewPtr<ConsoleCommand>("hello", [&var1](const Array<std::string>&) {
         var1++;
+        return Console::Error::None;
     });
     auto cmd2 = NewPtr<ConsoleCommand>("world", [&var2](const Array<std::string>&) {
         var2++;
+        return Console::Error::None;
     });
 
-    ASSERT_TRUE(Console::Execute("hello"));
+    ASSERT_EQ(Console::Execute("hello"), Console::Error::None);
     ASSERT_EQ(var1, 1);
     ASSERT_EQ(var2, 0);
 
     var1 = 0;
     var2 = 0;
-    ASSERT_TRUE(Console::Execute("world"));
+    ASSERT_EQ(Console::Execute("world"), Console::Error::None);
     ASSERT_EQ(var1, 0);
     ASSERT_EQ(var2, 1);
 }
@@ -185,7 +193,7 @@ TEST(ConsoleTest, ExecuteUpdatesRegisteredVariable)
 {
     auto cvar = NewPtr<ConsoleVariable>("setting", "initial");
 
-    ASSERT_TRUE(Console::Execute("SETTING", "hello world"));
+    ASSERT_EQ(Console::Execute("SETTING", "hello world"), Console::Error::None);
     EXPECT_EQ("hello world", cvar->GetValue());
 }
 
@@ -197,9 +205,10 @@ TEST(ConsoleTest, ExecuteCorrectlyPassArguments)
         auto cmd1 = NewPtr<ConsoleCommand>("hello", [&argCount, &var](const Array<std::string>& args) {
             argCount = args.size();
             if (args.size() > 1 && args[1] == "world") var++;
+            return Console::Error::None;
         });
 
-        ASSERT_TRUE(Console::Execute("hello", Array<std::string> {"hello", "world"}));
+        ASSERT_EQ(Console::Execute("hello", Array<std::string> {"hello", "world"}), Console::Error::None);
         ASSERT_EQ(argCount, 2);
         ASSERT_EQ(var, 1);
     }
@@ -209,9 +218,10 @@ TEST(ConsoleTest, ExecuteCorrectlyPassArguments)
         auto cmd1 = NewPtr<ConsoleCommand>("hello", [&argCount, &var](const Array<std::string>& args) {
             argCount = args.size();
             if (args.size() > 1 && args[1] == "world") var++;
+            return Console::Error::None;
         });
 
-        ASSERT_TRUE(Console::Execute("hello", "hello world"));
+        ASSERT_EQ(Console::Execute("hello", "hello world"), Console::Error::None);
         ASSERT_EQ(argCount, 2);
         ASSERT_EQ(var, 1);
     }

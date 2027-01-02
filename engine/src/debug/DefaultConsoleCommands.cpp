@@ -11,7 +11,7 @@ namespace nxs
         static ConsoleCommand s_profileSceneCommand(
             "profilescene", [](const Array<std::string>&) {
                 auto scene = Engine::Instance().GetSceneManager()->GetCurrentScene();
-                if (!scene) return;
+                if (!scene) return Console::Error::InvalidParam;
 
                 // Start profiling next frame.
                 nxs::Engine::Instance().GetTaskScheduler()->ScheduleTask(
@@ -26,6 +26,7 @@ namespace nxs
                     }),
                     nxs::TaskScheduler::UpdatePhase::PostRender
                 );
+                return Console::Error::None;
             }, "Start capturing scene's statistic using Scene Profiler on the next frame."
         );
         
@@ -45,6 +46,7 @@ namespace nxs
                     }),
                     nxs::TaskScheduler::UpdatePhase::PostRender
                 );
+                return Console::Error::None;
             }, "Capture the next frame for GPU profiling."
         );
         
@@ -59,24 +61,27 @@ namespace nxs
                     }),
                     nxs::TaskScheduler::UpdatePhase::PostRender
                 );
+                return Console::Error::None;
             }, "Capture the next frame for GPU profiling using RenderDoc."
         );
         
         static ConsoleCommand s_logEnableCommand(
             "logEnable", [](const Array<std::string>& args) {
                 if (args.size() < 2) {
-                    return;
+                    return Console::Error::InvalidParam;
                 }
                 if (auto result = StrUtil::ParseBool(args[1]); result.has_value())
                 {
                     nxs::LogDispatcher::Instance().EnableCategory(args[0], result.value());
                 }
+                return Console::Error::None;
             }, "Terminate the application."
         );
         
         static ConsoleCommand s_exitCommand(
             "exit", [](const Array<std::string>&) {
                 Application::RequestQuit();
+                return Console::Error::None;
             }, "Terminate the application."
         );
     }

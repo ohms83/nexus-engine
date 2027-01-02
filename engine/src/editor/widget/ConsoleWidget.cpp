@@ -39,21 +39,23 @@ ConsoleWidget::ConsoleWidget()
     // Register built-in commands
     m_commands.emplace_back(NewPtr<ConsoleCommand>("help", [this](const Array<std::string>& args) {
         ShowHelp(args);
+        return Console::Error::None;
     }, "Display commands descriptions and usages."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("listcvar", [this](const Array<std::string>& args) {
         ListVariables();
+        return Console::Error::None;
     }, "List all available console variables."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("listcmd", [this](const Array<std::string>& args) {
         ListCommands();
+        return Console::Error::None;
     }, "List all available console commands."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("clear", [&](Array<std::string> args) {
         ClearMessages();
+        return Console::Error::None;
     }, "Clear the console"));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("log", [&](Array<std::string> args) {
         if (args.size() < 2) {
-            AddMessage("Invalid argument!", LogLevel::Warning);
-            ShowHelp(Array<std::string>{"log"});
-            return;
+            return Console::Error::InvalidParam;
         }
         const auto& logLevelStr = args[0];
         LogLevel level = LogLevel::Info;
@@ -73,20 +75,19 @@ ConsoleWidget::ConsoleWidget()
             level = LogLevel::Fatal;
         }
         else {
-            AddMessage(std::format("Invalid log level! Level={}", logLevelStr), LogLevel::Warning);
-            ShowHelp(Array<std::string>{"log"});
-            return;
+            return Console::Error::InvalidParam ;
         }
         const auto message = StrUtil::Join(args.begin() + 1, args.end(), " ");
         LogDispatcher::Instance().Log(level, LogConsole, message);
+        return Console::Error::None;
     }, "Printing out logs", "Usage: log <level> <message>\n  level can be only one of the following: info, debug, warning, error, or fatal."));
     m_commands.emplace_back(NewPtr<ConsoleCommand>("print", [&](Array<std::string> args) {
         if (args.size() < 1) {
-            LOG_ERROR(LogConsole, "Argument list can't be empty!");
-            return;
+            return Console::Error::InvalidParam;
         }
         auto& var = Console::GetCVar(args[0]);
         AddMessage(std::format("{}={}", var.GetName(), var.GetValue()));
+        return Console::Error::None;
     }, "Print out the values of the given variable to console."));
 
     for (const auto& entry : LogDispatcher::Instance().GetHistory())
@@ -259,10 +260,27 @@ void ConsoleWidget::HandleCommand()
         // Convert to lowercase for case-insensitive lookup
         std::ranges::transform(commandName, commandName.begin(), ::tolower);
 
-        if (!Console::Execute(commandName, params))
+        if (const auto error = Console::Execute(commandName, params); error != Console::Error::None)
         {
-            AddMessage("Unknown command: " + commandName);
-            AddMessage("Type \"help\" for all available commands.");
+            switch (error)
+            {
+            case Console::Error::Unknown:
+                AddMessage("Unknown command: " + commandName);
+                AddMessage("Type \"help\" for all available commands.");
+                break;
+            case Console::Error::InvalidParam:
+            {
+                const auto parameters = StrUtil::Join(params, " ");
+                std::string shortMessage = "Invalid parameters: ";
+                shortMessage += parameters.empty() ? "Argument list can't be empty." : StrUtil::Join(params, " ");
+                AddMessage(shortMessage);
+                ShowHelp(Array<std::string> {commandName} );
+            }
+                break;
+            
+            default:
+                break;
+            }
         }
         m_commandHistory.Push(input);
     }

@@ -12,26 +12,25 @@ namespace nxs
         NXS_API_EXPORT InvalidConsoleCommand invalidCmd;
         NXS_API_EXPORT InvalidConsoleVariable invalidCVar;
 
-        bool Execute(std::string_view functionName)
+        Error Execute(std::string_view functionName)
         {
             return Execute(functionName, Array<std::string>());
         }
 
-        bool Execute(std::string_view functionName, std::string_view paramStr)
+        Error Execute(std::string_view functionName, std::string_view paramStr)
         {
             return Execute(functionName, StrUtil::Split(paramStr, ' '));
         }
 
-        bool Execute(std::string_view functionName, const Array<std::string>& params)
+        Error Execute(std::string_view functionName, const Array<std::string>& params)
         {
             const auto lower = StrUtil::ToLower(functionName);
             if (lower.empty() || !s_commands.contains(lower)) {
                 LOG_WARNING(LogConsole, std::format("\"{}\" is not a registered variable name!!", functionName));
-                return false;
+                return Error::Unknown;
             }
             auto command = s_commands.at(lower);
-            (*command)(params);
-            return true;
+            return (*command)(params);
         }
 
         template<typename T>
@@ -78,6 +77,19 @@ namespace nxs
         Array<std::reference_wrapper<const ConsoleVariable>> GetAllCVars()
         {
             return GetAll<ConsoleVariable>();
+        }
+
+        Description GetEntryDescription(std::string_view commands)
+        {
+            const auto lower = StrUtil::ToLower(commands);
+            auto keyValue = s_commands.find(lower);
+            if (keyValue == s_commands.end()) return {};
+            const auto& entry = *keyValue->second;
+            return Description {
+                .name = entry.GetName(),
+                .shortDesc = entry.GetShortDescription(),
+                .longDesc = entry.GetDescription(),
+            };
         }
 
         Array<Description> GetEntryDescriptions(const Array<std::string>& commands)
@@ -184,6 +196,7 @@ float ConsoleVariable::GetFloat() const
 InvalidConsoleCommand::InvalidConsoleCommand() noexcept
     : ConsoleCommand("", [](const Array<std::string>&) {
         NXS_ASSERT_MSG(false, "Can't execute invalid command!");
+        return Console::Error::Unknown;
     }, "__INVALID__")
 {
 
